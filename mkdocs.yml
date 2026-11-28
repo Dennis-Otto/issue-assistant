@@ -169,7 +169,9 @@ nav:
       - FAQ: faq.md
       - Troubleshooting: troubleshooting.md
   - Compare: comparison.md
-  - Accuracy: accuracy.md
+  - Accuracy:
+      - How accurate is it?: accuracy.md
+      - Paired replays: paired-replays.md
   - Security:
       - Security design: security.md
       - PromptPwnd and Comment and Control: security/prompt-attacks.md
