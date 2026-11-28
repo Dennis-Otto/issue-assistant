@@ -23,9 +23,20 @@ helpers that time a reading it knows by name), so that one added later fails her
 in every pull request, and not only in the next weekly run. It finds the timing only
 through those helpers: a test that reads a clock such as time.perf_counter() around a
 reading itself isn't found, so time a reading with the helpers of tests/support.py.
+
+A last guard reads the package itself, with `ast` and `tokenize`, for code that
+mutmut 3.8.1 can't mutate at all: a `not` or `~` alone inside a pair of grouping
+parentheses, whose operand breaks a line, loses those parentheses in the mutant that
+removes it, and mutmut stops on the invalid Python before a single mutant runs
+(`boxed/mutmut#602`). Write such a condition as `not (` … `)`, which is the same
+expression and keeps the parentheses when the `not` goes.
 """
 
 import ast
+import io
+import keyword
+import tokenize
+from bisect import bisect_left
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -709,3 +720,258 @@ def test_the_guard_fails_for_a_new_timing_test_and_names_the_fix(tmp_path):
     assert "tests/test_new.py:2 test_a" in message
     assert "@pytest.mark.mutation_unsafe" in message
     assert "trampoline" in message
+
+
+# The tokens between two others that change nothing about how they group.
+LAYOUT = {tokenize.COMMENT, tokenize.NL}
+
+
+def opens_a_call(token: tokenize.TokenInfo) -> bool:
+    """Whether a `(` right after the token opens the parentheses of a call: after a
+    name that is no keyword, soft ones such as `match` included, or after the end of
+    a call, a subscript or a string."""
+    if token.type == tokenize.NAME:
+        return not (
+            keyword.iskeyword(token.string) or keyword.issoftkeyword(token.string)
+        )
+    return token.string in {")", "]"} or token.type in {
+        tokenize.STRING,
+        tokenize.FSTRING_END,
+    }
+
+
+def is_op(token: tokenize.TokenInfo, text: str) -> bool:
+    return token.type == tokenize.OP and token.string == text
+
+
+def negations_losing_parentheses(source: str) -> list[int]:
+    """The lines of each pair of grouping parentheses that mutmut 3.8.1 drops with the
+    `not` or `~` it holds alone (`boxed/mutmut#602`), which makes a mutant invalid.
+
+    mutmut replaces the operator with its operand, and libcst counts the parentheses
+    around the operator as its own, so they go too. That breaks the code when the
+    operand breaks a line outside brackets of its own and no bracket around those
+    parentheses holds it then. The parentheses of a call or a subscript don't count, a
+    pair of grouping parentheses right inside another goes as well, and a comment or a
+    line break before the operator changes nothing.
+    """
+    tokens = list(tokenize.generate_tokens(io.StringIO(source).readline))
+    # How many brackets hold each token; an opening or closing one counts those
+    # around its pair.
+    depths = []
+    depth = 0
+    for token in tokens:
+        if token.type == tokenize.OP and token.string in ")]}":
+            depth -= 1
+        depths.append(depth)
+        if token.type == tokenize.OP and token.string in "([{":
+            depth += 1
+    index = {token.start: number for number, token in enumerate(tokens)}
+    significant = [
+        number for number, token in enumerate(tokens) if token.type not in LAYOUT
+    ]
+    starts = [tokens[number].start for number in significant]
+    # ast counts the columns in bytes of UTF-8, tokenize in characters.
+    lines = [line.encode() for line in source.split("\n")]
+
+    def at(line: int, offset: int) -> tuple[int, int]:
+        return line, len(lines[line - 1][:offset].decode())
+
+    found = set()
+    for node in ast.walk(ast.parse(source)):
+        if not (
+            isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not | ast.Invert)
+        ):
+            continue
+        assert node.end_lineno is not None and node.end_col_offset is not None
+        start = at(node.lineno, node.col_offset)
+        end = at(node.end_lineno, node.end_col_offset)
+        before, after = bisect_left(starts, start) - 1, bisect_left(starts, end)
+        outer = None
+        while (
+            before >= 0
+            and after < len(significant)
+            and is_op(tokens[significant[before]], "(")
+            and is_op(tokens[significant[after]], ")")
+        ):
+            outer = significant[before]
+            before, after = before - 1, after + 1
+        if (
+            outer is None
+            or depths[outer] > 0
+            or (before >= 0 and opens_a_call(tokens[significant[before]]))
+        ):
+            continue
+        level = depths[index[start]]
+        operand = index[at(node.operand.lineno, node.operand.col_offset)]
+        if any(
+            token.type == tokenize.NL and depths[number] == level
+            for number, token in enumerate(tokens[operand:], operand)
+            if token.start < end
+        ):
+            found.add(tokens[outer].start[0])
+    return sorted(found)
+
+
+def negations_in(folder: Path) -> list[str]:
+    return [
+        f"{path.relative_to(folder.parent).as_posix()}:{line}"
+        for path in sorted(folder.rglob("*.py"))
+        for line in negations_losing_parentheses(path.read_text(encoding="utf-8"))
+    ]
+
+
+def negation_explanation(found: list[str]) -> str:
+    # It names no issue of mutmut: the report of a pull request can quote it, and a
+    # reference there would show on that issue.
+    return (
+        f"mutmut 3.8.1 can't mutate the code at {', '.join(found)}. Each line opens "
+        "a pair of parentheses that holds a `not` or `~` alone, whose operand breaks "
+        "a line. The mutant that removes the operator drops the parentheses with it "
+        "(a fault that mutmut 3.9.0 fixes), so mutmut writes invalid Python and the "
+        "weekly Mutation run stops before any mutant runs. Write the condition as "
+        "`not (` … `)`, which is the same expression and which ruff format keeps."
+    )
+
+
+@pytest.mark.mutation_unsafe
+def test_no_negation_loses_its_parentheses_in_mutmut():
+    """mutmut 3.8.1 drops the grouping parentheses of a `not` or `~` with it
+    (`boxed/mutmut#602`), which stopped the weekly run on Searches.comment_end."""
+    found = negations_in(TESTS.parent / PACKAGE)
+    assert not found, negation_explanation(found)
+
+
+CONDITION = (
+    "start\n"
+    "            <= opening\n"
+    "            <= (len(self.text) if found < 0 else found - COMMENT_END_FROM)\n"
+)
+
+
+def comment_end(opening: str) -> str:
+    """Searches.comment_end of issue_assistant/markup.py, its `if` opened so."""
+    return (
+        "class Searches:\n"
+        "    def comment_end(self, opening: int) -> int:\n"
+        "        start, found = self.comment\n"
+        f"        {opening}{CONDITION}"
+        "        ):\n"
+        "            found = comment_close(self.text, opening)\n"
+        "        return found\n"
+    )
+
+
+# Code for which mutmut 3.8.1 writes invalid Python, each with the line that the guard
+# names: that of the parentheses that the operator loses.
+LOSING = {
+    "a return": ("def f(a, b):\n    return (\n        not a\n        < b\n    )\n", 2),
+    "a call in the operand": (
+        "def f(v):\n    if (\n        not str(v)\n        .strip()\n    ):\n"
+        "        return 1\n",
+        2,
+    ),
+    "two pairs": (
+        "def f(a, b):\n    return ((\n        not a\n        < b\n    ))\n",
+        2,
+    ),
+    "an inversion": ("def f(a):\n    return (\n        ~a.b\n        .c\n    )\n", 2),
+    "a comment after the parenthesis": (
+        "def f(a, b):\n    if (  # why\n        not a\n        < b\n    ):\n"
+        "        return 1\n",
+        2,
+    ),
+    "an elif": (
+        "def f(a, b):\n    if a:\n        return 0\n    elif (\n        not a\n"
+        "        < b\n    ):\n        return 1\n",
+        4,
+    ),
+    "a while": (
+        "def f(a, b):\n    while (\n        not a\n        < b\n    ):\n"
+        "        a += 1\n",
+        2,
+    ),
+    "an assert": ("def f(a, b):\n    assert (\n        not a\n        < b\n    )\n", 2),
+    "an and": (
+        "def f(a, b):\n    return a and (\n        not a\n        < b\n    )\n",
+        2,
+    ),
+    "a conditional expression": (
+        "def f(a, b, c, d):\n    return a if (\n        not b\n        < c\n"
+        "    ) else d\n",
+        2,
+    ),
+    "the operator on the line of the parenthesis": (
+        "def f(a, b):\n    if (not a\n            < b):\n        return 1\n",
+        2,
+    ),
+    "text that isn't ASCII before it": (
+        'def f(a, b):\n    x = "äöü"; y = (not a\n        < b)\n',
+        2,
+    ),
+    "comment_end as it was": (comment_end("if (\n            not "), 4),
+}
+
+# Code for which mutmut 3.8.1 writes valid Python.
+KEEPING = {
+    "the parentheses after the not": (
+        "def f(a, b):\n    if not (\n        a\n        < b\n    ):\n        return 1\n"
+    ),
+    "the parentheses of a call": (
+        "def f(a, b):\n    return g(\n        not a\n        < b\n    )\n"
+    ),
+    "a line break inside a call of the operand": (
+        "def f(a, b):\n    x = (not g(\n        1))\n    return x\n"
+    ),
+    "a not that is only part of what the parentheses hold": (
+        "def f(a, b):\n    return (\n        not a\n        or b\n    )\n"
+    ),
+    "an inversion that is only part of it": (
+        "def f(a, b):\n    return (\n        ~a\n        | b\n    )\n"
+    ),
+    "an operand in parentheses of its own": (
+        "def f(a, b):\n    return (\n        ~(a\n        | b)\n    )\n"
+    ),
+    "a chain on one line": "def f(a, b, c):\n    if not a <= b <= c:\n        return 1\n",
+    "a minus": "def f(a, b):\n    return (\n        -a\n        + b\n    )\n",
+    "grouping parentheses inside a call": (
+        "def f(a, b):\n    return g((\n        not a\n        < b\n    ))\n"
+    ),
+    "grouping parentheses inside a list": (
+        "def f(a, b):\n    return [(\n        not a\n        < b\n    )]\n"
+    ),
+    "the parentheses of a call of a subscript": (
+        "def f(a, b):\n    return h[0](\n        not a\n        < b\n    )\n"
+    ),
+    "a backslash instead of a line break": (
+        "def f(a, b):\n    return (not a \\\n        < b)\n"
+    ),
+    "comment_end as it is": comment_end("if not (\n            "),
+}
+
+
+@pytest.mark.parametrize("name", LOSING)
+def test_the_guard_finds_a_negation_that_loses_its_parentheses(name):
+    source, line = LOSING[name]
+    assert negations_losing_parentheses(source) == [line]
+
+
+@pytest.mark.parametrize("name", KEEPING)
+def test_the_guard_leaves_alone_a_negation_that_mutmut_can_mutate(name):
+    assert negations_losing_parentheses(KEEPING[name]) == []
+
+
+def test_the_guard_of_negations_names_the_file_the_line_and_the_fix(tmp_path):
+    package = tmp_path / "package"
+    (package / "inner").mkdir(parents=True)
+    (package / "inner" / "module.py").write_text(
+        "x = 1\n" + LOSING["a return"][0], encoding="utf-8"
+    )
+    (package / "kept.py").write_text(KEEPING["a minus"], encoding="utf-8")
+    found = negations_in(package)
+    assert found == ["package/inner/module.py:3"]
+    message = negation_explanation(found)
+    assert "package/inner/module.py:3" in message
+    assert "invalid Python" in message
+    assert "#" not in message
+    assert "`not (` … `)`" in message
