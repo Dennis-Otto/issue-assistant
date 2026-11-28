@@ -62,6 +62,8 @@ from .installation import (
 )
 from .issues import command_of
 from .labels import sync_labels
+from .learning import plural
+from .pairing import read_paired, render_paired_report
 from .paths import FIREWALL, SETTINGS, TOOL, UPDATES_GUIDE
 from .reading import READING_CLEANED, READING_RENDERED, READING_VARIABLE, READINGS
 from .running import (
@@ -210,6 +212,8 @@ SCRIPT_COMMANDS = {
     "command line on this computer",
     "accuracy-page": "write the numbers of a report of evaluate into "
     "docs/accuracy.md of the checkout",
+    "paired-report": "write the report of one or more files of paired runs of "
+    "evaluate, from their numbers alone",
     "install": "write the workflows and the starters into a repository",
 }
 # The commands of one task of the engine, which take --issue and --mode, by default
@@ -251,6 +255,18 @@ SCRIPT_OPTIONS: dict[str, dict[str, dict[str, Any]]] = {
             "required": True,
             "help": "the repository that the run measured, as owner/name; a report "
             "that names another one is refused",
+        },
+    },
+    "paired-report": {
+        "files": {
+            "type": Path,
+            "nargs": "+",
+            "metavar": "FILE.json",
+            "help": "the files NAME-paired.json of paired runs of one engine and model",
+        },
+        "--report": {
+            "type": Path,
+            "help": "the Markdown file of the report; by default standard output",
         },
     },
     "install": {
@@ -323,6 +339,8 @@ def main(argv: list[str] | None = None) -> int:
             return install_command(root, arguments)
         if arguments.command == "accuracy-page":
             return accuracy_page_command(root, arguments.report, arguments.repository)
+        if arguments.command == "paired-report":
+            return paired_report_command(arguments.files, arguments.report)
         repository = repository_of_run(needed=arguments.command not in OFFLINE_COMMANDS)
         if arguments.command == "check":
             return check_command(root, repository)
@@ -571,6 +589,23 @@ def accuracy_page_command(root: Path, report_file: Path, repository: str) -> int
     summary(
         f"Accuracy on {found.repository}",
         [f"The numbers of {found.day.isoformat()} are in {ACCURACY_PAGE}."],
+        False,
+    )
+    return 0
+
+
+def paired_report_command(files: list[Path], report_file: Path | None) -> int:
+    text = render_paired_report([read_paired(path) for path in files])
+    if report_file is None:
+        print(text, end="")
+        return 0
+    try:
+        report_file.write_text(text, encoding="utf-8")
+    except OSError as error:
+        raise AssistantError(f"paired-report can't write the report: {error}") from None
+    summary(
+        "Paired replays",
+        [f"The report of {plural(len(files), 'file')} is in {report_file}."],
         False,
     )
     return 0

@@ -25,15 +25,16 @@ The action runs the package `issue_assistant` with one command:
 | `findings` | findings | dismisses the accepted findings of code scanning, also those of a pull request, and fails once for each other alert, when it opens; needs no other settings |
 | `check` | your CI | checks labels, issue forms, workflows, firewall, settings, the description of the project and the notice to reporters, and names every key it doesn't know; with `ISSUE_ASSISTANT_AI_RUNNER` in its environment, the runner of the AI too |
 | `evaluate` | your computer | replays the first analysis of closed issues, each as it was a minute after it was opened, with the engine's command line, and reports how often its labels, duplicates and questions match the maintainers' |
+| `paired-report` | your computer | writes the report of one or more files of paired runs of `evaluate` (`NAME-paired.json`) of one engine and model, from their numbers alone, into `--report` or to standard output, and refuses a file with any other kind of value, one above 2 MB, one that names no repository as `owner/name` or an engine that the assistant doesn't know, files of different engines or models, and an issue that appears twice for one repository; [Paired replays](paired-replays.md) |
 | `accuracy-page` | the workflow Evaluate of this repository | writes the numbers of a report of `evaluate` into `docs/accuracy.md` of the checkout, and refuses a report with anything else, of another repository than `--repository`, or in which every analysis failed; [How the numbers get here](accuracy.md#how-the-numbers-get-here) |
 
 What the commands reach, and how to try them:
 
 - `install` runs from a git checkout of a release, as [Set up a repository](getting-started.md#set-up-a-repository) shows, and pins its commit and tag; `--ref` and `--version` name them for another checkout. `install --setup` also creates the environment `issue-assistant` for the default branch and has the GitHub CLI ask for the engine's secret.
-- `install`, `check`, `engine`, `usage` and `accuracy-page` read only the checkout, `analyze` reaches npm and the engine besides, and `install --setup` the environment too.
+- `install`, `check`, `engine`, `usage` and `accuracy-page` read only the checkout, `paired-report` only the files it names, `analyze` reaches npm and the engine besides, and `install --setup` the environment too.
 - The other commands call GitHub, for the repository that `GH_REPO` names as `owner/name`, or else the workflow's `GITHUB_REPOSITORY`; `evaluate` runs the engine's command line on your computer besides, and writes nothing on GitHub.
 - `attachments`, `context` and `evaluate` take the experimental `reading: rendered`, `READING` in the environment, to read GitHub's renderings of the texts in a second step, and `cleaned`, the default, to read their sources as before; the task `discussion-answer` reads `cleaned`. [The experimental reading rendered](security/rendered-reading.md) says what changes.
-- Every command but `install`, `check`, `evaluate` and `accuracy-page` takes `dry-run: true` to only report what it would write; runs by hand under *Actions → Issue assistant → Run workflow* start as dry runs, and their summary shows the comment, as the last step of the set-up shows.
+- Every command but `install`, `check`, `evaluate`, `paired-report` and `accuracy-page` takes `dry-run: true` to only report what it would write; runs by hand under *Actions → Issue assistant → Run workflow* start as dry runs, and their summary shows the comment, as the last step of the set-up shows.
 
 ## Inputs and outputs of the action
 
