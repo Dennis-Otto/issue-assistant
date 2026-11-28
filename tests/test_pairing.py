@@ -259,6 +259,7 @@ def test_every_value_of_the_file_refuses_a_text(tmp_path):
         (("renderings", "lowest"), None, None),
         (("renderings", "points"), None, "renderings.points is no number"),
         (("renderings", "seconds"), -0.5, "renderings.seconds is no number"),
+        (("renderings", "seconds"), 10**400, "renderings.seconds is no number"),
         (("samples", 0, "order"), ["A", "D"], "samples[0].order is no order"),
         (("samples", 0, "order"), ["A", "A'", 1], "samples[0].order is no order"),
         (("samples", 0, "order"), "A", "samples[0].order is no order"),
@@ -288,6 +289,7 @@ def test_a_value_of_another_kind_is_refused(tmp_path, place, value, problem):
         ('{"format": 1, "format": 1}', "has a key twice"),
         ('{"seed": NaN}', "is no finite number"),
         ("[1, 2", "is no file of JSON"),
+        ("[" * 100_000 + "]" * 100_000, "is no file of JSON"),
         (
             "\udcff".encode("utf-8", "surrogatepass").decode("latin-1"),
             "no file of JSON",

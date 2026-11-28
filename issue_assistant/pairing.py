@@ -260,7 +260,10 @@ def whole(value: object, where: str) -> int:
 
 def amount(value: object, where: str) -> float:
     if isinstance(value, int | float) and not isinstance(value, bool):
-        number = float(value)
+        try:
+            number = float(value)
+        except OverflowError:  # a whole number beyond the largest float
+            raise not_paired(where, "is no number of 0 or more") from None
         if 0 <= number < math.inf:
             return number
     raise not_paired(where, "is no number of 0 or more")
@@ -442,7 +445,7 @@ def read_paired(path: Path) -> PairedRun:
         return paired_run_of(parsed)
     except AssistantError as error:
         raise AssistantError(f"{path}: {error}") from None
-    except ValueError:
+    except (ValueError, RecursionError):  # RecursionError: lists nested too deep
         raise AssistantError(f"{path} is no file of JSON.") from None
 
 
