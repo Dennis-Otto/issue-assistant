@@ -726,14 +726,22 @@ def test_the_guard_fails_for_a_new_timing_test_and_names_the_fix(tmp_path):
 LAYOUT = {tokenize.COMMENT, tokenize.NL}
 
 
-def opens_a_call(token: tokenize.TokenInfo) -> bool:
+# The tokens after which a new statement starts.
+STATEMENT_START = {tokenize.NEWLINE, tokenize.INDENT, tokenize.DEDENT}
+
+
+def opens_a_call(token: tokenize.TokenInfo, previous: int | None) -> bool:
     """Whether a `(` right after the token opens the parentheses of a call: after a
-    name that is no keyword, soft ones such as `match` included, or after the end of
-    a call, a subscript or a string."""
+    name that is no keyword, or after the end of a call, a subscript or a string.
+
+    A soft keyword, such as `match`, `case`, `type` or `_`, is a keyword only where
+    it starts a statement, which `previous`, the type of the token before it, or
+    None at the start of the file, tells; anywhere else it is a name, as in the call
+    `_(…)` of gettext."""
     if token.type == tokenize.NAME:
-        return not (
-            keyword.iskeyword(token.string) or keyword.issoftkeyword(token.string)
-        )
+        if keyword.issoftkeyword(token.string):
+            return previous is not None and previous not in STATEMENT_START
+        return not keyword.iskeyword(token.string)
     return token.string in {")", "]"} or token.type in {
         tokenize.STRING,
         tokenize.FSTRING_END,
@@ -799,7 +807,13 @@ def negations_losing_parentheses(source: str) -> list[int]:
         if (
             outer is None
             or depths[outer] > 0
-            or (before >= 0 and opens_a_call(tokens[significant[before]]))
+            or (
+                before >= 0
+                and opens_a_call(
+                    tokens[significant[before]],
+                    tokens[significant[before - 1]].type if before > 0 else None,
+                )
+            )
         ):
             continue
         level = depths[index[start]]
@@ -910,6 +924,11 @@ LOSING = {
         2,
     ),
     "comment_end as it was": (comment_end("if (\n            not "), 4),
+    "a match": (
+        "def f(a, b):\n    match (\n        not a\n        < b\n    ):\n"
+        "        case _:\n            return 1\n",
+        2,
+    ),
 }
 
 # Code for which mutmut 3.8.1 writes valid Python.
@@ -947,6 +966,12 @@ KEEPING = {
         "def f(a, b):\n    return (not a \\\n        < b)\n"
     ),
     "comment_end as it is": comment_end("if not (\n            "),
+    "the parentheses of a call of _": (
+        "def f(a, b):\n    x = _(\n        not a\n        < b\n    )\n    return x\n"
+    ),
+    "the parentheses of a call of type": (
+        "def f(a, b):\n    return type(\n        not a\n        < b\n    )\n"
+    ),
 }
 
 
