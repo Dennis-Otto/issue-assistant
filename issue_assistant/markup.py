@@ -297,8 +297,8 @@ class Searches:
         """Where the comment ends whose `<!--` starts at a position, after the `-->`
         that comment_close finds, or -1."""
         start, found = self.comment
-        if (
-            not start
+        if not (
+            start
             <= opening
             <= (len(self.text) if found < 0 else found - COMMENT_END_FROM)
         ):
