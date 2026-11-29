@@ -788,7 +788,7 @@ def test_the_lock_file_pins_every_package_with_its_hash(key):
         "version": "0.0.0",
         "private": True,
         "description": manifest["description"],
-        "license": "MIT",
+        "license": "AGPL-3.0-or-later",
         "dependencies": {cli.package: version},
     }
     assert lock["lockfileVersion"] == 3
