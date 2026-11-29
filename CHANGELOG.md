@@ -4,6 +4,20 @@ All notable changes of the issue assistant. The complete notes of every version,
 
 ## Unreleased
 
+## [1.18.0](https://github.com/Dennis-Otto/issue-assistant/compare/v1.17.0...v1.18.0) (2026-11-29)
+
+
+### Features
+
+* **reading:** [context] reading of config.toml chooses the reading where the input names none ([#593](https://github.com/Dennis-Otto/issue-assistant/issues/593)) ([5cf87d2](https://github.com/Dennis-Otto/issue-assistant/commit/5cf87d29a3bf1bcc5cb5824a0b1a05bb4f21f509))
+
+
+### Bug fixes
+
+* **context:** on rendered, the AI reads the language of a fence as on cleaned, and keeps its code ([#589](https://github.com/Dennis-Otto/issue-assistant/issues/589)) ([6d69f53](https://github.com/Dennis-Otto/issue-assistant/commit/6d69f53a5fc23e928af3eec750bc6ca4dac76f10))
+* **context:** the AI no longer reads what an element hides that starts inside a tag on a row below an HTML block ([#594](https://github.com/Dennis-Otto/issue-assistant/issues/594)) ([4e7912b](https://github.com/Dennis-Otto/issue-assistant/commit/4e7912b3abc0c0c95554be608ca03ba6e70cf020))
+* **reading:** on rendered, the attachments are the links of GitHub's rendering ([#595](https://github.com/Dennis-Otto/issue-assistant/issues/595)) ([9bef83c](https://github.com/Dennis-Otto/issue-assistant/commit/9bef83cc632423bd8373132950064df546ef7243))
+
 ## [1.17.0](https://github.com/Dennis-Otto/issue-assistant/compare/v1.16.0...v1.17.0) (2026-11-29)
 
 ### Features
