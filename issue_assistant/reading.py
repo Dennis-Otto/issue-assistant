@@ -1,15 +1,15 @@
-"""How the texts of a command reach the AI: the experimental switch `reading` (#521).
+"""How the texts of a command reach the AI: the switch `reading` (#521, #585).
 
-`cleaned`, the default, reads each text from its source, cleaned as `shown` and
-`as_shown` clean it, as before, and asks GitHub for no rendering. `rendered` is way D
-of #488: after the sources, it reads GitHub's rendering of each text by its number
-(`GitHub.renderings`), and the readers take the converter's Markdown of it
-(`markdown_of`). A text without a rendering is left out, and a note of the script
+`rendered`, the default since #585, is way D of #488: after the sources, it reads
+GitHub's rendering of each text by its number (`GitHub.renderings`), and the readers
+take the converter's Markdown of it (`markdown_of`). A text without a rendering is left out, and a note of the script
 takes its place (#585): neither its source nor anything cleaned of it reaches the
 AI, its links give no attachment and its words no word of a search. When a text of
 the task itself is left out, the AI skips the run. A second notice of each command
 counts what the converter took out of the renderings, by kind and name, never a word
-of a text (#585). The discussion assistant stays on `cleaned` in this step.
+of a text (#585). `cleaned`, the way back, reads each text from its source, cleaned
+as `shown` and `as_shown` clean it, and asks GitHub for no rendering. The discussion
+assistant stays on `cleaned` in this step.
 """
 
 from __future__ import annotations
@@ -47,11 +47,11 @@ from .renderings import (
 from .structures import DRAWN
 from .values import command, login
 
-# The values of the switch, the first the default, and the variable of the
+# The values of the switch, the first the default (#585), and the variable of the
 # environment through which the action hands it to the command line.
 READING_CLEANED = "cleaned"
 READING_RENDERED = "rendered"
-READINGS = (READING_CLEANED, READING_RENDERED)
+READINGS = (READING_RENDERED, READING_CLEANED)
 READING_VARIABLE = "READING"
 
 # The address of a picture uploaded to GitHub, as its source holds it.

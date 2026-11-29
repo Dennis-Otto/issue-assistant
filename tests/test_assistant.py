@@ -15417,8 +15417,17 @@ def write_fixture(path, data):
 def test_context_reads_the_issue_of_a_fixture_instead_of_github(
     monkeypatch, tmp_path, root, config, capsys
 ):
-    issue = make_issue(1000000, title="The live card stays empty")
-    comment = make_comment(1, "reporter", "Still empty after a reload.", 0.5)
+    # Each text with its rendering, which the default reading takes.
+    issue = make_issue(
+        1000000,
+        title="The live card stays empty",
+        body="Empty since the update.",
+        body_html='<p dir="auto">Empty since the update.</p>',
+    )
+    comment = {
+        **make_comment(1, "reporter", "Still empty after a reload.", 0.5),
+        "body_html": '<p dir="auto">Still empty after a reload.</p>',
+    }
     # Named relative to the checkout, as the Canary names it.
     write_fixture(root / "canary.json", fixture_of(issue, comment))
     # GitHub has the other issues of the repository, but not the fixture's.

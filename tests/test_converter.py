@@ -40,6 +40,7 @@ MARKERS = {
         "fence-info",
         "rendered-text-syntax",
         "pictures-in-code",
+        "math",
     )
 }
 # A word as the tests compare them: letters and digits, so that `_No response_`
@@ -943,6 +944,27 @@ def test_the_markers_read_as_github_shows_them():
         if hidden or missing:
             wrong.append((name, hidden, missing))
     assert wrong == []
+
+
+def test_math_stays_as_its_tex_or_becomes_its_note():
+    """The math of GitHub's bodyHTML, in the elements math-renderer that a reading by
+    number gets (#585): plain math stays as its TeX, math that TEX_THAT_HIDES matches
+    becomes the note of math and counts under math, and no word that the page hides
+    is in the Markdown; test_the_markers_read_as_github_shows_them reads the words."""
+    cases = MARKERS["math"]["texts"]
+    assert len(cases) == 12
+    for case in cases:
+        result = converted(case["html"], case["text"])
+        for tex in case["math that stays as its TeX"]:
+            assert tex in result.text, (case["text"], tex)
+        notes = case["notes of math"]
+        assert result.text.count(assistant.MATH_NOTE) == notes, case["text"]
+        assert result.counts["math"].total() == notes, case["text"]
+        assert not result.counts["unknown"], case["text"]
+        assert not any(word in result.text for word in case["github hides"])
+    # The fixture holds both: TeX that stays, and math that becomes the note.
+    assert any(case["math that stays as its TeX"] for case in cases)
+    assert any(case["notes of math"] for case in cases)
 
 
 # Long HTML texts in the shape of SLOW_TEXTS of tests/test_assistant.py, each built

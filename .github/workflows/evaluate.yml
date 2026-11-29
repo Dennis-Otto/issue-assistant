@@ -14,9 +14,14 @@ name: Evaluate
 # replay ends the run with a notice and no report, and publish doesn't run.
 # docs/accuracy.md describes it.
 #
-# A paired run (the input paired) replays each issue with today's reading, with it
-# again for AAD, and with the reading rendered, and keeps its file and its report as
-# the artifact paired: its numbers compare two readings, never reach the page, and
+# The input reading is the repository's by default: [context] reading of its
+# config.toml, and rendered without it, as its own runs read (#585). publish runs only
+# on that choice, and the report names the reading that it measured; a replay on
+# another reading keeps its report as the artifact of the run.
+#
+# A paired run (the input paired) replays each issue with the reading cleaned, with
+# it again for AAD, and with the reading rendered, and keeps its file and its report
+# as the artifact paired: its numbers compare two readings, never reach the page, and
 # publish doesn't run. docs/paired-replays.md describes it.
 
 on:
@@ -36,13 +41,13 @@ on:
         type: number
         default: 30
       reading:
-        description: "Experimental: how the replays read the texts: cleaned, from their sources, or rendered, from GitHub's renderings; a paired run reads both and takes cleaned"
+        description: "How the replays read the texts: repository, as its own runs read them, by [context] reading of its config.toml and rendered without it, rendered, from GitHub's renderings, or cleaned, from their sources; only repository publishes, and a paired run takes only repository"
         required: true
         type: choice
-        options: [cleaned, rendered]
-        default: cleaned
+        options: [repository, rendered, cleaned]
+        default: repository
       paired:
-        description: "Experimental: replay each issue with today's reading (A), with it again (A') and rendered (D) for AAD, without A' for AD; no measures the page"
+        description: "Replay each issue with the reading cleaned (A), with it again (A') and rendered (D) for AAD, without A' for AD; no measures the page"
         required: true
         type: choice
         options: ["no", AAD, AD]
@@ -150,7 +155,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ inputs.repository }}
           ISSUES: ${{ inputs.issues }}
-          READING: ${{ inputs.reading }}
+          # Empty for the repository's reading, which reading_of takes from its
+          # config.toml.
+          READING: ${{ inputs.reading != 'repository' && inputs.reading || '' }}
           PAIRED: ${{ inputs.paired }}
           SKIP: ${{ inputs.skip }}
           ISSUE_ASSISTANT_ROOT: ${{ github.workspace }}/target
@@ -187,8 +194,8 @@ jobs:
             echo "::error::The input skip takes issue numbers separated by commas, such as 12,34, without spaces."
             exit 1
           fi
-          if [[ "$READING" != cleaned ]]; then
-            echo "::error::A paired run reads both readings: set the input reading to cleaned."
+          if [[ -n "$READING" ]]; then
+            echo "::error::A paired run reads both readings, cleaned for A and rendered for D: set the input reading to repository."
             exit 1
           fi
           mkdir -p "$RUNNER_TEMP/paired"
@@ -235,13 +242,13 @@ jobs:
           CHECK: replay closed issues
         run: python3 .github/blueprint.py coach explain "$CHECK"
 
-  # A replay on the experimental reading rendered measures that reading, not the
+  # A replay on another reading than the repository's measures that reading, not the
   # assistant's numbers: its report stays the artifact of the run, and the page keeps
   # its numbers.
   publish:
     name: publish the numbers
     needs: replay
-    if: needs.replay.outputs.report == 'true' && inputs.reading == 'cleaned'
+    if: needs.replay.outputs.report == 'true' && inputs.reading == 'repository'
     # One run at a time ends what it started with the branch and the pull request.
     concurrency:
       group: ${{ github.workflow }}-publish

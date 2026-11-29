@@ -1,8 +1,8 @@
-"""The experimental switch `reading` and the readers on both of its values (#521).
+"""The switch `reading` and the readers on both of its values (#521, #585).
 
-On `cleaned`, the default, nothing is asked for and every reader gives the bytes it
-gave before; the golden files of tests/golden/context hold them. On `rendered`, each
-reader takes the converter's Markdown of GitHub's rendering of a text, and leaves
+On `cleaned`, the way back, nothing is asked for and every reader gives the bytes it
+gave before; the golden files of tests/golden/context hold them. On `rendered`, the
+default since #585, each reader takes the converter's Markdown of GitHub's rendering of a text, and leaves
 out a text without one, for each of the seven reasons, with a note in its place
 (#585). FakeGitHub answers the requests of renderings from its stores through
 GitHubOfRenderings; tests/test_renderings.py tests the requests themselves.
@@ -64,8 +64,9 @@ def comment_key(number, comment):
 @pytest.mark.parametrize(
     ("given", "setting", "taken"),
     [
-        (None, "", CLEANED),
-        ("", "", CLEANED),
+        # Without the input and the setting, the default, rendered since #585.
+        (None, "", RENDERED),
+        ("", "", RENDERED),
         (CLEANED, "", CLEANED),
         (RENDERED, "", RENDERED),
         # [context] reading where the input names none, and the input before it.
@@ -100,7 +101,7 @@ def set_reading(root, value):
     ("given", "setting", "taken"),
     [
         # "" is the input of the action by default.
-        ("", None, CLEANED),
+        ("", None, RENDERED),
         ("", CLEANED, CLEANED),
         (CLEANED, None, CLEANED),
         (CLEANED, RENDERED, CLEANED),
@@ -113,13 +114,19 @@ def test_the_setting_chooses_the_reading_where_the_input_names_none(
     monkeypatch, tmp_path, root, config, given, setting, taken
 ):
     """context reads config.toml of its checkout: cleaned, from the input or from
-    the setting, asks for no rendering and writes, byte for byte, what a run
-    without either writes."""
+    the setting, asks for no rendering and writes, byte for byte, what the input
+    cleaned writes without the setting; the default reads the renderings."""
     folder = root / assistant.CONTEXT
-    monkeypatch.delenv("READING", raising=False)
     github = world(config)
     code, _, _ = run_main(
-        monkeypatch, tmp_path, root, github, "context", ISSUE="12", MODE="triage"
+        monkeypatch,
+        tmp_path,
+        root,
+        github,
+        "context",
+        ISSUE="12",
+        MODE="triage",
+        READING=CLEANED,
     )
     assert code == 0
     before, files = github.calls, files_of(folder)
@@ -183,7 +190,7 @@ def test_any_other_value_of_the_switch_stops_the_step(
     )
     assert code == 1
     assert (
-        f"::error::The input reading takes cleaned or rendered, not {given!r}."
+        f"::error::The input reading takes rendered or cleaned, not {given!r}."
         in capsys.readouterr().out
     )
 
@@ -250,10 +257,14 @@ def test_the_discussion_assistant_passes_cleaned_to_each_step_that_reads():
 def test_the_action_hands_the_switch_to_the_command_line():
     action = yaml.safe_load((assistant.TOOL / "action.yml").read_text(encoding="utf-8"))
     given = action["inputs"]["reading"]
-    assert given["description"].startswith("Experimental:")
-    # Empty by default: [context] reading, and cleaned without it.
+    assert given["description"].startswith("How attachments, context and evaluate")
+    assert "xperimental" not in given["description"]
+    # Empty by default: [context] reading, and rendered without it (#585).
     assert given["default"] == "" and not given["required"]
-    assert "empty for [context] reading of config.toml" in given["description"]
+    assert (
+        "empty for [context] reading of config.toml, and rendered without it"
+        in given["description"]
+    )
     (run,) = (step for step in action["runs"]["steps"] if step.get("id") == "run")
     assert run["env"][assistant.READING_VARIABLE] == "${{ inputs.reading }}"
 
@@ -261,14 +272,13 @@ def test_the_action_hands_the_switch_to_the_command_line():
 def test_the_command_line_hands_the_switch_to_each_command(
     monkeypatch, tmp_path, root, config
 ):
-    """context and attachments ask for renderings on rendered, and for none
-    without the switch."""
-    for reading, asked in ((None, 0), (RENDERED, 1)):
+    """context and attachments ask for renderings on rendered, also without the
+    switch, and for none on cleaned."""
+    for reading, asked in ((CLEANED, 0), ("", 1), (RENDERED, 1)):
         for name, extra in (("context", {"MODE": "triage"}), ("attachments", {})):
             github = FakeGitHub(config, make_issue(body="Text"))
-            env = {"ISSUE": "12", **extra}
-            if reading:
-                env["READING"] = reading
+            # "" is the input of the action by default.
+            env = {"ISSUE": "12", "READING": reading, **extra}
             code, _, _ = run_main(monkeypatch, tmp_path, root, github, name, **env)
             assert code == 0
             calls = [call for call in github.calls if call[0] == "RENDERINGS"]
@@ -843,7 +853,7 @@ def test_the_canary_s_context_reads_its_renderings_without_a_request(
 def test_the_canary_s_context_on_cleaned_reads_no_recorded_rendering(
     monkeypatch, tmp_path, root, config
 ):
-    """On `cleaned`, the default, the recorded HTML changes no byte of what the
+    """On `cleaned`, the way back, the recorded HTML changes no byte of what the
     Canary's context writes."""
     fixture = json.loads(CANARY_ISSUE.read_text("utf-8"))
     for item in [fixture["issue"], *fixture["comments"]]:

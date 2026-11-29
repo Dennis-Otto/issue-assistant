@@ -1082,7 +1082,13 @@ def test_an_issue_with_only_other_files_asks_nothing_of_github(config, root, ope
 def test_the_command_counts_the_files_and_goes_on_when_github_fails(
     monkeypatch, tmp_path, config, root, opener, capsys
 ):
-    github = FakeGitHub(config, make_issue(body=f"{LOG} {ZIP}"))
+    # The links as GitHub renders them: the default reading takes them from there.
+    issue = make_issue(body=f"{LOG} {ZIP}")
+    issue["body_html"] = (
+        f'<p dir="auto"><a href="{LOG}" rel="nofollow">{LOG}</a> '
+        f'<a href="{ZIP}" rel="nofollow">{ZIP}</a></p>'
+    )
+    github = FakeGitHub(config, issue)
     github.public = lambda: True
     opener({LOG: b"log"})
     code, outputs, _ = run_main(
@@ -1470,6 +1476,10 @@ def test_the_command_downloads_images_only_for_an_ai_that_opens_them(
 ):
     """[attachments] images = false of config.toml keeps the job from them."""
     issue = make_issue(body=f"![shot]({IMAGE})")
+    issue["body_html"] = (
+        f'<p dir="auto"><a target="_blank" rel="noopener noreferrer" href="{IMAGE}">'
+        f'<img src="{IMAGE}" alt="shot" style="max-width: 100%;"></a></p>'
+    )
     settings = root / ".github" / "issue-assistant" / "config.toml"
     for files, count in [({IMAGE: PNG}, 1), ({}, 0)]:
         github = FakeGitHub(assistant.load_config(root, REPOSITORY), issue)
@@ -1591,7 +1601,7 @@ def test_the_answer_that_repeats_a_secret_of_a_file_is_never_posted(config):
     assert github.posted(12) == []
 
 
-# On the experimental reading rendered (#521)
+# On the reading rendered (#521)
 
 
 def test_the_job_downloads_what_the_renderings_show(config, root, opener, capsys):

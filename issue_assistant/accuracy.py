@@ -27,12 +27,14 @@ ACCURACY_BLOCK = re.compile(
     re.DOTALL | re.MULTILINE,
 )
 # What comes before the lines of the issues in a report, as render_evaluation writes
-# it. A number has at most nine digits, which int() always takes.
+# it, with the reading of its replays since #585 and without it before. A number has
+# at most nine digits, which int() always takes.
 REPORT = re.compile(
     r"# How accurate the issue assistant is on (?P<repository>\S+)\n"
     r"\n"
     r"Measured on (?P<day>\d{4}-\d{2}-\d{2}) with (?P<engine>[A-Za-z]+), "
-    r"`(?P<model>[\w.:/@-]+)`, on the (?P<replayed>\d{1,9}) newest of "
+    r"`(?P<model>[\w.:/@-]+)`, (?:reading (?P<reading>rendered|cleaned), )?"
+    r"on the (?P<replayed>\d{1,9}) newest of "
     r"(?P<read>\d{1,9}) closed issues read [^\n]*\n"
     r"\n"
     + "".join(rf"{re.escape(line)}\n" for line in MEASURES_HEAD)
@@ -75,6 +77,9 @@ class Measurement:
     # How many analyses failed, and what they cost in dollars, if the report says.
     failed: int
     cost: str | None
+    # The reading of the replays, which a report names since #585; None for an
+    # older report.
+    reading: str | None = None
 
 
 def fits_share(cell: str) -> bool:
@@ -164,6 +169,7 @@ def measurement_of(report_text: str) -> Measurement:
         rows,
         failed,
         found["cost"],
+        found["reading"],
     )
 
 
@@ -180,13 +186,14 @@ def accuracy_section(found: Measurement) -> str:
         if found.cost
         else ""
     )
+    reading = f" reading {found.reading}," if found.reading else ""
     return "\n".join(
         (
             f"### [{found.repository}](https://github.com/{found.repository})",
             "",
             f"Measured on {found.day.isoformat()} with {found.engine}, "
-            f"{code_span(found.model)}, on the {found.replayed} newest of {found.read} "
-            "closed issues read that people labelled or closed as a duplicate of an "
+            f"{code_span(found.model)},{reading} on the {found.replayed} newest of "
+            f"{found.read} closed issues read that people labelled or closed as a duplicate of an "
             f"older issue, and that the assistant never analyzed.{failed}{cost} Small "
             "numbers vary: with few issues, one more found or missed moves a share a "
             "lot, so each share names its counts, and each measure the issues that it "

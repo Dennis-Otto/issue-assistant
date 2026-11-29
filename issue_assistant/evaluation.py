@@ -818,17 +818,20 @@ def render_evaluation(
     day: date,
     outcomes: list[Outcome],
     read: int,
+    reading: str,
 ) -> str:
     """The report of `evaluate`: the precision and recall of each measure, what it
-    replayed and how, and a line for each issue."""
+    replayed and how, with the reading that its replays read, and a line for each
+    issue."""
     repository = config.repository
     failed = sum(bool(outcome.error) for outcome in outcomes)
     costs = [outcome.cost for outcome in outcomes if outcome.cost is not None]
     lines = [
         f"# How accurate the issue assistant is on {repository}",
         "",
-        f"Measured on {day.isoformat()} with {engine.name}, {code_span(run.model)}, on "
-        f"the {len(outcomes)} newest of {read} closed issues read that people "
+        f"Measured on {day.isoformat()} with {engine.name}, {code_span(run.model)}, "
+        f"reading {reading}, on the {len(outcomes)} newest of {read} closed issues "
+        "read that people "
         "labelled or closed as a duplicate of an older issue, and that the assistant "
         "never analyzed. It analyzed each as it was a minute after it was opened, "
         "with the issues, discussions and releases of that moment, and compared its "
@@ -1050,7 +1053,8 @@ def evaluate(
     engine = ENGINES[engine_named(config.engine)]
     run = task_run(config, "triage")
     report.write_text(
-        render_evaluation(config, engine, run, day, outcomes, read), encoding="utf-8"
+        render_evaluation(config, engine, run, day, outcomes, read, reading),
+        encoding="utf-8",
     )
     failed = sum(bool(outcome.error) for outcome in outcomes)
     return [

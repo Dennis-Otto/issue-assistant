@@ -763,7 +763,11 @@ def test_apply_answers_the_discussion_of_a_fixture_as_a_run_by_hand(
     [
         (
             ["context", "--mode", MODE],
-            {"ISSUE_ASSISTANT_FIXTURE": str(FIXTURES / "canary-issue.json")},
+            # As the discussion workflow passes it.
+            {
+                "ISSUE_ASSISTANT_FIXTURE": str(FIXTURES / "canary-issue.json"),
+                "READING": "cleaned",
+            },
             "holds issue #1000000, but discussion-answer reads discussions.",
         ),
         (
