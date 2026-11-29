@@ -107,8 +107,9 @@ class PairedThen(Then):
     that the corrections and the duplicates read, also a read that failed. So A and
     A' read the same bytes, and D sends a search again only for words of its own.
 
-    `calls` counts what reached GitHub: the searches, and the other reads, those of
-    the windows of the run that the first replay reads among them."""
+    `calls` counts what the replays of the sample passed on to GitHub: the searches
+    and the other reads. The windows of the run, which first_renderings reads into
+    the memo before the first replay, are not among them."""
 
     def __init__(
         self,
@@ -378,6 +379,18 @@ def write_paired(path: Path, run: PairedRun) -> None:
     os.replace(part, path)
 
 
+def unexpected(error: Exception) -> Exception:
+    """An error raised before the first replay as it is when the assistant raised
+    it, any other by its type alone: its message or a traceback could hold the text
+    of an issue."""
+    if isinstance(error, (AssistantError, GitHubError)):
+        return error
+    return AssistantError(
+        f"The paired run stopped before its first replay on an unexpected "
+        f"{type(error).__name__}."
+    )
+
+
 def evaluate_paired(
     github: GitHub,
     config: Config,
@@ -409,7 +422,10 @@ def evaluate_paired(
         )
     # The replays read again the comments and events that the choice read.
     github.remember()
-    samples, left_out = paired_samples(github, config, count, skip)
+    try:
+        samples, left_out = paired_samples(github, config, count, skip)
+    except Exception as error:
+        raise unexpected(error) from None
     if not samples:
         lines = nothing_to_replay(left_out)
         command("notice", "\n".join(lines))
@@ -417,9 +433,11 @@ def evaluate_paired(
     memo: dict[str, Any] = {
         RENDERINGS_HELD: HeldRenderings(Limits.of_evaluation(len(samples)))
     }
-    found = rendered_at_all(
-        first_renderings(github, config, samples, memo), len(samples)
-    )
+    try:
+        first = first_renderings(github, config, samples, memo)
+    except Exception as error:
+        raise unexpected(error) from None
+    found = rendered_at_all(first, len(samples))
     key = engine_named(config.engine)
     run = PairedRun(
         config.repository,

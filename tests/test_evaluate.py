@@ -2565,6 +2565,47 @@ def test_an_unexpected_error_ends_a_paired_run_by_its_type_alone(
     assert SECRET not in capsys.readouterr().out
 
 
+def test_an_unexpected_error_before_the_first_replay_ends_by_its_type_alone(
+    root, config, github, monkeypatch, capsys
+):
+    report = root.parent / "project-paired.md"
+    engine = ArmsEngine(root, {})
+
+    def run():
+        return assistant.evaluate_paired(
+            github, config, 3, "AD", frozenset(), report, engine, DAY
+        )
+
+    real = assistant.paired_runs.first_renderings
+    monkeypatch.setattr(
+        assistant.paired_runs,
+        "first_renderings",
+        lambda *given: (_ for _ in ()).throw(KeyError(SECRET)),
+    )
+    with pytest.raises(assistant.AssistantError) as raised:
+        run()
+    assert str(raised.value) == (
+        "The paired run stopped before its first replay on an unexpected KeyError."
+    )
+    monkeypatch.setattr(assistant.paired_runs, "first_renderings", real)
+    failing = github.closed_issues
+    github.closed_issues = lambda: (_ for _ in ()).throw(ValueError(SECRET))
+    with pytest.raises(assistant.AssistantError) as raised:
+        run()
+    assert str(raised.value) == (
+        "The paired run stopped before its first replay on an unexpected ValueError."
+    )
+    # An error of the assistant itself keeps its own words.
+    github.closed_issues = lambda: (_ for _ in ()).throw(
+        assistant.GitHubError("HTTP 502")
+    )
+    with pytest.raises(assistant.GitHubError, match="^HTTP 502$"):
+        run()
+    github.closed_issues = failing
+    assert SECRET not in capsys.readouterr().out
+    assert not report.with_suffix(".json").exists()
+
+
 def test_a_late_rendering_of_d_draws_on_the_same_limits(
     root, config, github, monkeypatch
 ):
@@ -2698,6 +2739,30 @@ def test_the_evaluate_command_replays_in_pairs(
     assert run.skipped == tuple(sorted(skipped))
     assert report.read_text("utf-8").startswith("# Paired replays of the issue")
     assert summary.startswith("### Paired replays on owner/project\n\n- Replayed 1 ")
+    assert github.writes == []
+
+
+def test_a_paired_report_may_not_take_the_name_of_the_file_of_its_run(
+    monkeypatch, tmp_path, root, github, capsys
+):
+    monkeypatch.setattr(assistant.shutil, "which", lambda name: f"/usr/bin/{name}")
+    data = (tmp_path / "run.JSON").resolve()
+    code, _, _ = run_main(
+        monkeypatch,
+        tmp_path,
+        root,
+        github,
+        "evaluate",
+        "--paired",
+        "AD",
+        "--report",
+        str(data),
+    )
+    assert code == 1
+    assert (
+        f"The report {data} of a paired run must not end in .json: the file of the "
+        "run takes that name next to it."
+    ) in " ".join(capsys.readouterr().out.split())
     assert github.writes == []
 
 

@@ -577,6 +577,11 @@ def evaluate_command(
         raise AssistantError("--skip leaves issues out of a paired run: add --paired.")
     name = "paired" if arguments.paired else "accuracy"
     written = (arguments.report or root.parent / f"{github.name}-{name}.md").resolve()
+    if arguments.paired and written.suffix.lower() == ".json":
+        raise AssistantError(
+            f"The report {written} of a paired run must not end in .json: the file "
+            "of the run takes that name next to it."
+        )
     if written.is_relative_to(root):
         raise AssistantError(
             f"The report {written} must be outside the checkout, where the "
