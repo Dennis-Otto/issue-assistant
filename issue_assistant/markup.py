@@ -1226,6 +1226,16 @@ class Rows:
             self.text.startswith(start, row) for start in self.starts
         )
 
+    def held_as(self, row: int, marks: list[str]) -> bool:
+        """Whether a row starts as a row of each block would, and with each of
+        `marks`, the marks of a block's row, with spaces for those of its list items
+        and footnotes; a tab counts as the columns up to its next stop of four, as
+        CommonMark counts them, so that a tab before `> a` below `- <div>` gives the
+        two columns of the item (`gh api markdown`, 2026-11-29)."""
+        wanted = (*(self.starts or ()), *map(unlisted, marks))
+        head = self.text[row : row + max(map(len, wanted), default=0)].expandtabs(4)
+        return self.starts is not None and all(map(head.startswith, wanted))
+
     def outside(self, row: int) -> tuple[int, bool]:
         """Where the text of a row starts after the marks of the quotes of the
         blocks, and whether the row is outside all of them."""
@@ -1362,10 +1372,16 @@ def inline_end(text: str, start: int, paragraphs: Paragraphs) -> int | None:
     return found.end() if found.end() <= paragraphs.end(start) else None
 
 
+def unlisted(marks: str) -> str:
+    """The marks of a row with spaces for those of its list items and footnotes, as
+    wide as they are."""
+    return LIST_MARKS.sub(lambda mark: " " * len(mark[0]), marks)
+
+
 def continuation(marks: str) -> str:
     """How a later row of a block starts that the block surely holds: with the marks
     of its quotes, and with spaces for the list items, as wide as their marks."""
-    prefix = LIST_MARKS.sub(lambda mark: " " * len(mark[0]), marks)
+    prefix = unlisted(marks)
     if ">" in marks and not LIST_MARKS.search(marks, marks.rfind(">")):
         return prefix.rstrip(" \t")
     return prefix

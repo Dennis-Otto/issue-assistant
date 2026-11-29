@@ -162,6 +162,18 @@ CLOSING_TAG = re.compile(
 FOREIGN_NAME = r"(?ai:svg|math)(?=[\t\n\f\r />]|\Z)"
 FOREIGN_START = re.compile(rf"<{FOREIGN_NAME}")
 VOID_NAME = rf"(?P<void>(?ai:{'|'.join(sorted(VOID))})(?=[\t\n\f\r />]|\Z))"
+# The start tags of the elements that hide what follows them in a paragraph, which
+# the block's reading of a tag may take into it (Hidden.inner_start): of `svg`,
+# `math` and the hidden elements, and of the void elements while an `svg` or a
+# `math` is open. The first letter of their names, looked for first, lets the search
+# pass over most other tags at once.
+INNER_STARTS = {
+    foreign: re.compile(
+        rf"<(?=[MmRrSsVv{'A-Za-z' if foreign else ''}])"
+        rf"(?:{FOREIGN_NAME}|{HIDDEN_NAME}{f'|{VOID_NAME}' if foreign else ''})"
+    )
+    for foreign in (False, True)
+}
 # The kinds of content that the reading of the tags may be in: none, that of a
 # hidden element, and what a void element holds inside `<svg>` or `<math>`.
 CONTENT_KINDS = ("", "hidden", "void")
@@ -355,14 +367,15 @@ def long_tags(
             position, raw = ends[0], max(raw, ends[1])
             spans.append((start, position))
             continue
-        held = blocks.holding(start)
+        held = [] if start < hidden.taken else blocks.holding(start)
         if held:
             end, whole = hidden.held_end(found, held)
             if end is None:
                 return spans, cut(text, start, elements.element)
-            if not whole:
-                position = end
-                continue
+            if whole:
+                spans.append((start, end))
+            position = hidden.read_on(found, held, end, bool(open_elements))
+            continue
         elif markup:
             if start < raw:
                 # In the rest of the HTML of an instruction or a section of CDATA:
@@ -646,6 +659,11 @@ class Hidden:
         self.headed = (-1, False)
         # Whether the `<p>` of a paragraph is closed, as Foreign reads it.
         self.closings: Closings | None = None
+        # Where the last tag ends that the block's reading took, in which a paragraph
+        # may read the start tag of an element (inner_start); and where the next
+        # start tag of INNER_STARTS stands outside an `svg` or a `math`.
+        self.taken, self.ahead = 0, -1
+        self.inner = Searches(text)
 
     def open(self, start: int, before: int) -> Element | int | None:
         """The element whose start tag starts at a position, or where its content
@@ -656,7 +674,7 @@ class Hidden:
         tags passed over."""
         text, search = self.text, self.search
         name = hidden_name(text, start)
-        held = self.blocks.holding(start)
+        held = self.holding(start)
         container: int | None = None
         rows, heading = None, False
         if held:
@@ -766,6 +784,69 @@ class Hidden:
             # rows: the longer reading counts.
             end = max(end, inline)
         return end, True
+
+    def holding(self, position: int) -> list[Block]:
+        """The blocks that may hold a position, as Blocks.holding finds them, but
+        none in what the block's reading of a tag took, where the reading of the tags
+        reads on as a paragraph's (inner_start): only a paragraph reads an element
+        there."""
+        return [] if position < self.taken else self.blocks.holding(position)
+
+    def read_on(
+        self, found: re.Match[str], held: list[Block], end: int, foreign: bool
+    ) -> int:
+        """Where the reading of the tags reads on after a tag or markup that the
+        blocks of `held` may hold, which ends at `end` for them: at the first start
+        tag of INNER_STARTS that the block's reading took into it, where the row may
+        be a paragraph's instead, as inner_start tells, up to which what that reading
+        took stands for it; or at its end. Outside an `svg` or a `math`, the search
+        for those start tags reads on from the last and notes where the next one
+        stands, so that only a tag that reaches it asks again; inside one, where a
+        void element counts as well, it reads only what the tag took."""
+        text, start = self.text, found.start()
+        if (not foreign and end <= self.ahead) or text.find("<", start + 1, end) < 0:
+            return end  # No such start tag stands before it.
+        if self.row_begin(start) <= max(block.row.start() for block in held):
+            return end  # On the first row of a block, which surely holds it.
+        if foreign:
+            inner = INNER_STARTS[True].search(text, start + 1, end)
+        else:
+            inner = self.inner(INNER_STARTS[False], start + 1)
+            self.ahead = len(text) if inner is None else inner.start()
+        if inner is None or inner.start() >= end:
+            return end
+        if not self.inner_start(found, held, inner.start()):
+            return end
+        self.taken = end
+        return inner.start()
+
+    def inner_start(self, found: re.Match[str], held: list[Block], inner: int) -> bool:
+        """Whether the start tag of an `svg`, a `math` or a hidden element at `inner`,
+        or of a void element while one of them is open, that the block's reading of
+        a tag or markup took into it, starts the element as well, where the row of
+        the tag may be one of a paragraph instead, and CommonMark reads no tag or
+        markup at its `<` that holds that start tag: as `<div<svg>` or `<x<video>` on
+        a row below `- <div>` that starts a quote, a heading or a paragraph of its
+        own, or below `> <div>` without the `>` (`gh api markdown`, 2026-11-29):
+        there, both readings count. A row may be a paragraph's where it is outside
+        the blocks, or for a block in a list item or a footnote, where it doesn't
+        start as their rows surely start; read_on asks only for a later row than
+        each block's first."""
+        text, start = self.text, found.start()
+        begin = self.row_begin(start)
+        rows = Rows(text, held, self.blocks)
+        # A block may be in a list item or a footnote also on a later row of one,
+        # where a row that doesn't start with its marks may be outside it.
+        listed = [b.row["marks"] for b in held if b.row.start() >= self.rows.lists()]
+        if not rows.outside(begin)[1] and (not listed or rows.held_as(begin, listed)):
+            return False
+        if found.lastgroup == "markup":
+            read = inline_markup_end(text, start, self.paragraphs, self.search)
+            reach = None if read is None else read[0]
+        else:
+            tag = INLINE_TAG.match(text, start)
+            reach = None if tag is None else tag.end()
+        return reach is None or reach <= inner
 
     def heading(self, start: int) -> bool:
         """Whether the row of a position is a heading, read once for each row: not
@@ -1097,7 +1178,7 @@ class Foreign:
         `before` is where the last span or comment ends that the reading of the
         tags passed over."""
         text, start = self.text, found.start()
-        held = bool(self.blocks.holding(start))
+        held = bool(self.hidden.holding(start))
         tag = INLINE_TAG.match(text, start)
         if tag is not None and closes_itself(tag[0]):
             return

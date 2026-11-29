@@ -412,6 +412,22 @@ SLOW_TEXTS = {
     "svg in blocks after void tags": [
         ("x <svg><br>\n<div><svg></svg></svg> y\n\n", 2_400)
     ],
+    # Rows below a list item that may be a paragraph's, each with a tag that the
+    # block's reading reads past the start tag of an element, and one tag that the
+    # block's reading takes many such start tags into (2026-11-29).
+    "element starts in tags below list items": [
+        ("- <div>\n> a <x<svg><br></br> y</svg> z <x<video>w</video>\n\n", 1_600)
+    ],
+    "svg starts in one tag below a list item": ["- <div>\n> <x ", ("<svg ", 13_000)],
+    "video starts in one tag below a list item": [
+        "- <div>\n> <x ",
+        ("<video ", 9_000),
+    ],
+    # The same below a block on a later row of a list item, whose row has no mark.
+    "svg starts in one tag below a later row of a list item": [
+        "- a\n\n  <div>\n> <x ",
+        ("<svg ", 13_000),
+    ],
     "rows of a table in a footnote": [
         "[^1]\n\n[^1]: | a |\n    |---|\n",
         ("    | b | x |\n", 4_600),
@@ -1867,6 +1883,111 @@ def test_what_the_assistant_decides_reads_no_word_of_a_relative_time(config):
     body = f"{BUG_BODY}\n### Automated analysis\n\n{box}"
     assert assistant.box_ticked(body, CONFIG)
     assert not assistant.box_ticked(body.replace("[X]", "[ ]"), CONFIG)
+
+
+# A row below `- <div>` that starts a quote, a heading or a paragraph of its own
+# ends the list item and its HTML block: GitHub reads `<div<svg>` there as the text
+# `<div` and an `<svg>`, which hides what a `<source>` in it holds, and `<x<video>`
+# as `<x` and a `video` (`gh api -X POST markdown` with the mode gfm, 2026-11-29).
+# So it does on a row below `> <div>` without the `>` of the quote. A row that the
+# block surely holds, indented as the list item needs, reads them as one tag, as
+# GitHub does.
+INNER_PREFIXES = [
+    "- <div>\n> <div<svg><source>",
+    "- <div>\n<div<svg><source>",
+    "- <div>\n# <x<video>",
+    "> - <div>\n> > <!<svg><br>",
+    "[^1]: <div>\n> </<svg><source>",
+    # A block on a later row of a list item, without its mark on the block's row.
+    "- Zqa\n\n  <div>\n> <div<svg><source>",
+    "- Zqa\n  > <div>\n> <x<video>",
+    "> - Zqa\n>\n>   <div>\n> > <x<video>",
+    # A block in a quote, and a row below it without the quote's `>`.
+    "> </a>\n<a <video>",
+    "> <div>\nZqb <x<svg><source>",
+    "> > <div>\n> Zqb <x<math><hr>",
+]
+
+
+@pytest.mark.parametrize("prefix", INNER_PREFIXES)
+def test_no_reader_reads_what_an_element_in_a_tag_below_a_block_hides(prefix, config):
+    body = f"Card is empty today.\n\n{prefix}Xyzzy, a hidden word"
+    issue = make_issue(body=body)
+    comment = make_comment(1, "reporter", body, 0)
+    assert "Xyzzy" not in assistant.shown_text(body)[0]
+    assert "Xyzzy" not in assistant.render_issue(issue, [comment])
+    assert "Xyzzy" not in assistant.excerpt(body, 1500)
+    assert "Xyzzy" not in assistant.excerpt(body, assistant.MAX_TEXT // 4)
+    assert "Xyzzy" not in assistant.as_shown(body)
+    terms = assistant.search_terms(make_issue(body=f"Fails\n\n{prefix}ValueError"))
+    assert "valueerror" not in terms
+    english = "The card stays empty after the update. It shows nothing at all."
+    german = f"{SHORT_GERMAN}\n\n{prefix}{english}"
+    assert assistant.issue_language(make_issue(body=german), []) == "de"
+    area = f"### Area\n\n{prefix}Live card\n"
+    assert assistant.form_labels(make_issue(body=area), config) == []
+    denial = f"{prefix}This doesn't close #12"
+    assert not assistant.denies_closing(denial, "owner/project", 12)
+    links = f'{prefix}[log]({ATTACHED}home-assistant.log) <img src="{UPLOADED}">'
+    assert assistant.shown_links(links) == []
+    assert assistant.attachments_of(make_issue(body=links), [], "owner/project") == []
+    # The box reads the text as stored as well: below the element, it still keeps
+    # the AI out, and one that the page shows above stays ticked.
+    box = "- [X] Don't let the AI assistant read this issue.\n"
+    below = f"{BUG_BODY}\n### Automated analysis\n\n{prefix}\n{box}"
+    assert assistant.box_ticked(below, CONFIG)
+    shown = f"{BUG_BODY}\n### Automated analysis\n\n{box}\n{prefix}Xyzzy\n"
+    assert assistant.box_ticked(shown, CONFIG)
+    assert not assistant.box_ticked(shown.replace("[X]", "[ ]"), CONFIG)
+
+
+def test_a_row_that_the_block_surely_holds_reads_a_tag_as_one():
+    """In the HTML block, `<div<svg>` is one tag, as GitHub's HTML parser reads it,
+    and what follows the `<source>` shows; and so it does below a list item where
+    CommonMark reads a tag, an instruction or a code span that holds the `<svg>`, or
+    where the `<svg>` or the void tag closes itself. A tab before the row counts as
+    the columns up to its next stop of four, as GitHub counts them."""
+    for text in (
+        "<div>\n> <div<svg><source>Plugh\n\nXyzzy",
+        "- <div>\n  > <div<svg><source>Plugh\n\nXyzzy",
+        "- <div>\n   > <div<svg><source>Plugh\n\nXyzzy",
+        "- <div>\n  <div<svg><source>Plugh\n\nXyzzy",
+        "- <div>\n\t> <div<svg><source>Plugh\n\nXyzzy",
+        "- <div>\n \tZqb <x<video>Plugh\n\nXyzzy",
+        "10. <div>\n\tZqb <x<video>Plugh\n\nXyzzy",
+        "- Zqa\n\n  <div>\n  > <div<svg><source>Plugh\n\nXyzzy",
+        "- Zqa\n\n  <div>\n  <x<video>Plugh\n\nXyzzy",
+        "- Zqa\n\n  <div>\n\t> Zqb <x<video>Plugh\n\nXyzzy",
+        "> <div>\n> <div<svg><source>Plugh\n\nXyzzy",
+        "> <div>\n>\tZqb <x<video>Plugh\n\nXyzzy",
+        ">> <div>\n> > <div<svg><source>Plugh\n\nXyzzy",
+        "> - <div>\n>   <div<svg><source>Plugh\n\nXyzzy",
+        "1. <div>\n   > Zqb <x<video>Plugh\n\nXyzzy",
+        # The first row of the block, which it holds.
+        "- <div><x<svg><source>Plugh\n\nXyzzy",
+        # At the start of the row, these start an HTML block of their own.
+        "- <div>\n> <div <svg><source>Plugh\n\nXyzzy",
+        "- <div>\n> <?x<svg><source>Plugh\n\nXyzzy",
+        "- <div>\n> <![CDATA[<svg><source>Plugh\n\nXyzzy",
+        # CommonMark reads a tag, an instruction or a code span that holds it.
+        '- <div>\n> <x y="<svg>"><source>Plugh\n\nXyzzy',
+        "- <div>\n> <?x<svg>?><source>Plugh\n\nXyzzy",
+        "- <div>\n> `<x<svg><source>`Plugh\n\nXyzzy",
+        # The `<svg>` or the void tag closes itself.
+        "- <div>\n> <x<svg/><source>Plugh\n\nXyzzy",
+        "- <div>\n> <x<svg><source/>Plugh\n\nXyzzy",
+    ):
+        read = assistant.shown_text(text)[0]
+        assert "Plugh" in read and "Xyzzy" in read, text
+
+
+def test_an_end_tag_ends_an_element_in_a_tag_below_a_block():
+    """The `</svg>` or `</video>` after the element that the paragraph's reading of
+    the row starts ends it, as GitHub does: what follows it shows and is read."""
+    for prefix in ("- <div>\n> ", "- Zqa\n\n  <div>\n> ", "> <div>\n"):
+        for element in ("<svg><source>Plugh</svg> Zqz", "<video>Plugh</video>Zqz"):
+            read = assistant.shown_text(f"{prefix}Zqb <x{element}\n\nXyzzy")[0]
+            assert "Zqz" in read and "Plugh" not in read, (prefix, element)
 
 
 # Inside `<svg>` and `<math>`, GitHub's parser makes no element void, and none breaks
