@@ -9,9 +9,9 @@ number: `issue(number:)`, windows of the comments of an issue, and
 texts of the task first and in a request of their own. A request that fails is
 split in halves, a text of the task that fails alone and a page of the cursors that
 its window needs go once more after a pause (#598), and a text without a rendering
-is left out, with a reason that the notice counts (#585). The limits of a command bound the time, the requests and the
-points that the renderings take. The readers of `reading.py` take them when the
-switch `reading` says `rendered`.
+is left out, with a reason that the notice counts (#585). The limits of a command
+bound the time, the requests and the points that the renderings take. The readers of
+`reading.py` take them when the switch `reading` says `rendered`.
 """
 
 from __future__ import annotations
