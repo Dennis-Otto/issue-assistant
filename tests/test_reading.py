@@ -793,6 +793,28 @@ def test_a_task_whose_own_text_is_left_out_skips_the_ai(
 
 
 @pytest.mark.usefixtures("root")
+def test_a_reply_task_whose_cursors_fail_skips_the_ai(config):
+    """The judged comment after the first one needs the cursors of the comments
+    before it, read once: when that read fails, the comment is left out, and the AI
+    skips the run, as the cost in rendered-reading.md says."""
+    github = world(config)
+    github.comment_store[12].append(
+        make_comment(3, "maintainer", f"{MARKER}?", 0.5, "OWNER")
+    )
+    github.rendering.failing = lambda aliases, request: (
+        FAILING if request["query"] == assistant.CURSORS else None
+    )
+    with pytest.raises(assistant.LeftOutTask) as raised:
+        assistant.write_context(
+            github, 12, "maintainer-reply", config, 3, reading=RENDERED
+        )
+    assert raised.value.reason == assistant.FAILED
+    requests = [call[1] for call in github.calls if call[0] == "RENDERINGS"]
+    assert requests.count(assistant.CURSORS) == 1
+    assert not (config.root / assistant.CONTEXT / "comment.md").exists()
+
+
+@pytest.mark.usefixtures("root")
 def test_a_follow_up_by_hand_has_no_comment_of_its_task(config):
     """Without the comment of an event, a follow-up reads the issue alone as the text
     of its task: a comment left out is a note in issue.md, and the AI runs."""
