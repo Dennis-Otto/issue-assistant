@@ -2568,6 +2568,37 @@ def test_the_canary_s_issue_is_one_that_this_repository_could_get():
     assert not any(assistant.kind_of(comment) for comment in fixture.comments)
 
 
+ISSUE_FIXTURES = sorted(
+    path
+    for path in (ROOT / "tests/fixtures").glob("*.json")
+    if "issue" in json.loads(path.read_text("utf-8"))
+)
+
+
+def test_the_canary_and_the_smoke_test_read_the_one_fixture_of_an_issue():
+    # The issue of both, which the next test holds to its renderings.
+    assert [path.relative_to(ROOT).as_posix() for path in ISSUE_FIXTURES] == [
+        CANARY_ISSUE
+    ]
+
+
+@pytest.mark.parametrize("path", ISSUE_FIXTURES, ids=lambda path: path.name)
+def test_each_text_of_a_fixture_of_an_issue_records_its_rendering(path):
+    """The Canary and the smoke test of the Workflow test read the issue of a fixture
+    on the repository's reading: on `rendered`, its texts are GitHub's HTML of them,
+    `body_html`, which GitHub's renderer gave for the fixture's own text (gh api -X
+    POST markdown with mode gfm and the context Dennis-Otto/issue-assistant), and a
+    text without it is left out (#585). The converter takes nothing out of them, so
+    the AI reads each as its page shows it. The discussion of the smoke test reads
+    its cleaned source, as every task of the discussion assistant does."""
+    fixture = assistant.read_fixture(ROOT, path.relative_to(ROOT).as_posix())
+    for item in [fixture.issue, *fixture.comments]:
+        assert isinstance(item.get("body_html"), str) and item["body"].strip()
+        converted = assistant.markdown_of(item["body_html"], item["body"])
+        assert converted.text.strip()
+        assert not any(converted.counts.values()), converted.counts
+
+
 def test_the_github_cli_sends_no_telemetry():
     # Its telemetry would only knock at a host that the block doesn't allow.
     step = ACTION["runs"]["steps"][-1]

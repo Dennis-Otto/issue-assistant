@@ -61,7 +61,7 @@ claude -p "$(cat .issue-assistant/prompt.md)" --restricted --tools "Read,Grep,Gl
 RESULT="$(jq -c .structured_output answer.json)" PYTHONPATH=path/to/issue-assistant python3 -P -m issue_assistant apply --issue 12 --mode triage
 ```
 
-To try it on an issue that exists nowhere, write the issue and its comments into a JSON file, as GitHub's REST API gives them, and name the file in `ISSUE_ASSISTANT_FIXTURE`, relative to the checkout. `context` and `apply` then read that issue instead of one on GitHub, take its number, and write nothing, as in a dry run; the other issues, the discussions and the labels still come from GitHub. The issue of the project's own canary, `tests/fixtures/canary-issue.json`, is an example:
+To try it on an issue that exists nowhere, write the issue and its comments into a JSON file, as GitHub's REST API gives them, and name the file in `ISSUE_ASSISTANT_FIXTURE`, relative to the checkout. `context` and `apply` then read that issue instead of one on GitHub, take its number, and write nothing, as in a dry run; the other issues, the discussions and the labels still come from GitHub. On the reading `rendered`, `context` asks GitHub for no rendering of the file's texts: each reads GitHub's HTML of it from its `body_html`, as `gh api -X POST markdown -f mode=gfm -f context=OWNER/REPO -f text=…` renders it, and a text without it is left out and counted as one that GitHub answered null for. The issue of the project's own canary, `tests/fixtures/canary-issue.json`, is an example:
 
 ```sh
 gh api repos/OWNER/REPO/issues/12 | jq '{issue: ., comments: []}' > issue.json    # then change it

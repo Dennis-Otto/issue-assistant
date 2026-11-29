@@ -23,6 +23,7 @@
     "state_reason": null,
     "locked": false,
     "body": "### What happened?\n\nDependabot moved the pin of the issue assistant in our workflows from v1.1.0 to v1.2.2, and we merged it. Since then the step of our CI that runs `check` fails, although nobody changed the workflows by hand. I expected the new pin to be all that a new release needs.\n\n### Area\n\nInstall, check, templates or labels\n\n### Release of the issue assistant\n\nv1.2.2\n\n### Link to the workflow run\n\n_No response_\n\n### Log lines\n\n```text\n::error::.github/workflows/issue-assistant.yml differs from the template of the issue assistant; only the refs of its actions may differ\n::error::.github/workflows/issue-lifecycle.yml differs from the template of the issue assistant; only the refs of its actions may differ\n```\n\n### Checklist\n\n- [X] I searched the existing issues and did not find this problem.\n- [X] I removed tokens, keys and personal data from everything I posted.\n",
+    "body_html": "<h3 dir=\"auto\">What happened?</h3>\n<p dir=\"auto\">Dependabot moved the pin of the issue assistant in our workflows from v1.1.0 to v1.2.2, and we merged it. Since then the step of our CI that runs <code class=\"notranslate\">check</code> fails, although nobody changed the workflows by hand. I expected the new pin to be all that a new release needs.</p>\n<h3 dir=\"auto\">Area</h3>\n<p dir=\"auto\">Install, check, templates or labels</p>\n<h3 dir=\"auto\">Release of the issue assistant</h3>\n<p dir=\"auto\">v1.2.2</p>\n<h3 dir=\"auto\">Link to the workflow run</h3>\n<p dir=\"auto\"><em>No response</em></p>\n<h3 dir=\"auto\">Log lines</h3>\n<pre lang=\"text\" class=\"notranslate\"><code class=\"notranslate\">::error::.github/workflows/issue-assistant.yml differs from the template of the issue assistant; only the refs of its actions may differ\n::error::.github/workflows/issue-lifecycle.yml differs from the template of the issue assistant; only the refs of its actions may differ\n</code></pre>\n<h3 dir=\"auto\">Checklist</h3>\n<ul class=\"contains-task-list\">\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Completed task\" checked=\"\"> I searched the existing issues and did not find this problem.</li>\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Completed task\" checked=\"\"> I removed tokens, keys and personal data from everything I posted.</li>\n</ul>",
     "created_at": "2026-10-13T07:00:00Z",
     "updated_at": "2026-10-13T07:10:00Z",
     "closed_at": null,
@@ -37,6 +38,7 @@
       },
       "author_association": "NONE",
       "body": "labels.yml and findings.yml still pass the check; only the two workflows above fail.",
+      "body_html": "<p dir=\"auto\">labels.yml and findings.yml still pass the check; only the two workflows above fail.</p>",
       "created_at": "2026-10-13T07:10:00Z"
     }
   ]

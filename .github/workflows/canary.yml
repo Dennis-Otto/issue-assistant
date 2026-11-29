@@ -18,7 +18,9 @@ name: Canary
 # input canary of the reusable workflow, which only this repository may pass, gives
 # it to context and apply in place of a real one through ISSUE_ASSISTANT_FIXTURE,
 # which makes apply a dry run whose summary shows the comment it would post. The job
-# event sets no labels for it, so nothing is written to an issue.
+# event sets no labels for it, so nothing is written to an issue. Each of its texts
+# records GitHub's HTML of it, body_html, which context reads on the reading
+# rendered in place of a rendering that it asks GitHub for.
 #
 # Every Monday, after every change on main of what the path runs, and by hand. Only
 # main may use the secret of the environment, so no pull request runs the canary;
