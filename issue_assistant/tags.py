@@ -1004,29 +1004,31 @@ class Foreign:
     of VOID counts, not only these four, so that a change of the sanitizer opens no
     gap; a tag that closes itself, with `/>`, holds nothing.
 
-    A start tag of either name opens one, but where it closes itself or in a paragraph
-    where it is text or a code span of its row surely holds it. One of an HTML block
-    stays open to its end tag, also past blank rows and to the end of the text, as on
-    GitHub, and so where the block follows a paragraph of an open one without a blank
-    row, which GitHub ends with its `</p>` above the block; one of a paragraph or a heading also closes at its end, which GitHub ends
-    with its own end tag, but only where the `<p>` of the paragraph is open where it
-    starts, as Closings reads it, and one of a list item, which a tight list hands on
-    without one, or of a paragraph whose start tag a tag above it took, as
-    Blocks.lost says, only at an end tag. An end tag counts only where it surely is one: of
-    the innermost element and of its name, in any case, with its `>` right after the
+    A start tag of either name opens one, but where it closes itself or in a
+    paragraph where it is text or a code span of its row surely holds it. One of an
+    HTML block stays open to its end tag, also past blank rows and to the end of the
+    text, as on GitHub, and so where the block follows a paragraph of an open one
+    without a blank row, which GitHub ends with its `</p>` above the block: there it
+    outlives the elements around it, which end with that paragraph. One of a
+    paragraph or a heading also closes at its end, which GitHub ends with its own end
+    tag, but only where the `<p>` of the paragraph is open where it starts, as
+    Closings reads it, and one of a list item, which a tight list hands on without
+    one, or of a paragraph whose start tag a tag above it took, as Blocks.lost says,
+    only at an end tag. An end tag counts only where it surely is one: of the
+    innermost element and of its name, in any case, with its `>` right after the
     name, as GitHub reads `</svg>` but not `</svg >`; not after a `\\`, nor on a row
     indented as code may be, nor after what may make it text or code (UNSURE_END).
 
     What a void element holds there ends at the end tag that closes the outermost
     element, or the innermost where those around it end with a paragraph or a
-    heading before it, or at the end of the paragraph or the heading that holds the tag, which
-    GitHub ends with an end tag, where its `<p>` is open at the tag; in an HTML block or
-    a list item, or where that `<p>` is closed, at the end of the text. GitHub also ends
-    it at the end tag of an element around it, as `</g>`, `</b>` or an inner `</svg>`,
-    which can be hard to tell, and at an enclosing `</div>` or `</details>`: none of
-    them counts, on the safe side, and neither does an integration point, such as
-    `<foreignObject>`, which GitHub doesn't read as HTML reads it (`<title>` of SVG is
-    none on GitHub)."""
+    heading before it, or at the end of the paragraph or the heading that holds the
+    tag, which GitHub ends with an end tag, where its `<p>` is open at the tag; in an
+    HTML block or a list item, or where that `<p>` is closed, at the end of the text.
+    GitHub also ends it at the end tag of an element around it, as `</g>`, `</b>` or
+    an inner `</svg>`, which can be hard to tell, and at an enclosing `</div>` or
+    `</details>`: none of them counts, on the safe side, and neither does an
+    integration point, such as `<foreignObject>`, which GitHub doesn't read as HTML
+    reads it (`<title>` of SVG is none on GitHub)."""
 
     def __init__(self, text: str, blocks: Blocks, hidden: Hidden) -> None:
         self.text, self.blocks, self.hidden = text, blocks, hidden
@@ -1040,7 +1042,11 @@ class Foreign:
         self.indented = (-1, False)
 
     def passed(self, position: int) -> None:
-        """Closes the elements whose paragraph or heading ends before a position."""
+        """Closes the elements whose paragraph or heading ends before a position,
+        from the innermost on. One below an element of an HTML block that outlives
+        it stays until that one closes: GitHub ends it with its `</p>` above the
+        block, and while it stays, what a void element holds runs on, on the safe
+        side, to where Void.meets closes both."""
         while self.open and self.open[-1][1] <= position:
             self.open.pop()
 
@@ -1048,8 +1054,10 @@ class Foreign:
         """Where the paragraph or the heading ends that holds a position, and the end
         of the text in an HTML block or a list item, or where the `<p>` of the
         paragraph is closed there, no earlier than which the open elements end: an
-        element ends no later than the one around it. `before` is where the last
-        span or comment ends that the reading of the tags passed over."""
+        element ends no later than the one around it, but one that an HTML block
+        may hold, which Foreign.start_tag and Void.meets keep open to the end of the
+        text past the paragraph around it. `before` is where the last span or
+        comment ends that the reading of the tags passed over."""
         text, hidden, closings = self.text, self.hidden, self.closings
         outermost = not self.open
         if held or hidden.rows.lists() <= start or self.blocks.lost(start):
@@ -1078,7 +1086,11 @@ class Foreign:
         closed in a paragraph that they were to end with: what opens or is held
         there goes on past its end, and so do they, on the safe side. An element
         ends no later than the one around it, so the outermost that ends at the end
-        of the text already does with all around it: each is lifted once."""
+        of the text already does with all around it: each is lifted once. Only one
+        that an HTML block may hold ends later than those around it, and lifting
+        stops at it: those end with the paragraph above the block, which GitHub
+        ends with its `</p>` before the block, so no tag in the block keeps them
+        open."""
         none, open_ = len(self.text), self.open
         index = len(open_) - 1
         while index >= 0 and open_[index][1] < none:

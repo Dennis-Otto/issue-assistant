@@ -2137,6 +2137,20 @@ VOID_IN_SVG = [
         "<div><svg>\n\nZqa <svg><br>Zqb\n<div><svg>Zqc\n\nZqd</svg>Zqe\n\nZqf",
         "\n\nZqa ",
     ),
+    # And where the block's `<svg>` sits above the element of the paragraph, which
+    # stays open below it, past a `</div>` or a `</p>` in it: the page shows `Zqc`,
+    # `Zqd`, `Zqe` and `Zqf`, and the void tag of the later paragraph holds nothing
+    # there, as on GitHub (`gh api markdown`, 2026-11-29).
+    (
+        "Zqa <svg><br>Zqb\n<div><svg>Zqc</div><svg>Zqd</svg>Zqe\n\nZqf</svg>Zqg<br>Zqk"
+        "\n\nZqh",
+        "Zqa  ZqgZqk\n\nZqh",
+    ),
+    (
+        "Zqa <svg><br>Zqb\n<div><svg>Zqc</p><svg>Zqd</svg>Zqe\n\nZqf</svg>Zqg<br>Zqk"
+        "\n\nZqh",
+        "Zqa  ZqgZqk\n\nZqh",
+    ),
     # What stays: a tag that starts no block, as GitHub shows `<span` as text; a tag
     # that ends; `<pre`; a start tag named `p`, which GitHub reads as a `<p>` that
     # the paragraph's `</p>` closes, but not `</p`; a row right below the tag, which
