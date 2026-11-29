@@ -190,7 +190,10 @@ class GitHub:
         texts = list(texts)
         recorded = self.recorded_renderings()
         found = read_renderings(
-            [text for text in texts if text.key not in recorded], limits, self._render
+            [text for text in texts if text.key not in recorded],
+            limits,
+            self._render,
+            wait=self._pause,
         )
         for text in texts:
             if text.key not in recorded:
@@ -231,6 +234,11 @@ class GitHub:
             check=False,
             timeout=timeout,
         )
+
+    def _pause(self, seconds: float) -> None:
+        """The pause before one more try of a failed read of a text of the task:
+        a wait of its own, never one of the waits of _gh."""
+        time.sleep(seconds)
 
     def remember(self) -> None:
         """Read the comments and the events of an issue once, until a write of this
