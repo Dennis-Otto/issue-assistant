@@ -138,6 +138,8 @@ def reference(state: StateBlock, start: int, end: int, silent: bool) -> bool:
 
 
 PARSER = Parser("commonmark").disable("text_join")
+# A start or an end tag of code, of HTML in a paragraph.
+CODE_TAG = re.compile(r"<(/?)(?:code|pre)(?=[\s/>])", re.IGNORECASE)
 
 
 def described(
@@ -145,7 +147,16 @@ def described(
 ) -> str:
     """A Markdown image as the text of its description, which the page shows where
     the picture fails, and the engine reads as shown: `![a [b](u "t")](p.png)` as
-    `a b`. Its title shows only on hover, as that of a link."""
+    `a b`. Its title shows only on hover, as that of a link. Inside a `<code>` or a
+    `<pre>` of the paragraph, it is nothing: code has no description, and the page
+    shows the picture there."""
+    depth = 0
+    for token in tokens[:index]:
+        found = CODE_TAG.match(token.content) if token.type == "html_inline" else None
+        if found:
+            depth = max(depth - 1, 0) if found[1] else depth + 1
+    if depth:
+        return ""
     text = self.renderInlineAsText(tokens[index].children or [], options, env)
     return html.escape(text)
 

@@ -2108,6 +2108,10 @@ class TextAndAlts(HTMLParser):
 @hypothesis.example("<div\nPlugh\n")
 @hypothesis.example("```Plugh\nx\n```\n[a](Plugh)")
 @hypothesis.example("<!-- Plugh")
+# A picture in code, whose `alt` the page doesn't show there (#585).
+@hypothesis.example('<pre><img src="x.png" alt="Plugh"></pre>')
+@hypothesis.example('a <code><img src="x.png" alt="Plugh"></code> b')
+@hypothesis.example("a <code>![Plugh](x.png)</code> b")
 def test_the_converter_shows_no_more_than_the_page_and_makes_up_nothing(text):
     """`Plugh` comes no more often in the Markdown of GitHub's HTML than a browser
     shows it, but in an address that the source holds; the converter never raises

@@ -386,6 +386,14 @@ SLOW_TEXTS = {
             700,
         )
     ],
+    # Pictures in code, whose `alt` the page doesn't show there (2026-11-29).
+    "pictures in code": [
+        (
+            'a <code><img src="https://example.com/a.png" alt="b"></code>\n'
+            '<pre><img src="https://example.com/a.png" alt="c"></pre>\n',
+            550,
+        )
+    ],
     # What a void element holds inside `<svg>` or `<math>` is read once, up to the
     # end tag that closes the outermost or the end of its paragraph; an `<svg>` of
     # an HTML block stays open past blank rows; and a table is found after a tab in
@@ -820,6 +828,18 @@ RENDERED_TEXTS = {
         'github.com/user-attachments/files/1/d.log) [y</a> <img src="https://'
         'example.com/p.png" alt="z](https://github.com/user-attachments/files/1/'
         'e.log) [w"></p>\n',
+        [],
+    ),
+    # Pictures in code whose `alt` is the address of a file: the page shows the
+    # picture and no link (2026-11-29).
+    "pictures in code with addresses": (
+        'x <code><img src="https://example.com/a.png" alt="https://github.com/user-'
+        'attachments/files/1/f.log"></code>\n\n',
+        '<p dir="auto">x <code class="notranslate"><a target="_blank" rel="noopener '
+        'noreferrer nofollow" href="https://camo.githubusercontent.com/4967/6874"><img '
+        'src="https://camo.githubusercontent.com/4967/6874" alt="https://github.com/'
+        'user-attachments/files/1/f.log" data-canonical-src="https://example.com/a.png"'
+        ' style="max-width: 100%;"></a></code></p>\n',
         [],
     ),
 }

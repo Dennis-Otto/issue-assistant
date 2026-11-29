@@ -20,7 +20,15 @@ from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any
 
-from .converter import DEEPEST, TAKEN_OUT, WIDEST, Converted, markdown_of
+from .converter import (
+    DEEPEST,
+    LONGEST_ALT,
+    PICTURE_IN_CODE,
+    TAKEN_OUT,
+    WIDEST,
+    Converted,
+    markdown_of,
+)
 from .errors import AssistantError
 from .github import GitHub
 from .issues import collapsed
@@ -71,6 +79,7 @@ SHOWN_NAME = re.compile(
     r"|<!-- -->|<!>|<\?>|<markup without end>|element in math"
     r"|element in a footnote reference|back link|back link with other text"
     rf"|content below {DEEPEST} elements|(?:cells|spans) past {WIDEST} columns"
+    rf"|{PICTURE_IN_CODE}|alt past {LONGEST_ALT} characters"
 )
 OTHER_NAME = "a name of another shape"
 # The name of a drawing is the type that GitHub's section of it carries, the value of

@@ -39,6 +39,7 @@ MARKERS = {
         "fence-languages",
         "fence-info",
         "rendered-text-syntax",
+        "pictures-in-code",
     )
 }
 # A word as the tests compare them: letters and digits, so that `_No response_`
@@ -308,6 +309,103 @@ def test_what_the_page_never_shows_goes_and_counts(html, shown, hidden, counts):
     assert counted(result) == counts
 
 
+# A picture as GitHub's renderer writes it, through camo, with the address of the
+# source in `data-canonical-src`.
+CAMO = (
+    '<a target="_blank" rel="noopener noreferrer nofollow" href="https://camo.'
+    'githubusercontent.com/4967/6874"><img src="https://camo.githubusercontent.com/'
+    '4967/6874" alt="{alt}" data-canonical-src="https://example.com/a.png" style="'
+    'max-width: 100%;"></a>'
+)
+
+
+@pytest.mark.parametrize(
+    ("html", "markdown"),
+    [
+        (
+            '<pre class="notranslate">zqbefore '
+            + CAMO.format(alt="zqprealt")
+            + " zqend</pre>",
+            "```\nzqbefore  zqend\n```",
+        ),
+        (
+            '<p dir="auto">zqp <code class="notranslate">'
+            + CAMO.format(alt="zqcodealt")
+            + "</code> zqq</p>",
+            "zqp ` ` zqq",
+        ),
+        (
+            '<pre class="notranslate"><code>zqa\n<img src="" alt="zqnosrc">\nzqb'
+            "</code></pre>",
+            "```\nzqa\n\nzqb\n```",
+        ),
+    ],
+)
+def test_a_picture_in_code_gives_no_text_of_its_alt(html, markdown):
+    """Code has no description of a picture, and the page shows the picture there:
+    its `alt` would read as code that the page doesn't show."""
+    result = converted(html, "https://example.com/a.png")
+    assert result.text == markdown
+    assert result.counts["hidden"] == {assistant.PICTURE_IN_CODE: 1}
+    assert counted(result) == {"hidden": 1}
+
+
+def test_a_picture_in_code_with_an_attribute_off_the_list_stays_unknown():
+    result = converted(
+        '<p dir="auto"><code>zqa <img src="https://example.com/a.png" alt="zqalt" '
+        'longdesc="zqlong"> zqb</code></p>',
+        "https://example.com/a.png",
+    )
+    assert result.text == "`zqa  zqb`"
+    assert result.counts["unknown"] == {"attribute img[longdesc]": 1}
+    assert counted(result) == {"unknown": 1}
+
+
+@pytest.mark.parametrize(
+    ("alt", "kept"),
+    [
+        # Whole words up to the bound, and no part of the word that crosses it.
+        ("zqa " * 29 + "wontfix " * 3, "zqa " * 29 + "wontfix"),
+        ("zqa " * 31 + "zqb", ("zqa " * 31).rstrip()),
+        # A word that ends right at the bound stays.
+        ("x" * 124 + "z zqlast", "x" * 124 + "z"),
+        ("x" * 126, ""),
+    ],
+)
+def test_an_alt_keeps_its_whole_words_up_to_the_bound(alt, kept):
+    result = converted(
+        f'<p dir="auto">{CAMO.format(alt=alt)}</p>', "https://example.com/a.png"
+    )
+    assert len(kept) <= assistant.LONGEST_ALT < len(alt)
+    assert result.text == f"![{kept}](https://example.com/a.png)"
+    assert result.counts["cut"] == {f"alt past {assistant.LONGEST_ALT} characters": 1}
+
+
+def test_an_alt_at_the_bound_stays_whole():
+    alt = "zqa " * 31 + "z"
+    result = converted(
+        f'<p dir="auto">{CAMO.format(alt=alt)}</p>', "https://example.com/a.png"
+    )
+    assert len(alt) == assistant.LONGEST_ALT
+    assert result.text == f"![{alt}](https://example.com/a.png)"
+    assert counted(result) == {}
+
+
+def test_the_source_of_a_picture_for_a_dark_theme_is_on_the_list():
+    """GitHub writes `data-canonical-src` on each `<source>` of a `<picture>`, as
+    on its `<img>`: the picture converts, and nothing counts."""
+    result = converted(
+        '<p dir="auto"><themed-picture data-catalyst-inline="true"><picture><source '
+        'srcset="https://camo.githubusercontent.com/92f6/6874" media="(prefers-color-'
+        'scheme: dark)" data-canonical-src="https://example.com/d.png"><img src="https'
+        '://camo.githubusercontent.com/4967/6874" alt="zqpic" data-canonical-src="'
+        'https://example.com/a.png"></picture></themed-picture></p>',
+        "https://example.com/a.png",
+    )
+    assert result.text == "![zqpic](https://example.com/a.png)"
+    assert counted(result) == {}
+
+
 @pytest.mark.parametrize(
     ("html", "name"),
     [
@@ -514,6 +612,17 @@ def reference(text, href, kind="issue-link js-issue-link"):
             "o/control#5",
             "",
             {"references": 1},
+        ),
+        # A picture in a reference has no text that the source holds: the
+        # reference reads as its address.
+        (
+            reference(
+                '#1<img src="https://example.com/a.png" alt="zqalt">',
+                "https://github.com/o/r/issues/1",
+            ),
+            "#1zqalt https://github.com/o/r/issues/1",
+            "https://github.com/o/r/issues/1",
+            {},
         ),
         # A reference holds only what GitHub writes in it.
         (
@@ -813,9 +922,9 @@ def test_each_text_of_marker_words_has_its_rendering():
 
 def test_the_markers_read_as_github_shows_them():
     """On the renderings of the fixtures of marker words, no word that GitHub
-    hides is in the text, but the `alt` of a picture, which the converter keeps
-    (#520), and each that it shows is, or the fixture names the rule that takes it
-    out."""
+    hides is in the text, but the `alt` of a picture outside code, which the
+    converter keeps as its description (#520), and each that it shows is, or the
+    fixture names the rule that takes it out."""
     wrong = []
     for name, case in MARKER_CASES:
         text = converted(case["html"], case["text"]).text
@@ -969,6 +1078,15 @@ CONVERTER_TEXTS = {
     "the input that failed Fuzzing by chance": [("<", 76_180), FUZZED_END],
     "rows of a table without a table": [("<tr><td>b</td><td>c</td></tr>", 4_519)],
     "paragraphs without an end": [("<p>x", assistant.MAX_TEXT // 2)],
+    # Pictures in code, which give no text, and descriptions past the bound (#585).
+    "pictures in code": [
+        P,
+        ('<code class="notranslate">' + CAMO.format(alt="zqa") + "</code> ", 1_000),
+        '</p><pre class="notranslate">',
+        (CAMO.format(alt="zqb") + "\n", 1_000),
+        "</pre>",
+    ],
+    "pictures with long alts": [P, (CAMO.format(alt="zq " * 400), 40), "</p>"],
     # What the attachments of a rendering read (#585): autolinks that a comment of
     # the source cuts, as GitHub's renderer writes them.
     "autolinks cut by comments": [

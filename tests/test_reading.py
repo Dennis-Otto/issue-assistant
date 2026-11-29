@@ -570,6 +570,77 @@ def test_the_code_of_a_fence_with_a_hidden_language_keeps_its_attachment():
         assert [item.url for item in found] == [LOG]
 
 
+PICTURES_IN_CODE = {
+    case["text"]: case
+    for case in json.loads((FIXTURES / "pictures-in-code.json").read_text("utf-8"))[
+        "texts"
+    ]
+}
+# The repository that the renderings of pictures-in-code.json were made for.
+RENDERED_FOR = "Dennis-Otto/issue-assistant"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '<pre>Zqbefore <img src="https://example.com/a.png" alt="Zqprealt2"> Zqend'
+        "</pre>",
+        'Zqp <code><img src="https://example.com/a.png" alt="Zqcodealt"></code> Zqq',
+        "Zqp <code>![Zqmdinline](https://example.com/a.png)</code> Zqq",
+        '<pre><img src="https://example.com/a.png" alt="ZqTypeError KeyZqError"></pre>',
+        '<pre><img src="https://example.com/a.png" alt="https://github.com/user-'
+        'attachments/files/123/zqalt.log"></pre>',
+        'Zqp <code><img src="https://example.com/a.png" alt="https://github.com/'
+        'Dennis-Otto/issue-assistant/files/123/zqcode.log"></code>',
+    ],
+)
+def test_no_reader_of_a_rendering_takes_the_alt_of_a_picture_in_code(tmp_path, text):
+    """The page shows a picture in code and no text of its `alt`: no text for the
+    AI holds the `alt`, nor does the search or the list of attachments, and the
+    text around the picture stays."""
+    case = PICTURES_IN_CODE[text]
+    html = case["html"]
+    issue = make_issue(title="Card", body=text)
+    other = make_issue(7, body=text)
+    comment = make_comment(2, "reporter", text, 1)
+    discussion = {
+        "number": 104,
+        "title": "Testers",
+        "body": text,
+        "answer": {"body": text, "isMinimized": False},
+    }
+    reader = reader_of(
+        {
+            issue_key(12, RENDERED_FOR): html,
+            (RENDERED_FOR, assistant.COMMENT, 12, "2"): html,
+            issue_key(7, RENDERED_FOR): html,
+            (RENDERED_FOR, assistant.DISCUSSION, 104, ""): html,
+            (RENDERED_FOR, assistant.ANSWER, 104, ""): html,
+        },
+        RENDERED_FOR,
+    )
+    markdown = reader.issue(other)
+    visible = assistant.Visible()
+    assistant.write_related(tmp_path, [], [discussion], visible, reader)
+    (line,) = (tmp_path / "discussions.jsonl").read_text("utf-8").splitlines()
+    found = json.loads(line)
+    texts = [
+        assistant.render_issue(issue, [comment], reader=reader),
+        assistant.render_judged(issue, [comment], comment, reader),
+        assistant.render_other_issue(other, visible, markdown=markdown),
+        assistant.issue_line(other, visible, markdown)["excerpt"],
+        found["excerpt"],
+        found["answer"],
+    ]
+    hidden, shown = case["github hides"], case["github shows"]
+    assert [(word, one) for word in hidden for one in texts if word in one] == []
+    assert [(word, one) for word in shown for one in texts if word not in one] == []
+    terms = assistant.search_terms(issue, reader)
+    assert "card" in terms
+    assert [term for term in terms for word in hidden if word.casefold() in term] == []
+    assert assistant.attachments_of(issue, [comment], RENDERED_FOR, reader) == []
+
+
 def test_an_uploaded_picture_keeps_its_attachment():
     """A rendering holds a signed address of the picture, valid for minutes; the
     converter's text and attachments.md hold the source's, found by its uuid."""
@@ -1181,6 +1252,8 @@ def test_the_notice_shows_names_of_the_converter_alone():
         f"content below {assistant.DEEPEST} elements",
         f"cells past {assistant.WIDEST} columns",
         f"spans past {assistant.WIDEST} columns",
+        assistant.PICTURE_IN_CODE,
+        f"alt past {assistant.LONGEST_ALT} characters",
     ):
         assert shown(name) == name
     for name in (
