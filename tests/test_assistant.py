@@ -3164,7 +3164,7 @@ def test_every_catalog_has_each_text_of_english_with_its_placeholders(path):
             assert not any(letters.search(word) for word in stopwords), code
     # Its license, also for a copy that leaves this repository.
     assert path.read_text("utf-8").startswith(
-        "# SPDX-FileCopyrightText: 2026 Dennis Otto\n# SPDX-License-Identifier: MIT\n"
+        "# SPDX-FileCopyrightText: 2026 Dennis Otto\n# SPDX-License-Identifier: AGPL-3.0-or-later\n"
     )
 
 
