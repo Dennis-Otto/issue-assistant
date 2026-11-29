@@ -1,0 +1,3 @@
+### Bug fixes
+
+- On the experimental reading `rendered`, the AI reads the language of fenced code as the default reading does: the name that GitHub highlights, or else a plain name of a language such as `text`. Any other first word of the row that opens the fence, and the words after it, which GitHub keeps in the HTML and the page doesn't show, no longer reach the AI, the search for older issues or the choices of the assistant. The code below them now stays in every such fence, where the whole fence was left out before, so its links count as attachments, as on `cleaned`. Nothing changes on `cleaned`, the default.

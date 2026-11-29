@@ -511,6 +511,65 @@ def test_the_search_takes_the_words_of_the_rendering():
     assert assistant.search_terms(issue, reader) == ["keyerror", "card"]
 
 
+HIDDEN_LANGUAGE = "It crashes.\n\n```ZqhiddenError\nprint(1)\n```"
+HIDDEN_LANGUAGE_HTML = (
+    '<p dir="auto">It crashes.</p>\n<pre lang="ZqhiddenError" class="notranslate">'
+    '<code class="notranslate">print(1)\n</code></pre>'
+)
+
+
+def test_no_reader_of_a_rendering_takes_the_language_of_a_fence(tmp_path):
+    """GitHub keeps the first word of an info string that it doesn't highlight in
+    the `lang` of the `<pre>`, which the page doesn't show: no text for the AI
+    holds it, nor does the search, and the code stays."""
+    issue = make_issue(title="Card", body=HIDDEN_LANGUAGE)
+    other = make_issue(7, body=HIDDEN_LANGUAGE)
+    comment = make_comment(2, "reporter", HIDDEN_LANGUAGE, 1)
+    discussion = {
+        "number": 104,
+        "title": "Testers",
+        "body": HIDDEN_LANGUAGE,
+        "answer": {"body": HIDDEN_LANGUAGE, "isMinimized": False},
+    }
+    reader = reader_of(
+        {
+            issue_key(12): HIDDEN_LANGUAGE_HTML,
+            comment_key(12, 2): HIDDEN_LANGUAGE_HTML,
+            issue_key(7): HIDDEN_LANGUAGE_HTML,
+            (REPOSITORY, assistant.DISCUSSION, 104, ""): HIDDEN_LANGUAGE_HTML,
+            (REPOSITORY, assistant.ANSWER, 104, ""): HIDDEN_LANGUAGE_HTML,
+        }
+    )
+    markdown = reader.issue(other)
+    visible = assistant.Visible()
+    assistant.write_related(tmp_path, [], [discussion], visible, reader)
+    (line,) = (tmp_path / "discussions.jsonl").read_text("utf-8").splitlines()
+    found = json.loads(line)
+    texts = [
+        assistant.render_issue(issue, [comment], reader=reader),
+        assistant.render_judged(issue, [comment], comment, reader),
+        assistant.render_other_issue(other, visible, markdown=markdown),
+        assistant.issue_line(other, visible, markdown)["excerpt"],
+        found["excerpt"],
+        found["answer"],
+    ]
+    assert all("print(1)" in text and "Zqhidden" not in text for text in texts)
+    assert assistant.search_terms(issue, reader) == ["card"]
+
+
+def test_the_code_of_a_fence_with_a_hidden_language_keeps_its_attachment():
+    """A first word that is no language takes nothing of the code with it: its
+    addresses are attachments on `rendered`, as on `cleaned`."""
+    issue = make_issue(body=f"```Zq:colon\n{LOG}\n```")
+    html = (
+        '<pre lang="Zq:colon" class="notranslate"><code class="notranslate">'
+        f"{LOG}\n</code></pre>"
+    )
+    for reader in (assistant.CLEANED_READER, reader_of({issue_key(12): html})):
+        found = assistant.attachments_of(issue, [], REPOSITORY, reader)
+        assert [item.url for item in found] == [LOG]
+
+
 def test_an_uploaded_picture_keeps_its_attachment():
     """A rendering holds a signed address of the picture, valid for minutes; the
     converter's text and attachments.md hold the source's, found by its uuid."""
