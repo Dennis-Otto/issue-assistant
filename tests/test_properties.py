@@ -1487,6 +1487,72 @@ def test_the_engine_reads_nothing_hidden_after_a_short_comment(text):
     )
 
 
+# Text made of the places where CommonMark reads a `<!--` as text, in code, after a
+# backslash, in a code span, in a link or a value of a tag, or with its paragraph
+# ending before the `-->`, of the parts that a page hides and a `-->` may stand in,
+# and of tags that the page shows, in the containers that hold them.
+TEXT_COMMENT_STARTS = st.lists(
+    st.sampled_from(
+        [
+            "<!--",
+            "\\<!--",
+            "`",
+            "``",
+            "```\n",
+            "~~~\n",
+            "    ",
+            '[x](https://example.com "<!--")',
+            "[x](https://example.com/<!--)",
+            '<a title="<!--">',
+            '<a title="',
+            '">',
+            "</a>",
+            "-->",
+            "<video>",
+            "</video>",
+            "<rp>",
+            "<b>",
+            "<id>",
+            "<svg>",
+            "<br>",
+            '[d]: https://example.com "',
+            '"',
+            "> ",
+            "- ",
+            "| ",
+            "# ",
+            "x",
+            " ",
+            "\n",
+            "\n\n",
+            "Plugh",
+        ]
+    ),
+    max_size=30,
+).map("".join)
+
+
+@hypothesis.settings(
+    max_examples=EXAMPLES * 6, suppress_health_check=[hypothesis.HealthCheck.too_slow]
+)
+@hypothesis.example("x \\<!-- <video>-->Plugh</video>")
+@hypothesis.example('x `<!--` <a title="-->Plugh">a</a>')
+@hypothesis.example('x <!-- y\n\n[d]: https://example.com "-->Plugh"')
+@hypothesis.example('```\n<!--\n```\nx <a title="-->Plugh">a</a>')
+@hypothesis.example('x <a title="<!--">a</a> <a title="-->Plugh">a</a>')
+@hypothesis.example("<svg> x `<!--` <br>-->Plugh</svg>")
+@hypothesis.example('x <a title="Plugh <!--">a</a> <b>y</b> --> z')
+@given(TEXT_COMMENT_STARTS)
+def test_the_engine_reads_nothing_hidden_after_a_comment_start_that_is_text(text):
+    """A `<!--` that CommonMark reads as text starts no comment that ends at a `-->`
+    in a part that the page hides: the engine reads no more of the marker than a
+    browser shows of the HTML of a CommonMark parser, nor does any reading of what
+    the page shows."""
+    seen = browser_text(text).count("Plugh")
+    assert assistant.shown_text(text)[0].count("Plugh") <= seen
+    assert assistant.as_shown(text).count("Plugh") <= seen
+
+
 @hypothesis.example("<!--<!-->", [0, 4])
 @hypothesis.example("<!-->-->", [0, 2])
 @given(

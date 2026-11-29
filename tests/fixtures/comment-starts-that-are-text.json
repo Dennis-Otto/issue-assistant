@@ -1,0 +1,3297 @@
+{
+ "about": "Texts with a `<!--` that CommonMark reads as text, after a backslash, in a code span, in fenced or indented code, in the title or the destination of a link or an image, in a value of a tag, after an autolink, in the title of a definition, or with its paragraph, item or cell ending before the `-->`, by place: inline, as a paragraph of its own, in a quote, a list item, a heading and a setext heading, a cell, a `div`, an open and a closed `details` and below a block of math, over rows with CRLF and CR row ends; and a `-->` after it in a part that the page hides: a quoted value of a tag, a `video` in any case, an `rp`, a `relative-time`, a void tag in an open `svg` or `math`, the title of a link and a link reference definition; with the tags between that the page shows, and controls where GitHub starts a comment. Each with the marker words that GitHub's renderer (gh api -X POST markdown with mode gfm, 2026-11-29) shows and hides, as a headless Chrome read the page with every details open; the description of an image is its alt text, and the content of a `relative-time`, in whose place GitHub's script draws a date, is hidden. The markers that GitHub shows and the cleaning takes out, where it can't tell whether a comment starts, are under \"the cleaning takes out\".",
+ "texts": [
+  {
+   "text": "Zqa \\<!-- Zqb <a title=\"-->ZqesctagH\">Zqlk2</a> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqlk2",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqesctagH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqlk2",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa \\<!-- Zqb <video>-->ZqescvideoH</video> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqescvideoH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa \\<!-- Zqb [Zqlk3](https://example.com \"-->ZqesctitleH\") Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqlk3",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqesctitleH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqlk3"
+   ]
+  },
+  {
+   "text": "Zqa \\<!-- Zqb <ruby>Zqrb<rp>-->ZqescrpH</rp></ruby> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqrb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqescrpH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqrb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa \\<!-- Zqb\n\n[Zqe]: https://example.com \"-->ZqescdefH\"\n\nZqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "Zqe",
+    "ZqescdefH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <a title=\"-->ZqspantagH\">Zqlk2</a> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqlk2",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqspantagH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqlk2",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <video>-->ZqspanvideoH</video> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqspanvideoH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb [Zqlk3](https://example.com \"-->ZqspantitleH\") Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqlk3",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqspantitleH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqlk3"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <ruby>Zqrb<rp>-->ZqspanrpH</rp></ruby> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqrb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqspanrpH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqrb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb\n\n[Zqe]: https://example.com \"-->ZqspandefH\"\n\nZqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "Zqe",
+    "ZqspandefH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `` <!-- ` `` Zqb <a title=\"-->Zqspan2tagH\">Zqlk2</a> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqlk2",
+    "Zqc"
+   ],
+   "github hides": [
+    "Zqspan2tagH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqlk2",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `` <!-- ` `` Zqb <video>-->Zqspan2videoH</video> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "Zqspan2videoH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `` <!-- ` `` Zqb [Zqlk3](https://example.com \"-->Zqspan2titleH\") Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqlk3",
+    "Zqc"
+   ],
+   "github hides": [
+    "Zqspan2titleH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqlk3"
+   ]
+  },
+  {
+   "text": "Zqa `` <!-- ` `` Zqb <ruby>Zqrb<rp>-->Zqspan2rpH</rp></ruby> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqrb",
+    "Zqc"
+   ],
+   "github hides": [
+    "Zqspan2rpH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqrb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `` <!-- ` `` Zqb\n\n[Zqe]: https://example.com \"-->Zqspan2defH\"\n\nZqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "Zqe",
+    "Zqspan2defH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa [Zqlk](https://example.com \"<!--\") Zqb <a title=\"-->ZqltitletagH\">Zqlk2</a> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqlk",
+    "Zqb",
+    "Zqlk2",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqltitletagH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqlk2",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa [Zqlk](https://example.com \"<!--\") Zqb <video>-->ZqltitlevideoH</video> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqlk",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqltitlevideoH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa [Zqlk](https://example.com \"<!--\") Zqb [Zqlk3](https://example.com \"-->ZqltitletitleH\") Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqlk",
+    "Zqb",
+    "Zqlk3",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqltitletitleH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqlk3"
+   ]
+  },
+  {
+   "text": "Zqa [Zqlk](https://example.com \"<!--\") Zqb <ruby>Zqrb<rp>-->ZqltitlerpH</rp></ruby> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqlk",
+    "Zqb",
+    "Zqrb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqltitlerpH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqrb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa [Zqlk](https://example.com \"<!--\") Zqb\n\n[Zqe]: https://example.com \"-->ZqltitledefH\"\n\nZqc",
+   "github shows": [
+    "Zqa",
+    "Zqlk",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "Zqe",
+    "ZqltitledefH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa [Zqlk](https://example.com/<!--) Zqb <a title=\"-->ZqldesttagH\">Zqlk2</a> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqlk",
+    "Zqb",
+    "Zqlk2",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqldesttagH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqlk2",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa [Zqlk](https://example.com/<!--) Zqb <video>-->ZqldestvideoH</video> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqlk",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqldestvideoH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa [Zqlk](https://example.com/<!--) Zqb [Zqlk3](https://example.com \"-->ZqldesttitleH\") Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqlk",
+    "Zqb",
+    "Zqlk3",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqldesttitleH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqlk3"
+   ]
+  },
+  {
+   "text": "Zqa [Zqlk](https://example.com/<!--) Zqb <ruby>Zqrb<rp>-->ZqldestrpH</rp></ruby> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqlk",
+    "Zqb",
+    "Zqrb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqldestrpH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqrb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa [Zqlk](https://example.com/<!--) Zqb\n\n[Zqe]: https://example.com \"-->ZqldestdefH\"\n\nZqc",
+   "github shows": [
+    "Zqa",
+    "Zqlk",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "Zqe",
+    "ZqldestdefH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa <a title=\"<!--\">Zqlk</a> Zqb <a title=\"-->ZqtagvaltagH\">Zqlk2</a> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqlk",
+    "Zqb",
+    "Zqlk2",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqtagvaltagH"
+   ]
+  },
+  {
+   "text": "Zqa <a title=\"<!--\">Zqlk</a> Zqb <video>-->ZqtagvalvideoH</video> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqlk",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqtagvalvideoH"
+   ]
+  },
+  {
+   "text": "Zqa <a title=\"<!--\">Zqlk</a> Zqb [Zqlk3](https://example.com \"-->ZqtagvaltitleH\") Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqlk",
+    "Zqb",
+    "Zqlk3",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqtagvaltitleH"
+   ]
+  },
+  {
+   "text": "Zqa <a title=\"<!--\">Zqlk</a> Zqb <ruby>Zqrb<rp>-->ZqtagvalrpH</rp></ruby> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqlk",
+    "Zqb",
+    "Zqrb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqtagvalrpH"
+   ]
+  },
+  {
+   "text": "Zqa <a title=\"<!--\">Zqlk</a> Zqb\n\n[Zqe]: https://example.com \"-->ZqtagvaldefH\"\n\nZqc",
+   "github shows": [
+    "Zqa",
+    "Zqlk",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "Zqe",
+    "ZqtagvaldefH"
+   ]
+  },
+  {
+   "text": "Zqa https://example.com/a<!--b Zqb <a title=\"-->ZqautoexttagH\">Zqlk2</a> Zqc",
+   "github shows": [
+    "Zqa",
+    "ZqautoexttagH",
+    "Zqlk2",
+    "Zqc"
+   ],
+   "github hides": [
+    "Zqb"
+   ],
+   "the cleaning takes out": [
+    "ZqautoexttagH",
+    "Zqlk2",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa https://example.com/a<!--b Zqb <video>-->ZqautoextvideoH</video> Zqc",
+   "github shows": [
+    "Zqa",
+    "ZqautoextvideoH",
+    "Zqc"
+   ],
+   "github hides": [
+    "Zqb"
+   ],
+   "the cleaning takes out": [
+    "ZqautoextvideoH",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa https://example.com/a<!--b Zqb [Zqlk3](https://example.com \"-->ZqautoexttitleH\") Zqc",
+   "github shows": [
+    "Zqa",
+    "ZqautoexttitleH",
+    "Zqc"
+   ],
+   "github hides": [
+    "Zqb",
+    "Zqlk3"
+   ],
+   "the cleaning takes out": [
+    "ZqautoexttitleH"
+   ]
+  },
+  {
+   "text": "Zqa https://example.com/a<!--b Zqb <ruby>Zqrb<rp>-->ZqautoextrpH</rp></ruby> Zqc",
+   "github shows": [
+    "Zqa",
+    "ZqautoextrpH",
+    "Zqc"
+   ],
+   "github hides": [
+    "Zqb",
+    "Zqrb"
+   ],
+   "the cleaning takes out": [
+    "ZqautoextrpH",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa https://example.com/a<!--b Zqb\n\n[Zqe]: https://example.com \"-->ZqautoextdefH\"\n\nZqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "Zqe",
+    "ZqautoextdefH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa &lt;!-- Zqb <a title=\"-->ZqentitytagH\">Zqlk2</a> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqlk2",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqentitytagH"
+   ]
+  },
+  {
+   "text": "Zqa &lt;!-- Zqb <video>-->ZqentityvideoH</video> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqentityvideoH"
+   ]
+  },
+  {
+   "text": "Zqa &lt;!-- Zqb [Zqlk3](https://example.com \"-->ZqentitytitleH\") Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqlk3",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqentitytitleH"
+   ]
+  },
+  {
+   "text": "Zqa &lt;!-- Zqb <ruby>Zqrb<rp>-->ZqentityrpH</rp></ruby> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqrb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqentityrpH"
+   ]
+  },
+  {
+   "text": "Zqa &lt;!-- Zqb\n\n[Zqe]: https://example.com \"-->ZqentitydefH\"\n\nZqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "Zqe",
+    "ZqentitydefH"
+   ]
+  },
+  {
+   "text": "```\n<!--\n```\n\nZqa [Zqd] <a title=\"-->ZqfencetagH\">Zqlk2</a> Zqb",
+   "github shows": [
+    "Zqa",
+    "Zqd",
+    "Zqlk2",
+    "Zqb"
+   ],
+   "github hides": [
+    "ZqfencetagH"
+   ],
+   "the cleaning takes out": [
+    "Zqa",
+    "Zqd",
+    "Zqlk2",
+    "Zqb"
+   ]
+  },
+  {
+   "text": "```\n<!--\n```\n\nZqa [Zqd] <video>-->ZqfencevideoH</video> Zqb",
+   "github shows": [
+    "Zqa",
+    "Zqd",
+    "Zqb"
+   ],
+   "github hides": [
+    "ZqfencevideoH"
+   ],
+   "the cleaning takes out": [
+    "Zqa",
+    "Zqd",
+    "Zqb"
+   ]
+  },
+  {
+   "text": "```\n<!--\n```\n\nZqa [Zqd]\n\n[Zqe]: https://example.com \"-->ZqfencedefH\"\n\nZqc",
+   "github shows": [
+    "Zqa",
+    "Zqd",
+    "Zqc"
+   ],
+   "github hides": [
+    "Zqe",
+    "ZqfencedefH"
+   ],
+   "the cleaning takes out": [
+    "Zqa",
+    "Zqd",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "~~~\n<!--\n~~~\n\nZqa [Zqd] <a title=\"-->ZqtildetagH\">Zqlk2</a> Zqb",
+   "github shows": [
+    "Zqa",
+    "Zqd",
+    "Zqlk2",
+    "Zqb"
+   ],
+   "github hides": [
+    "ZqtildetagH"
+   ],
+   "the cleaning takes out": [
+    "Zqa",
+    "Zqd",
+    "Zqlk2",
+    "Zqb"
+   ]
+  },
+  {
+   "text": "~~~\n<!--\n~~~\n\nZqa [Zqd] <video>-->ZqtildevideoH</video> Zqb",
+   "github shows": [
+    "Zqa",
+    "Zqd",
+    "Zqb"
+   ],
+   "github hides": [
+    "ZqtildevideoH"
+   ],
+   "the cleaning takes out": [
+    "Zqa",
+    "Zqd",
+    "Zqb"
+   ]
+  },
+  {
+   "text": "~~~\n<!--\n~~~\n\nZqa [Zqd]\n\n[Zqe]: https://example.com \"-->ZqtildedefH\"\n\nZqc",
+   "github shows": [
+    "Zqa",
+    "Zqd",
+    "Zqc"
+   ],
+   "github hides": [
+    "Zqe",
+    "ZqtildedefH"
+   ],
+   "the cleaning takes out": [
+    "Zqa",
+    "Zqd",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "    <!--\n\nZqa [Zqd] <a title=\"-->ZqindenttagH\">Zqlk2</a> Zqb",
+   "github shows": [
+    "Zqa",
+    "Zqd",
+    "Zqlk2",
+    "Zqb"
+   ],
+   "github hides": [
+    "ZqindenttagH"
+   ],
+   "the cleaning takes out": [
+    "Zqa",
+    "Zqd",
+    "Zqlk2",
+    "Zqb"
+   ]
+  },
+  {
+   "text": "    <!--\n\nZqa [Zqd] <video>-->ZqindentvideoH</video> Zqb",
+   "github shows": [
+    "Zqa",
+    "Zqd",
+    "Zqb"
+   ],
+   "github hides": [
+    "ZqindentvideoH"
+   ],
+   "the cleaning takes out": [
+    "Zqa",
+    "Zqd",
+    "Zqb"
+   ]
+  },
+  {
+   "text": "    <!--\n\nZqa [Zqd]\n\n[Zqe]: https://example.com \"-->ZqindentdefH\"\n\nZqc",
+   "github shows": [
+    "Zqa",
+    "Zqd",
+    "Zqc"
+   ],
+   "github hides": [
+    "Zqe",
+    "ZqindentdefH"
+   ],
+   "the cleaning takes out": [
+    "Zqa",
+    "Zqd",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "[Zqd]: https://example.com \"<!--\"\n\nZqa [Zqd] <a title=\"-->ZqdeftitletagH\">Zqlk2</a> Zqb",
+   "github shows": [
+    "Zqd",
+    "Zqa",
+    "Zqlk2",
+    "Zqb"
+   ],
+   "github hides": [
+    "ZqdeftitletagH"
+   ],
+   "the cleaning takes out": [
+    "Zqa",
+    "Zqlk2",
+    "Zqb"
+   ]
+  },
+  {
+   "text": "[Zqd]: https://example.com \"<!--\"\n\nZqa [Zqd] <video>-->ZqdeftitlevideoH</video> Zqb",
+   "github shows": [
+    "Zqd",
+    "Zqa",
+    "Zqb"
+   ],
+   "github hides": [
+    "ZqdeftitlevideoH"
+   ],
+   "the cleaning takes out": [
+    "Zqa",
+    "Zqb"
+   ]
+  },
+  {
+   "text": "[Zqd]: https://example.com \"<!--\"\n\nZqa [Zqd]\n\n[Zqe]: https://example.com \"-->ZqdeftitledefH\"\n\nZqc",
+   "github shows": [
+    "Zqd",
+    "Zqa",
+    "Zqc"
+   ],
+   "github hides": [
+    "Zqe",
+    "ZqdeftitledefH"
+   ],
+   "the cleaning takes out": [
+    "Zqa",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqp \\<!-- Zqq\n\nZqa [Zqd] <a title=\"-->ZqescparatagH\">Zqlk2</a> Zqb",
+   "github shows": [
+    "Zqp",
+    "Zqq",
+    "Zqa",
+    "Zqd",
+    "Zqlk2",
+    "Zqb"
+   ],
+   "github hides": [
+    "ZqescparatagH"
+   ],
+   "the cleaning takes out": [
+    "Zqq",
+    "Zqa",
+    "Zqd",
+    "Zqlk2",
+    "Zqb"
+   ]
+  },
+  {
+   "text": "Zqp \\<!-- Zqq\n\nZqa [Zqd] <video>-->ZqescparavideoH</video> Zqb",
+   "github shows": [
+    "Zqp",
+    "Zqq",
+    "Zqa",
+    "Zqd",
+    "Zqb"
+   ],
+   "github hides": [
+    "ZqescparavideoH"
+   ],
+   "the cleaning takes out": [
+    "Zqq",
+    "Zqa",
+    "Zqd",
+    "Zqb"
+   ]
+  },
+  {
+   "text": "Zqp \\<!-- Zqq\n\nZqa [Zqd]\n\n[Zqe]: https://example.com \"-->ZqescparadefH\"\n\nZqc",
+   "github shows": [
+    "Zqp",
+    "Zqq",
+    "Zqa",
+    "Zqd",
+    "Zqc"
+   ],
+   "github hides": [
+    "Zqe",
+    "ZqescparadefH"
+   ],
+   "the cleaning takes out": [
+    "Zqq",
+    "Zqa",
+    "Zqd",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqp `<!--` Zqq\n\nZqa [Zqd] <a title=\"-->ZqspanparatagH\">Zqlk2</a> Zqb",
+   "github shows": [
+    "Zqp",
+    "Zqq",
+    "Zqa",
+    "Zqd",
+    "Zqlk2",
+    "Zqb"
+   ],
+   "github hides": [
+    "ZqspanparatagH"
+   ],
+   "the cleaning takes out": [
+    "Zqq",
+    "Zqa",
+    "Zqd",
+    "Zqlk2",
+    "Zqb"
+   ]
+  },
+  {
+   "text": "Zqp `<!--` Zqq\n\nZqa [Zqd] <video>-->ZqspanparavideoH</video> Zqb",
+   "github shows": [
+    "Zqp",
+    "Zqq",
+    "Zqa",
+    "Zqd",
+    "Zqb"
+   ],
+   "github hides": [
+    "ZqspanparavideoH"
+   ],
+   "the cleaning takes out": [
+    "Zqq",
+    "Zqa",
+    "Zqd",
+    "Zqb"
+   ]
+  },
+  {
+   "text": "Zqp `<!--` Zqq\n\nZqa [Zqd]\n\n[Zqe]: https://example.com \"-->ZqspanparadefH\"\n\nZqc",
+   "github shows": [
+    "Zqp",
+    "Zqq",
+    "Zqa",
+    "Zqd",
+    "Zqc"
+   ],
+   "github hides": [
+    "Zqe",
+    "ZqspanparadefH"
+   ],
+   "the cleaning takes out": [
+    "Zqq",
+    "Zqa",
+    "Zqd",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqp <!-- Zqq\n\nZqa [Zqd] <a title=\"-->ZqnoendtagH\">Zqlk2</a> Zqb",
+   "github shows": [
+    "Zqp",
+    "Zqq",
+    "Zqa",
+    "Zqd",
+    "Zqlk2",
+    "Zqb"
+   ],
+   "github hides": [
+    "ZqnoendtagH"
+   ],
+   "the cleaning takes out": [
+    "Zqq",
+    "Zqa",
+    "Zqd",
+    "Zqlk2",
+    "Zqb"
+   ]
+  },
+  {
+   "text": "Zqp <!-- Zqq\n\nZqa [Zqd] <video>-->ZqnoendvideoH</video> Zqb",
+   "github shows": [
+    "Zqp",
+    "Zqq",
+    "Zqa",
+    "Zqd",
+    "Zqb"
+   ],
+   "github hides": [
+    "ZqnoendvideoH"
+   ],
+   "the cleaning takes out": [
+    "Zqq",
+    "Zqa",
+    "Zqd",
+    "Zqb"
+   ]
+  },
+  {
+   "text": "Zqp <!-- Zqq\n\nZqa [Zqd]\n\n[Zqe]: https://example.com \"-->ZqnoenddefH\"\n\nZqc",
+   "github shows": [
+    "Zqp",
+    "Zqq",
+    "Zqa",
+    "Zqd",
+    "Zqc"
+   ],
+   "github hides": [
+    "Zqe",
+    "ZqnoenddefH"
+   ],
+   "the cleaning takes out": [
+    "Zqq",
+    "Zqa",
+    "Zqd",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "# Zqp <!-- Zqq\n\nZqa [Zqd] <a title=\"-->ZqnoendhtagH\">Zqlk2</a> Zqb",
+   "github shows": [
+    "Zqp",
+    "Zqq",
+    "Zqa",
+    "Zqd",
+    "Zqlk2",
+    "Zqb"
+   ],
+   "github hides": [
+    "ZqnoendhtagH"
+   ],
+   "the cleaning takes out": [
+    "Zqq",
+    "Zqa",
+    "Zqd",
+    "Zqlk2",
+    "Zqb"
+   ]
+  },
+  {
+   "text": "# Zqp <!-- Zqq\n\nZqa [Zqd] <video>-->ZqnoendhvideoH</video> Zqb",
+   "github shows": [
+    "Zqp",
+    "Zqq",
+    "Zqa",
+    "Zqd",
+    "Zqb"
+   ],
+   "github hides": [
+    "ZqnoendhvideoH"
+   ],
+   "the cleaning takes out": [
+    "Zqq",
+    "Zqa",
+    "Zqd",
+    "Zqb"
+   ]
+  },
+  {
+   "text": "# Zqp <!-- Zqq\n\nZqa [Zqd]\n\n[Zqe]: https://example.com \"-->ZqnoendhdefH\"\n\nZqc",
+   "github shows": [
+    "Zqp",
+    "Zqq",
+    "Zqa",
+    "Zqd",
+    "Zqc"
+   ],
+   "github hides": [
+    "Zqe",
+    "ZqnoendhdefH"
+   ],
+   "the cleaning takes out": [
+    "Zqq",
+    "Zqa",
+    "Zqd",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "> Zqa `<!--` Zqb <video>-->ZqspanquoteH</video> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqspanquoteH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "- Zqa `<!--` Zqb <video>-->ZqspanlistH</video> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqspanlistH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "## Zqa `<!--` Zqb <video>-->ZqspanheadingH</video> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqspanheadingH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "| Zqh |\n|---|\n| Zqa `<!--` Zqb <video>-->ZqspancellH</video> Zqc |",
+   "github shows": [
+    "Zqh",
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqspancellH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "<div>\n\nZqa `<!--` Zqb <video>-->ZqspandivH</video> Zqc\n\n</div>",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqspandivH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "<details open><summary>Zqs</summary>\n\nZqa `<!--` Zqb <video>-->ZqspandetailsH</video> Zqc\n\n</details>",
+   "github shows": [
+    "Zqs",
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqspandetailsH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "> Zqa \\<!-- Zqb <video>-->ZqescquoteH</video> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqescquoteH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "- Zqa \\<!-- Zqb <video>-->ZqesclistH</video> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqesclistH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "## Zqa \\<!-- Zqb <video>-->ZqescheadingH</video> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqescheadingH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "| Zqh |\n|---|\n| Zqa \\<!-- Zqb <video>-->ZqesccellH</video> Zqc |",
+   "github shows": [
+    "Zqh",
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqesccellH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "<div>\n\nZqa \\<!-- Zqb <video>-->ZqescdivH</video> Zqc\n\n</div>",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqescdivH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "<details open><summary>Zqs</summary>\n\nZqa \\<!-- Zqb <video>-->ZqescdetailsH</video> Zqc\n\n</details>",
+   "github shows": [
+    "Zqs",
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqescdetailsH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "> Zqa <!-- Zqb\n>\n> Zqc <video>-->ZqnoendquoteH</video> Zqd",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ],
+   "github hides": [
+    "ZqnoendquoteH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ]
+  },
+  {
+   "text": "- Zqa <!-- Zqb\n\n  Zqc <video>-->ZqnoendlistH</video> Zqd",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ],
+   "github hides": [
+    "ZqnoendlistH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ]
+  },
+  {
+   "text": "| Zqh |\n|---|\n| Zqa <!-- Zqb |\n\nZqc <video>-->ZqnoendcellH</video> Zqd",
+   "github shows": [
+    "Zqh",
+    "Zqa",
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ],
+   "github hides": [
+    "ZqnoendcellH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ]
+  },
+  {
+   "text": "Zqa <!-- Zqb\n# Zqc <video>-->ZqnoendrowsH</video> Zqd",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ],
+   "github hides": [
+    "ZqnoendrowsH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ]
+  },
+  {
+   "text": "Zqa \\\\<!-- ZqdblescH <a title=\"-->Zqx\">Zqlk</a> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqx",
+    "Zqlk",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqdblescH"
+   ],
+   "the cleaning takes out": [
+    "Zqx",
+    "Zqlk",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "<div>\n\\<!-- ZqblockH\n</div>\n\nZqa <a title=\"-->Zqx\">Zqlk</a> Zqc",
+   "github shows": [
+    "Zqx",
+    "Zqlk",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqblockH",
+    "Zqa"
+   ],
+   "the cleaning takes out": [
+    "Zqx",
+    "Zqlk",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `<!-- Zqb -->` Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqb"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb --> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqb"
+   ]
+  },
+  {
+   "text": "Zqa ![<!--](https://example.com/x.png) ZqimgH <video>-->Zqx</video> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqx",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqimgH"
+   ],
+   "the cleaning takes out": [
+    "Zqx",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "| Zqh | Zqi |\n|---|---|\n| Zqa <!-- Zqb | <video>-->ZqcellsH</video> |",
+   "github shows": [
+    "Zqh",
+    "Zqi",
+    "Zqa",
+    "Zqb"
+   ],
+   "github hides": [
+    "ZqcellsH"
+   ],
+   "the cleaning takes out": [
+    "Zqb"
+   ]
+  },
+  {
+   "text": "- Zqa <!-- Zqb\n- Zqc <video>-->ZqitemsH</video> Zqd",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ],
+   "github hides": [
+    "ZqitemsH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ]
+  },
+  {
+   "text": "Zqa $<!--$ Zqb <video>-->ZqmathH</video> Zqc",
+   "github shows": [
+    "Zqa",
+    "ZqmathH",
+    "Zqc"
+   ],
+   "github hides": [
+    "Zqb"
+   ],
+   "the cleaning takes out": [
+    "ZqmathH",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "> Zqa `<!--` Zqb\n>\n> [Zqe]: https://example.com \"-->ZqdefquoteH\"\n\nZqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "Zqe",
+    "ZqdefquoteH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "- Zqa `<!--` Zqb\n\n  [Zqe]: https://example.com \"-->ZqdeflistH\"\n\nZqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "Zqe",
+    "ZqdeflistH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa \\<!-- Zqb <? -->ZqpiH ?> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "ZqpiH",
+    "Zqc"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqb",
+    "ZqpiH",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa \\<!-- Zqb <!X -->ZqdeclH> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "ZqdeclH",
+    "Zqc"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqb",
+    "ZqdeclH",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <svg><br>-->ZqsvgH</svg> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqsvgH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <relative-time>-->ZqrtimeH</relative-time> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "ZqrtimeH",
+    "Zqc"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqb",
+    "ZqrtimeH",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <a\ntitle=\"-->ZqtagrowsH\">Zqlk</a> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqlk",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqtagrowsH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqlk",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb\n\n<div title=\"-->ZqblockvalH\">\nZqx\n</div>\n\nZqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqx",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqblockvalH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqx",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "<div>\n\nZqa <!-- Zqb\n\nZqc <video>-->ZqnoenddivH</video> Zqd\n\n</div>",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ],
+   "github hides": [
+    "ZqnoenddivH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ]
+  },
+  {
+   "text": "<details open><summary>Zqs</summary>\n\nZqa <!-- Zqb\n\nZqc <video>-->ZqnoenddetH</video> Zqd\n\n</details>",
+   "github shows": [
+    "Zqs",
+    "Zqa",
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ],
+   "github hides": [
+    "ZqnoenddetH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ]
+  },
+  {
+   "text": "Zqa [`<!--`](https://example.com) Zqb <video>-->ZqlinktextH</video> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqlinktextH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa \\<!-- Zqb <!-- Zqc --> Zqd <video>ZqnestedH</video> Zqe",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqd",
+    "Zqe"
+   ],
+   "github hides": [
+    "Zqc",
+    "ZqnestedH"
+   ],
+   "the cleaning takes out": [
+    "Zqb"
+   ]
+  },
+  {
+   "text": "Zqa <!-- <b>ZqinltagH</b> --> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqinltagH"
+   ]
+  },
+  {
+   "text": "Zqa <!-- ZqinlrowsH\nZqirH --> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqinlrowsH",
+    "ZqirH"
+   ]
+  },
+  {
+   "text": "Zqa <!-- Zqb\n\nZqc --> Zqd",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa <!-- ZqdefrowH\n[Zqe]: https://example.com --> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqdefrowH",
+    "Zqe"
+   ],
+   "the cleaning takes out": [
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `<!-- Zqb -->` Zqc <video>ZqspclH</video> Zqd",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ],
+   "github hides": [
+    "ZqspclH"
+   ],
+   "the cleaning takes out": [
+    "Zqb"
+   ]
+  },
+  {
+   "text": "Zqa `<!-- <b>` Zqb `-->` Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqb"
+   ]
+  },
+  {
+   "text": "### Steps\n\n<!-- Describe <b>ZqblkH</b>\n[Zqe](https://example.com) -->\n\nZqa",
+   "github shows": [
+    "Zqa"
+   ],
+   "github hides": [
+    "ZqblkH",
+    "Zqe"
+   ]
+  },
+  {
+   "text": "<div>\n`<!--` <video>-->Zqdivh</video>\n</div>\n\nZqa",
+   "github shows": [
+    "Zqdivh",
+    "Zqa"
+   ],
+   "github hides": []
+  },
+  {
+   "text": "```html\n<!-- Zqfc -->\n<b>Zqfb</b>\n```\n\nZqa",
+   "github shows": [
+    "Zqfc",
+    "Zqfb",
+    "Zqa"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqfc"
+   ]
+  },
+  {
+   "text": "```\n<!-- Zqfo\n```\n\nZqa --> Zqb",
+   "github shows": [
+    "Zqfo",
+    "Zqa",
+    "Zqb"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqfo",
+    "Zqa"
+   ]
+  },
+  {
+   "text": "<svg> Zqa `<!--` Zqb <br>-->ZqsvgH</svg> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqsvgH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "<math> Zqa `<!--` Zqb <img>-->ZqmathH</math> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqmathH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <id> Zqc --> Zqd",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa \\<!-- Zqb <relative-time>-->ZqH</relative-time> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa \\<!-- Zqb <svg><br>-->ZqH</svg> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa \\<!-- Zqb <math><br>-->ZqH</math> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa \\<!-- Zqb <VIDEO>-->ZqH</VIDEO> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa \\<!-- Zqb <video/>-->ZqH</video> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <relative-time>-->ZqH</relative-time> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <svg><br>-->ZqH</svg> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <math><br>-->ZqH</math> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <VIDEO>-->ZqH</VIDEO> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <video/>-->ZqH</video> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `` <!-- ` `` Zqb <a title=\"-->ZqH\">Zqy</a> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqy",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqy",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `` <!-- ` `` Zqb <video>-->ZqH</video> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa <a title='<!--'>Zqlk</a> Zqb <a title=\"-->ZqH\">Zqy</a> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqlk",
+    "Zqb",
+    "Zqy",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqH"
+   ]
+  },
+  {
+   "text": "Zqa <a title='<!--'>Zqlk</a> Zqb <video>-->ZqH</video> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqlk",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqH"
+   ]
+  },
+  {
+   "text": "Zqa ![Zqalt](https://example.com/x.png \"<!--\") Zqb <a title=\"-->ZqH\">Zqy</a> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqalt",
+    "Zqb",
+    "Zqy",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqy",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa ![Zqalt](https://example.com/x.png \"<!--\") Zqb <video>-->ZqH</video> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqalt",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa <img alt=\"<!--\" src=\"https://example.com/x.png\"> Zqb <a title=\"-->ZqH\">Zqy</a> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqy",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqH"
+   ]
+  },
+  {
+   "text": "Zqa <img alt=\"<!--\" src=\"https://example.com/x.png\"> Zqb <video>-->ZqH</video> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqH"
+   ]
+  },
+  {
+   "text": "Zqa https://example.com/?q=<!-- Zqb <a title=\"-->ZqH\">Zqy</a> Zqc",
+   "github shows": [
+    "Zqa",
+    "ZqH",
+    "Zqy",
+    "Zqc"
+   ],
+   "github hides": [
+    "Zqb"
+   ],
+   "the cleaning takes out": [
+    "ZqH",
+    "Zqy",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa https://example.com/?q=<!-- Zqb <video>-->ZqH</video> Zqc",
+   "github shows": [
+    "Zqa",
+    "ZqH",
+    "Zqc"
+   ],
+   "github hides": [
+    "Zqb"
+   ],
+   "the cleaning takes out": [
+    "ZqH",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <a title=\"-->ZqH\">Zqy</a> Zqc\n===",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqy",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqy",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <video>-->ZqH</video> Zqc\n===",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa <!-- Zqb\n\nZqd <a title=\"-->ZqH\">Zqy</a> Zqc\n===",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqd",
+    "Zqy",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqd",
+    "Zqy",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa <!-- Zqb\n\nZqd <video>-->ZqH</video> Zqc\n===",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqd",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqd",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb\n===\n\nZqd <a title=\"-->ZqH\">Zqy</a> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqd",
+    "Zqy",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqd",
+    "Zqy",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb\n===\n\nZqd <video>-->ZqH</video> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqd",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqd",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa <!-- Zqb\n===\n\nZqd <a title=\"-->ZqH\">Zqy</a> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqd",
+    "Zqy",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqd",
+    "Zqy",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa <!-- Zqb\n===\n\nZqd <video>-->ZqH</video> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqd",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqd",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb\r\n\r\nZqd <a title=\"-->ZqH\">Zqy</a> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqd",
+    "Zqy",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqd",
+    "Zqy",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb\r\n\r\nZqd <video>-->ZqH</video> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqd",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqd",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa <!-- Zqb\r\n\r\nZqd <a title=\"-->ZqH\">Zqy</a> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqd",
+    "Zqy",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqd",
+    "Zqy",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa <!-- Zqb\r\n\r\nZqd <video>-->ZqH</video> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqd",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqd",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb\r\nZqd <a title=\"-->ZqH\">Zqy</a> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqd",
+    "Zqy",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqd",
+    "Zqy",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb\r\nZqd <video>-->ZqH</video> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqd",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqd",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa <!-- Zqb\r\nZqd <a title=\"-->ZqH\">Zqy</a> Zqc",
+   "github shows": [
+    "Zqa",
+    "ZqH",
+    "Zqy",
+    "Zqc"
+   ],
+   "github hides": [
+    "Zqb",
+    "Zqd"
+   ],
+   "the cleaning takes out": [
+    "ZqH",
+    "Zqy",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa <!-- Zqb\r\nZqd <video>-->ZqH</video> Zqc",
+   "github shows": [
+    "Zqa",
+    "ZqH",
+    "Zqc"
+   ],
+   "github hides": [
+    "Zqb",
+    "Zqd"
+   ],
+   "the cleaning takes out": [
+    "ZqH",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb\rZqd <a title=\"-->ZqH\">Zqy</a> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqd",
+    "Zqy",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqd",
+    "Zqy",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb\rZqd <video>-->ZqH</video> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqd",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqd",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa <!-- Zqb\rZqd <a title=\"-->ZqH\">Zqy</a> Zqc",
+   "github shows": [
+    "Zqa",
+    "ZqH",
+    "Zqy",
+    "Zqc"
+   ],
+   "github hides": [
+    "Zqb",
+    "Zqd"
+   ],
+   "the cleaning takes out": [
+    "ZqH",
+    "Zqy",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa <!-- Zqb\rZqd <video>-->ZqH</video> Zqc",
+   "github shows": [
+    "Zqa",
+    "ZqH",
+    "Zqc"
+   ],
+   "github hides": [
+    "Zqb",
+    "Zqd"
+   ],
+   "the cleaning takes out": [
+    "ZqH",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "<details><summary>Zqs</summary>\n\nZqa `<!--` Zqb <a title=\"-->ZqH\">Zqy</a> Zqc\n\n</details>",
+   "github shows": [
+    "Zqs",
+    "Zqa",
+    "Zqb",
+    "Zqy",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqy",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "<details><summary>Zqs</summary>\n\nZqa `<!--` Zqb <video>-->ZqH</video> Zqc\n\n</details>",
+   "github shows": [
+    "Zqs",
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "<details><summary>Zqs</summary>\n\nZqa <!-- Zqb\n\nZqd <a title=\"-->ZqH\">Zqy</a> Zqc\n\n</details>",
+   "github shows": [
+    "Zqs",
+    "Zqa",
+    "Zqb",
+    "Zqd",
+    "Zqy",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqd",
+    "Zqy",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "<details><summary>Zqs</summary>\n\nZqa <!-- Zqb\n\nZqd <video>-->ZqH</video> Zqc\n\n</details>",
+   "github shows": [
+    "Zqs",
+    "Zqa",
+    "Zqb",
+    "Zqd",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqd",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "$$\nZqa `<!--`\n$$\n\nZqb <a title=\"-->ZqH\">Zqy</a> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqy",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqy",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "$$\nZqa `<!--`\n$$\n\nZqb <video>-->ZqH</video> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "$$\nZqa <!--\n$$\n\nZqb <a title=\"-->ZqH\">Zqy</a> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqy",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqy",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "$$\nZqa <!--\n$$\n\nZqb <video>-->ZqH</video> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <b> Zqc --> Zqd",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <B> Zqc --> Zqd",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb </b> Zqc --> Zqd",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <sha> Zqc --> Zqd",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <br> Zqc --> Zqd",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <br/> Zqc --> Zqd",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <img src=\"x\"> Zqc --> Zqd",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <a href=\"https://example.com\"> Zqc --> Zqd",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <details> Zqc --> Zqd",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <kbd> Zqc --> Zqd",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <x-y> Zqc --> Zqd",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <b title=\"a>b\"> Zqc --> Zqd",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <b\ntitle=\"x\"> Zqc --> Zqd",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <video> Zqc --> Zqd",
+   "github shows": [
+    "Zqa",
+    "Zqb"
+   ],
+   "github hides": [
+    "Zqc",
+    "Zqd"
+   ],
+   "the cleaning takes out": [
+    "Zqb"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <Video> Zqc --> Zqd",
+   "github shows": [
+    "Zqa",
+    "Zqb"
+   ],
+   "github hides": [
+    "Zqc",
+    "Zqd"
+   ],
+   "the cleaning takes out": [
+    "Zqb"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <rp> Zqc --> Zqd",
+   "github shows": [
+    "Zqa",
+    "Zqb"
+   ],
+   "github hides": [
+    "Zqc",
+    "Zqd"
+   ],
+   "the cleaning takes out": [
+    "Zqb"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <svg> Zqc --> Zqd",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <math> Zqc --> Zqd",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <relative-time> Zqc --> Zqd",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <template> Zqc --> Zqd",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <noscript> Zqc --> Zqd",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <!x> Zqc --> Zqd",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <?x?> Zqc --> Zqd",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <![CDATA[x]]> Zqc --> Zqd",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <!----> Zqc --> Zqd",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqb"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb \n[Zqe]: https://example.com\n Zqc --> Zqd",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqe",
+    "Zqc",
+    "Zqd"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqe",
+    "Zqc",
+    "Zqd"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <template>-->ZqH</template> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "ZqH",
+    "Zqc"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqb"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <noscript>-->ZqH</noscript> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "ZqH",
+    "Zqc"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqb"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <audio>-->ZqH</audio> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "ZqH",
+    "Zqc"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqb"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <object>-->ZqH</object> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "ZqH",
+    "Zqc"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqb"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <textarea>-->ZqH</textarea> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "ZqH",
+    "Zqc"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqb"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <iframe>-->ZqH</iframe> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "ZqH",
+    "Zqc"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqb"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <map>-->ZqH</map> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "ZqH",
+    "Zqc"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqb"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <picture>-->ZqH</picture> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "ZqH",
+    "Zqc"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqb"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <style>-->ZqH</style> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "ZqH",
+    "Zqc"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqb"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <select><option>-->ZqH</option></select> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "ZqH",
+    "Zqc"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqb"
+   ]
+  },
+  {
+   "text": "Zqa `<!--` Zqb <picture><source>-->ZqH</picture> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "ZqH",
+    "Zqc"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqb"
+   ]
+  },
+  {
+   "text": "<video>ZqvidH <!-- </video> <b>Zqb</b> --> Zqc",
+   "github shows": [],
+   "github hides": [
+    "ZqvidH",
+    "Zqb",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "<svg> Zqa `<!--` Zqb <b>Zqx</b> --> Zqc</svg> Zqd",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqx",
+    "Zqc",
+    "Zqd"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqx",
+    "Zqc",
+    "Zqd"
+   ]
+  },
+  {
+   "text": "<details open>\n\nZqa `<!--` Zqb <a title=\"-->ZqH\">Zqy</a> Zqc\n\n</details>",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqy",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqy",
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa <a title=\"ZqvalH <!--\">Zqx</a> Zqb <a title=\"-->ZqH\">Zqy</a> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqx",
+    "Zqb",
+    "Zqy",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqvalH",
+    "ZqH"
+   ]
+  },
+  {
+   "text": "Zqa <a title=\"ZqvalH <!--\">Zqx</a> Zqb <b>Zqb2</b> --> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqx",
+    "Zqb",
+    "Zqb2",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqvalH"
+   ]
+  },
+  {
+   "text": "Zqa <a title=\"ZqvalH <!--\">Zqx</a> Zqb <b>Zqb2</b> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqx",
+    "Zqb",
+    "Zqb2",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqvalH"
+   ]
+  },
+  {
+   "text": "Zqa <a title=\"ZqvalH <!-- x -->\">Zqx</a> Zqb <b>Zqb2</b> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqx",
+    "Zqb",
+    "Zqb2",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqvalH"
+   ]
+  },
+  {
+   "text": "Zqa [Zqx](https://example.com \"ZqtitH <!--\") Zqb <b>Zqb2</b> --> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqx",
+    "Zqb",
+    "Zqb2",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqtitH"
+   ],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqb2"
+   ]
+  },
+  {
+   "text": "Zqa <a title=\"ZqvalH <!--\">Zqx</a>\n\n[Zqd]: https://example.com -->\n\nZqc",
+   "github shows": [
+    "Zqa",
+    "Zqx",
+    "Zqd",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqvalH"
+   ]
+  },
+  {
+   "text": "<div title=\"ZqdivH <!--\">\nZqy\n</div>\n\n<b>Zqb</b> -->\n\nZqc",
+   "github shows": [
+    "Zqy",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqdivH"
+   ]
+  },
+  {
+   "text": "Zqa <a title='ZqvalH <!--'>Zqx</a> Zqb <video>-->ZqH</video> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqx",
+    "Zqb",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqvalH",
+    "ZqH"
+   ]
+  },
+  {
+   "text": "Zqa <a title=\"ZqvalH <!--\">Zqx</a>\rZqb <b>Zqb2</b> --> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqx",
+    "Zqb",
+    "Zqb2",
+    "Zqc"
+   ],
+   "github hides": [
+    "ZqvalH"
+   ]
+  },
+  {
+   "text": "Zqa <!-- <video> --> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqc"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa <!-- <a title=\"x\">Zqy</a> --> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqc"
+   ],
+   "github hides": [
+    "Zqy"
+   ]
+  },
+  {
+   "text": "Zqa <!-- <svg> --> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqc"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqc"
+   ]
+  },
+  {
+   "text": "Zqa <!-- Zqb\nZqd <b>x</b> --> Zqc",
+   "github shows": [
+    "Zqa",
+    "Zqc"
+   ],
+   "github hides": [
+    "Zqb",
+    "Zqd"
+   ]
+  }
+ ]
+}

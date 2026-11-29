@@ -268,14 +268,12 @@ def long_tags(
     tags that GitHub's filter shows as text, such as `<script`, stay as they are,
     and so do the tags in fenced code and in a comment, and a tag that ends on its
     row, which HTML takes out as it always did, but for one with a `>` in a quoted
-    value. The content of a hidden element goes as one span, up to where Element
-    finds its end, with the spans of the tags that it holds, and so does what a
-    void element holds inside `<svg>` or `<math>`, up to where Foreign finds its
-    end, but for its tag.
-
-    Each step reads on from the end of the last: each tag is read once, up to its
-    end, and the searches for the ends of the blocks and the paragraphs read no part
-    of the text twice.
+    value; the reading goes on after it, so that a `<!--` in its values starts no
+    comment. The content of a hidden element goes as one span, up to where Element
+    finds its end, with the spans of its tags, and so does what a void element
+    holds inside `<svg>` or `<math>`, up to where Foreign finds its end, but for its
+    tag. Each step reads on from the end of the last: each tag is read once, up to
+    its end, and the searches for the blocks and the paragraphs read nothing twice.
     """
     rows = rows or HtmlRows(text)
     closes = text.rfind(">")
@@ -315,7 +313,9 @@ def long_tags(
                 # No `-->` follows: no comment hides a tag.
                 comments = False
                 starts = elements.starts(comments, fenced)
-            elif not comment_closes(text, start, closed, fences, blocks, search):
+            elif not comment_closes(
+                text, start, closed, fences, blocks, search, elements.inside
+            ):
                 return spans, cut(text, start, elements.element)
             position = passed = max(closed, position)
             continue
@@ -395,10 +395,25 @@ def long_tags(
             # that no `>` follows.
             continue
         elif (end := inline_end(text, start, paragraphs)) is None:
+            position = row_tag_end(text, start, position, search)
             continue
         spans.append((start, end))
         position = end
     return spans, elements.finish(spans)
+
+
+def row_tag_end(text: str, start: int, position: int, search: Searches) -> int:
+    """Where the reading goes on after a tag that a paragraph holds and that
+    CommonMark reads on its row, with no `>` in a value: after its `>`, so that a
+    `<!--` in its values starts no comment; otherwise at the position. Only a row
+    with a `<!--` after the position asks for the end of the tag."""
+    comment = search(COMMENT_START, position)
+    if comment is None or comment.start() > search.row_end(start):
+        return position
+    tag = INLINE_TAG.match(text, start)
+    if tag is None or tag.end() > search.row_end(start):
+        return position
+    return max(position, tag.end())
 
 
 # The kinds of the tags that Elements reads.
@@ -415,6 +430,12 @@ class Elements:
         self.element: Element | Void | None = None
         # The `<svg>` and `<math>` elements that are open, as Foreign keeps them.
         self.open = foreign.open
+
+    @property
+    def inside(self) -> bool:
+        """Whether the reading is in the content of an element or in an open `<svg>`
+        or `<math>`, where a void tag hides what follows it."""
+        return self.element is not None or bool(self.open)
 
     def starts(self, comments: bool, fenced: bool) -> re.Pattern[str]:
         """Where the reading of the tags takes its next step, as tag_starts says."""

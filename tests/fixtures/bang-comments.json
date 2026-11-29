@@ -720,7 +720,11 @@
     "Zrcd",
     "Zry"
    ],
-   "github hides": []
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zrcd",
+    "Zry"
+   ]
   },
   {
    "text": "Zrx <!-- a --!> <a title=\"-->Zrst\">Zrl</a>\n===\n\nZry",
@@ -1432,7 +1436,11 @@
     "Zsp2",
     "Zsp3"
    ],
-   "github hides": []
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zsp2",
+    "Zsp3"
+   ]
   },
   {
    "text": "Zsp4 <!-- a --!> <!x -->Zsp5 Zsp6",
@@ -1441,7 +1449,11 @@
     "Zsp5",
     "Zsp6"
    ],
-   "github hides": []
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zsp5",
+    "Zsp6"
+   ]
   },
   {
    "text": "Zsp7 <!-- a --!> 1 < 2 -->Zsp8 Zsp9",
