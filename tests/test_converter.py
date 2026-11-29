@@ -1387,6 +1387,25 @@ def test_text_that_the_page_shows_reads_as_no_link_or_picture(case):
     assert markup == []
 
 
+@pytest.mark.parametrize(
+    "case", SYNTAX["texts"], ids=[case["name"] for case in SYNTAX["texts"]]
+)
+def test_the_backslashes_of_the_text_change_no_word_of_the_search(case):
+    """The words that search_terms takes from the text as it is shown (Visible,
+    then the words of context) are the same with and without the backslashes that
+    `literal` writes, in the same order."""
+    from issue_assistant.context import WORD as SEARCH_WORD
+    from issue_assistant.converter import unescaped
+    from issue_assistant.issues import Visible
+
+    text = converted(case["html"], case["text"]).text
+
+    def searched(markdown):
+        return SEARCH_WORD.findall(Visible()(markdown))
+
+    assert searched(text) == searched(unescaped(text))
+
+
 def test_a_backslash_and_a_bang_of_the_text_stay_text():
     html = (
         '<p dir="auto">\\<a href="https://example.com/m" rel="nofollow">zqa</a> !'

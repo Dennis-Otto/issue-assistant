@@ -1207,7 +1207,7 @@ class HtmlWalk:
         if "\\" in shown:
             shown = unescaped(shown)
         held = self.held.address(href)
-        written = held if BARE_DESTINATION.fullmatch(held) else destination(held)
+        written = destination(held)
         if written is None:
             held = ""
         if href in (shown, f"mailto:{shown}", f"http://{shown}", f"https://{shown}"):
