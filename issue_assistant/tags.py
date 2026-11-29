@@ -12,6 +12,7 @@ import functools
 import re
 from bisect import bisect_right
 
+from .comment_ends import comment_closes
 from .markup import (
     BLANK_ROW,
     COMMENT_START,
@@ -38,7 +39,6 @@ from .markup import (
     Rows,
     Searches,
     block_tag_end,
-    comment_closes,
     held_tag_end,
     hidden_html,
     in_tag_block,
