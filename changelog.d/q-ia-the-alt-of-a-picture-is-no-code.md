@@ -1,3 +1,0 @@
-### Bug fixes
-
-- On the reading `rendered`, the AI reads the `alt` of a picture only as its description, `![alt](address)`, and at most the whole words of its first 125 characters. A picture inside code, a `<pre>` or a `<code>`, where the page shows the picture and none of its `alt`, no longer reads as code text: neither the texts for the AI nor the search for older issues or the attachments take its `alt`, and the rest of the code stays as it was. The notice of what the converter took out counts it under *hidden* as "picture in code", a long description under *cut*, and no longer counts a picture with a version for the dark theme as unknown. Nothing changes on `cleaned`.
