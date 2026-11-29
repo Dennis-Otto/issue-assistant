@@ -6,10 +6,9 @@ All notable changes of the issue assistant. The complete notes of every version,
 
 ## [1.19.0](https://github.com/Dennis-Otto/issue-assistant/compare/v1.18.1...v1.19.0) (2026-11-29)
 
-
 ### Features
 
-* **reading:** the AI reads GitHub's renderings by default ([#603](https://github.com/Dennis-Otto/issue-assistant/issues/603)) ([07c9e27](https://github.com/Dennis-Otto/issue-assistant/commit/07c9e2728b86beed0510e2c0684ea2584998205f))
+- The AI now reads every issue and comment as GitHub renders it, by default in every repository: GitHub's own rendering of each text, made into Markdown by a closed list of what GitHub writes, in place of the source cleaned by hand. A text whose rendering can't be read is left out with a note in its place, and when that is the issue itself, the assistant skips the analysis and posts nothing until a run by hand. Paired replays on 294 issues of three repositories found no change in the labels that the assistant chose on the maintainer's own issues. To go back, a repository that owns its `.github/issue-assistant/config.toml` sets `reading = "cleaned"` under `[context]`; a repository made from the Repo Blueprint takes a patch release that brings `cleaned` back. The discussion assistant still reads `cleaned`. Evaluate measures the repository's own reading by default, and its numbers name the reading. The workflow *Reading dry run* is gone: a run by hand of *Issue assistant* with `dry_run` reads one issue as every run does.
 
 ## [1.18.1](https://github.com/Dennis-Otto/issue-assistant/compare/v1.18.0...v1.18.1) (2026-11-29)
 
