@@ -765,6 +765,65 @@ def test_no_twin_makes_reading_an_issue_slow(text, name, record_property):
     holds_its_growth(TWINS[text][1], name, text, record_property)
 
 
+# Long texts of the reading rendered, about 64 KB of source each, with GitHub's HTML
+# of them as its renderer writes it, and the attachments that they give: on rendered,
+# attachments_of reads the links and the code of the rendering (#585).
+RENDERED_TEXTS = {
+    "autolinks cut by comments": (
+        "See https://github.com/user-attachments/files/1/a<!-- -->.log\n\n",
+        '<p dir="auto">See <a href="https://github.com/user-attachments/files/1/a">'
+        "https://github.com/user-attachments/files/1/a</a>.log</p>\n",
+        ["https://github.com/user-attachments/files/1/a"],
+    ),
+    "code spans with addresses": (
+        "`https://github.com/user-attachments/files/1/b.log` x\n\n",
+        '<p dir="auto"><code class="notranslate">'
+        "https://github.com/user-attachments/files/1/b.log</code> x</p>\n",
+        ["https://github.com/user-attachments/files/1/b.log"],
+    ),
+    "links with other text": (
+        "[https://github.com/user-attachments/files/1/c.log](https://example.com/&#97;)"
+        "\n\n",
+        '<p dir="auto"><a href="https://example.com/a" rel="nofollow">'
+        "https://github.com/user-attachments/files/1/c.log</a></p>\n",
+        [],
+    ),
+}
+
+
+def rendered_attachments(source, html):
+    """attachments_of on rendered of an issue and three comments of its reporter,
+    each with the text `source` and its rendering `html`, read afresh."""
+    issue = make_issue(body=source)
+    comments = [make_comment(number, "reporter", source, 0) for number in (1, 2, 3)]
+    keys = {("owner/project", assistant.ISSUE, 12, ""): html} | {
+        ("owner/project", assistant.COMMENT, 12, str(number)): html
+        for number in (1, 2, 3)
+    }
+
+    def read():
+        reader = assistant.TextReader(
+            "owner/project",
+            assistant.READING_RENDERED,
+            renderings=assistant.Renderings(html=keys),
+        )
+        return assistant.attachments_of(issue, comments, "owner/project", reader)
+
+    return read
+
+
+# Timed: mutmut's trampolines slow it down in its copy (#553).
+@pytest.mark.mutation_unsafe
+@pytest.mark.parametrize("text", RENDERED_TEXTS)
+def test_no_rendering_makes_its_attachments_slow(text, record_property):
+    source, html, found = RENDERED_TEXTS[text]
+    repeats = 1_000
+    eighth = rendered_attachments(source * (repeats // 8), html * (repeats // 8))
+    whole = rendered_attachments(source * repeats, html * repeats)
+    assert [item.url for item in whole()] == found
+    holds_growth("attachments_of on rendered", text, eighth, whole, record_property)
+
+
 # The texts of many tags on which a reading of each tag to the end of the text, in
 # place of its `>`, made the readings grow with the square of the text (#553).
 TAGS_IN_ROWS = [

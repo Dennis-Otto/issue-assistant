@@ -23,10 +23,12 @@ inside more than DEEPEST open elements gives no text.
 from __future__ import annotations
 
 import re
+from bisect import bisect_left
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
+from itertools import accumulate
 from typing import Any
 from urllib.parse import unquote
 
@@ -64,11 +66,20 @@ TAKEN_OUT = (
 class Converted:
     """The Markdown for the AI, the addresses of the links and pictures that it
     wrote in their order, and what it took out: for each kind of TAKEN_OUT, how
-    often each name came, such as `counts["unknown"]["tag <foo>"]`."""
+    often each name came, such as `counts["unknown"]["tag <foo>"]`.
+
+    `shown` is what the page shows of addresses, in its order, for the attachments:
+    the address of each link and picture that the page links and the Markdown keeps,
+    as the source holds it (True), and the text of each code span and fence outside a
+    link (False). It holds only what the Markdown holds: nothing past the cut, nor of
+    the row, the line of code or the table that the cut crosses. The attachments
+    never read the Markdown again, which joins the text of a link with the text after
+    it and writes text that the page links nowhere as it is."""
 
     text: str
     addresses: tuple[str, ...]
     counts: dict[str, Counter[str]]
+    shown: tuple[tuple[str, bool], ...] = ()
 
     def count(self, kind: str) -> int:
         """How often the kind of TAKEN_OUT came, all names together."""
@@ -584,6 +595,8 @@ class TableRows:
     heads: int = 0
     spans: dict[int, int] = field(default_factory=dict)
     loose: list[str] = field(default_factory=list)
+    # What its written cells show of addresses (Converted.shown), in their order.
+    shown: list[tuple[str, bool]] = field(default_factory=list)
 
 
 Exit = Callable[[], None]
@@ -612,6 +625,11 @@ class MarkdownRows:
         self.lead = ""
         self.one_row = 0
         self.cell: list[str] | None = None
+        # What the written rows show of addresses (Converted.shown), and what the
+        # paragraph that is being written shows, each with the number of its inline
+        # parts up to its end.
+        self.shown: list[tuple[str, bool]] = []
+        self.pending: list[tuple[int, str, bool]] = []
 
     def prefix(self) -> str:
         if self.prefixes and not self.prefixes[-1].used:
@@ -671,6 +689,19 @@ class MarkdownRows:
             if not text.isspace():
                 self.words += 1
 
+    def found(self, text: str, whole: bool) -> None:
+        """An address that the page links (`whole`), or code that it shows, which
+        ends with the inline text so far: it counts once its row is written whole."""
+        if not self.cut:
+            self.pending.append((len(self.inline), text, whole))
+
+    def take_found(self) -> list[tuple[str, bool]]:
+        """What the inline text shows of addresses, for a cell, which its table
+        writes."""
+        found = [(text, whole) for _, text, whole in self.pending]
+        self.pending = []
+        return found
+
     def text(self, data: str) -> None:
         data = BLANK_RUN.sub(" ", data)
         if self.one_row or self.cell is not None:
@@ -703,16 +734,41 @@ class MarkdownRows:
     def flush(self) -> None:
         """Writes the paragraph as its rows: each row of text with a backslash where
         it would start a block, and the heading before the first."""
-        text, lead = "".join(self.inline), self.lead
-        self.inline, self.lead = [], ""
+        parts, lead, pending = self.inline, self.lead, self.pending
+        text = "".join(parts)
+        self.inline, self.lead, self.pending = [], "", []
         self.paragraph += 1
-        rows = [row.strip() for row in text.split("\n")]
-        rows = [row for row in rows if row]
+        rows = [(number, row.strip()) for number, row in enumerate(text.split("\n"))]
+        rows = [(number, row) for number, row in rows if row]
         if not rows:
             return
-        for number, row in enumerate(rows):
-            self.row(lead + row if lead and not number else escaped(row))
+        whole = -1
+        for index, (number, row) in enumerate(rows):
+            self.row(lead + row if lead and not index else escaped(row))
+            if not self.cut:
+                whole = number
         self.blank = True
+        if pending:
+            self.settle(parts, text, pending, whole)
+
+    def settle(
+        self,
+        parts: list[str],
+        text: str,
+        pending: list[tuple[int, str, bool]],
+        whole: int,
+    ) -> None:
+        """Counts what the paragraph shows of addresses in each row of its `text`
+        that it wrote whole, up to the row `whole`: past the cut, the AI reads none,
+        and of the row that the cut crosses only a part."""
+        if not self.cut:
+            self.shown.extend((shown, linked) for _, shown, linked in pending)
+            return
+        ends = list(accumulate(len(part) for part in parts))
+        breaks = [found.start() for found in re.finditer("\n", text)]
+        for count, shown, linked in pending:
+            if bisect_left(breaks, ends[count - 1] - 1) <= whole:
+                self.shown.append((shown, linked))
 
     def end_block(self) -> None:
         self.flush()
@@ -959,15 +1015,28 @@ class HtmlWalk:
             (held for one in (*candidates, link) if (held := self.held.address(one))),
             "",
         )
-        if address:
-            self.addresses.append(address)
         self.out.add(f"![{alt}]({address})")
+        if address:
+            self.linked(address)
+
+    def linked(self, address: str) -> None:
+        """An address that the page links, as the source holds it, once the Markdown
+        holds it."""
+        self.addresses.append(address)
+        self.out.found(address, True)
+
+    def in_link(self) -> bool:
+        """Whether a link holds what is read now: code in it shows an address that
+        leads elsewhere."""
+        return any(frame[0].tag == "a" for frame in self.stack)
 
     def code_span(self, code: str) -> None:
         code = code.replace("\n", " ")
         marks = ticks(code, 1)
         pad = " " if code.startswith("`") or code.endswith("`") else ""
         self.out.add(f"{marks}{pad}{code}{pad}{marks}")
+        if not self.in_link():
+            self.out.found(code, False)
 
     def math(self, element: HtmlElement) -> None:
         if any(isinstance(child, HtmlElement) for child in element.children):
@@ -1034,11 +1103,11 @@ class HtmlWalk:
         held = self.held.address(href)
         if href in (shown, f"mailto:{shown}", f"http://{shown}", f"https://{shown}"):
             if held:
-                self.addresses.append(held)
+                self.linked(held)
             return
         if held:
-            self.addresses.append(held)
             self.out.enclose(place, "[", f"]({held})")
+            self.linked(held)
         else:
             self.counts["targets"]["link"] += 1
 
@@ -1062,8 +1131,8 @@ class HtmlWalk:
         if known and self.held.holds(text, ignore_case=True):
             self.out.add(text)
         elif held := self.held.address(href):
-            self.addresses.append(held)
             self.out.add(held)
+            self.linked(held)
         else:
             self.counts["references"]["reference"] += 1
             self.out.space()
@@ -1111,12 +1180,18 @@ class HtmlWalk:
         out.flush()
         marks = ticks(body, 3)
         out.row(marks + language)
+        # The lines that it writes whole, which alone show addresses.
+        written = []
         for line in body.split("\n"):
             if out.cut:
                 break
             out.write(out.prefix() + line if line else out.rest.rstrip())
+            if not out.cut:
+                written.append(line)
         out.write(out.rest + marks)
         out.blank = True
+        if written and not self.in_link():
+            out.shown.append(("\n".join(written), False))
 
     def text_within(
         self, element: HtmlElement, newline: str, count: bool = True
@@ -1209,6 +1284,7 @@ class HtmlWalk:
 
         def end() -> None:
             text = out.end_cell()
+            shown = out.take_found()
             out.cell = None
             if heading:
                 table.heads = len(table.rows)
@@ -1220,6 +1296,7 @@ class HtmlWalk:
             if len(table.aligns) <= column:
                 table.aligns.append(element.attributes.get("align", ""))
             row.append(text)
+            table.shown.extend(shown)
             span = int(element.attributes.get("colspan", "1") or 1)
             down = int(element.attributes.get("rowspan", "1") or 1)
             if span > WIDEST - column:
@@ -1273,6 +1350,10 @@ class HtmlWalk:
             cells = row + [""] * (width - len(row))
             out.row("| " + " | ".join(cells) + " |")
         out.blank = True
+        # A table that the cut crosses shows no address: of the row that it cuts,
+        # a part of a cell can't be told from the whole.
+        if not out.cut:
+            out.shown.extend(table.shown)
 
 
 def spanned(table: TableRows, column: int) -> None:
@@ -1289,4 +1370,5 @@ def markdown_of(html: str, source: str, notes: bool = True) -> Converted:
     space, as `as_shown` reads it, so that the decisions can read the same call."""
     walk = HtmlWalk(source or "", notes)
     walk.run(tree_of(html or ""))
-    return Converted(walk.out.markdown(), tuple(walk.addresses), walk.counts)
+    text = walk.out.markdown()
+    return Converted(text, tuple(walk.addresses), walk.counts, tuple(walk.out.shown))

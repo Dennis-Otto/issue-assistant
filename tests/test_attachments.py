@@ -540,20 +540,118 @@ SEARCHED = re.compile(
 )
 
 
+def rendered_reader(html, comment=None):
+    """The reading `rendered` with `html` as the rendering of the issue, or of the
+    reporter's `comment`."""
+    keys = {(REPOSITORY, assistant.ISSUE, 12, ""): "<p>x</p>" if comment else html}
+    if comment:
+        keys[(REPOSITORY, assistant.COMMENT, 12, str(comment["id"]))] = html
+    return assistant.TextReader(
+        REPOSITORY,
+        assistant.READING_RENDERED,
+        renderings=assistant.Renderings(html=keys),
+    )
+
+
+def rendered_found(text, html):
+    """The attachments of a text on `rendered`, with `html` as GitHub's rendering of
+    it, which the issue and a comment of its reporter give alike."""
+    on_issue = assistant.attachments_of(
+        make_issue(body=text), [], REPOSITORY, rendered_reader(html)
+    )
+    comment = make_comment(101, "reporter", text, 1)
+    on_comment = assistant.attachments_of(
+        make_issue(body="x"), [comment], REPOSITORY, rendered_reader(html, comment)
+    )
+    found = [item.url for item in on_issue]
+    assert [item.url for item in on_comment] == found
+    # The AI reads each address whose file it is handed.
+    markdown = assistant.markdown_of(html, text).text
+    assert [url for url in found if url not in markdown] == []
+    return found
+
+
+@pytest.mark.parametrize("reading", assistant.READINGS)
 @pytest.mark.parametrize(
     "case", ADDRESS_SEARCH["texts"], ids=range(len(ADDRESS_SEARCH["texts"]))
 )
-def test_each_searched_address_counts_as_github_links_or_shows_it(case):
+def test_each_searched_address_counts_as_github_links_or_shows_it(case, reading):
     """The texts of a search with GitHub's renderer: each address that counts is
     the href of a link or the src of an image of the page, or a word that the page
     shows as text; each that the page links as it is written counts, but for those
-    that the reading takes out where it is hard to tell, which the file lists."""
+    that the reading takes out where it is hard to tell, which the file lists.
+
+    On `rendered`, the addresses come from GitHub's html of the text, and each that
+    `cleaned` counts of what the page shows as text has to count as well, such as
+    the addresses of code: the file lists what `rendered` loses of them, the text
+    that an HTML block shows, which counts as none there, and the links past the
+    budget of the converter's reads of the source (Holdings)."""
     text, links = case["text"], case["github links"]
-    got = [item[0] for item in found(text)]
+    got = cleaned = [item[0] for item in found(text)]
     shown = " ".join(case.get("github shows as text", []))
-    assert [url for url in got if url not in links and url not in shown] == []
     written = {link for link in links if SEARCHED.fullmatch(link) and link in text}
-    assert sorted(written - set(got)) == case.get("the reading loses", [])
+    loses = case.get("the reading loses", [])
+    if reading == assistant.READING_RENDERED:
+        got = rendered_found(text, case["html"])
+        written |= {url for url in cleaned if url in shown}
+        loses = case.get("the reading rendered loses", [])
+    assert [url for url in got if url not in links and url not in shown] == []
+    assert sorted(written - set(got)) == loses
+
+
+RENDERED_ADDRESSES = json.loads(
+    (Path(__file__).with_name("fixtures") / "rendered-addresses.json").read_text(
+        "utf-8"
+    )
+)
+
+
+@pytest.mark.parametrize(
+    "case", RENDERED_ADDRESSES["texts"], ids=lambda case: case["name"]
+)
+def test_on_rendered_an_address_counts_as_the_page_links_it_or_its_code_shows_it(
+    case,
+):
+    """The Markdown of the converter joins the text of a link with the text after
+    it, and holds an address where the page links none: on `rendered`, an address
+    counts as the page links it, the href of a link or the src of a picture, or as
+    its code shows it outside a link, never as the Markdown holds it. Each text
+    names what counts of it, which the page links or its code shows, so that what
+    must count still counts: an address right after a letter, a code span and a
+    fence."""
+    got = rendered_found(case["text"], case["html"])
+    code = case.get("page shows as code", "")
+    assert [
+        url for url in got if url not in case["page links"] and url not in code
+    ] == []
+    assert got == case["counts"]
+
+
+def test_on_rendered_the_safe_side_has_its_price():
+    """What `rendered` gives up where it can't tell, and `cleaned` finds: the text
+    that an HTML block shows, and a link past the budget of the converter's reads
+    of the source, here after 17 links whose `href` the source doesn't hold."""
+    block = f"<div>\nSee {LOG}\n</div>"
+    html = f'<div dir="auto">\nSee {LOG}\n</div>'
+    assert [item[0] for item in found(block)] == [LOG]
+    assert rendered_found(block, html) == []
+
+    def links(count):
+        text = "".join(f"[x](https://example.com/&#97;{n})\n\n" for n in range(count))
+        html = "".join(
+            f'<p dir="auto"><a href="https://example.com/a{n}">x</a></p>\n'
+            for n in range(count)
+        )
+        return (
+            f"{text}See {LOG}",
+            f'{html}<p dir="auto">See <a href="{LOG}">{LOG}</a></p>',
+        )
+
+    text, html = links(17)
+    assert [item[0] for item in found(text)] == [LOG]
+    assert rendered_found(text, html) == []
+    # With fewer, the link counts.
+    assert rendered_found(*links(15)) == [LOG]
 
 
 @pytest.mark.parametrize(

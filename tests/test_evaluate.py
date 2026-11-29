@@ -2846,6 +2846,11 @@ def test_the_attachments_that_evaluate_didn_t_download_are_counted_apart(
 ):
     log = "https://github.com/user-attachments/files/101/home-assistant.log"
     github.store[20]["body"] = f"It fails.\n\n[home-assistant.log]({log})"
+    # D reads the links of GitHub's rendering, as GitHub returns it for the text.
+    github.store[20]["body_html"] = (
+        f'<p dir="auto">It fails.</p>\n<p dir="auto"><a href="{log}">'
+        "home-assistant.log</a></p>"
+    )
     engine = ArmsEngine(root, replies(20, times=2))
     _, run, _ = paired(root, config, github, engine, count=1, skip=(21, 22))
     arms = run["samples"][0]["arms"]
