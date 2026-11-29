@@ -1007,7 +1007,8 @@ class Foreign:
     A start tag of either name opens one, but where it closes itself or in a paragraph
     where it is text or a code span of its row surely holds it. One of an HTML block
     stays open to its end tag, also past blank rows and to the end of the text, as on
-    GitHub; one of a paragraph or a heading also closes at its end, which GitHub ends
+    GitHub, and so where the block follows a paragraph of an open one without a blank
+    row, which GitHub ends with its `</p>` above the block; one of a paragraph or a heading also closes at its end, which GitHub ends
     with its own end tag, but only where the `<p>` of the paragraph is open where it
     starts, as Closings reads it, and one of a list item, which a tight list hands on
     without one, or of a paragraph whose start tag a tag above it took, as
@@ -1017,7 +1018,8 @@ class Foreign:
     indented as code may be, nor after what may make it text or code (UNSURE_END).
 
     What a void element holds there ends at the end tag that closes the outermost
-    element, or at the end of the paragraph or the heading that holds the tag, which
+    element, or the innermost where those around it end with a paragraph or a
+    heading before it, or at the end of the paragraph or the heading that holds the tag, which
     GitHub ends with an end tag, where its `<p>` is open at the tag; in an HTML block or
     a list item, or where that `<p>` is closed, at the end of the text. GitHub also ends
     it at the end tag of an element around it, as `</g>`, `</b>` or an inner `</svg>`,
@@ -1097,7 +1099,11 @@ class Foreign:
         if not self.open:
             mark = self.hidden.search(UNSURE_END, start)
             self.unsure = len(text) if mark is None else mark.start()
-        self.open.append((name, self.reach(start, held, before)))
+        end = self.reach(start, held, before)
+        # One that an HTML block may hold stays open to its end tag, also inside one
+        # of a paragraph that the block ends without a blank row, which Paragraphs
+        # doesn't tell: GitHub ends that paragraph with its `</p>` above the block.
+        self.open.append((name, len(text) if held else end))
 
     def end_tag(self, found: re.Match[str], name: str) -> bool:
         """Closes the innermost element where an end tag surely closes it, and says
@@ -1149,7 +1155,8 @@ class Void:
     tags is in, as Foreign reads it: from the end of its tag, `start`, to the end tag
     that closes the outermost open element, or to `limit`, the end of the paragraph
     or the heading that holds it, or of the text, which it becomes where the `<p>`
-    is closed at an element that opens in it (`opens`)."""
+    is closed at an element that opens in it (`opens`), or where one opens in it
+    that an HTML block may hold."""
 
     __slots__ = ("foreign", "limit", "opened", "start")
 
@@ -1162,15 +1169,24 @@ class Void:
         an element, whatever holds it, as `opens` reads it. `before` is where the
         last span or comment ends that the reading of the tags passed over."""
         name = found["inner"].lower()
-        foreign = self.foreign
+        foreign, start = self.foreign, found.start()
         if name[0] != "/":
-            tag = INLINE_TAG.match(foreign.text, found.start())
+            tag = INLINE_TAG.match(foreign.text, start)
             if tag is None or not closes_itself(tag[0]):
-                self.opens(found.start(), before)
-                foreign.open.append((name, foreign.open[-1][1]))
+                self.opens(start, before)
+                end = foreign.open[-1][1]
+                if foreign.blocks.holding(start):
+                    # Open past the paragraph of the void element, as Foreign opens
+                    # one of a block, and so is what the void holds: a void element
+                    # in it, which isn't read here, may hide the rest of the text.
+                    end = self.limit = len(foreign.text)
+                foreign.open.append((name, end))
             return None
-        if foreign.end_tag(found, name[1:]) and not foreign.open:
-            return found.end() + 1
+        if foreign.end_tag(found, name[1:]):
+            # What ends with the paragraph or the heading before it ends as well.
+            foreign.passed(start)
+            if not foreign.open:
+                return found.end() + 1
         return None
 
     def opens(self, start: int, before: int) -> None:

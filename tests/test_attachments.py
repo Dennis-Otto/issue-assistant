@@ -704,6 +704,10 @@ def test_a_file_that_a_void_element_holds_inside_svg_counts_as_none():
         # `<video>` after it stays open past the paragraph (2026-11-29).
         f'<svg><br></p><svg><hr>\n\n[log]({LOG}) <img src="{IMAGE}">',
         f"<svg><br></p><video>\n\n[log]({LOG})\n\n![shot]({IMAGE})",
+        # An HTML block right below the paragraph of an open `<svg>` ends it, and an
+        # `<svg>` and a void tag of the block hide the rest (2026-11-29).
+        f'a<svg>\n<div><svg><br>\n\n[log]({LOG}) <img src="{IMAGE}">',
+        f"a<svg><br>\n<div><svg><br>\n\n[log]({LOG})\n\n![shot]({IMAGE})",
     )
     for body in (*hidden, *closed):
         assert found(body) == [], body
