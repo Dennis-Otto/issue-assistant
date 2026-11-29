@@ -163,4 +163,4 @@ Siehe [CONTRIBUTING.md](https://github.com/Dennis-Otto/issue-assistant/blob/main
 
 ## Lizenz
 
-[MIT](https://github.com/Dennis-Otto/issue-assistant/blob/main/LICENSE)
+[AGPL-3.0-or-later](https://github.com/Dennis-Otto/issue-assistant/blob/main/LICENSE)

@@ -273,4 +273,4 @@ A file that the release ships beside its package, such as the zip of a browser e
 <!-- The text of this project about its releases starts below this line, and every update of the blueprint keeps it. -->
 <!-- The text of this project about its releases ends above this line. -->
 
-By contributing, you agree that your contribution is licensed under the MIT license of this project.
+By contributing, you agree that your contribution is licensed under the AGPL-3.0-or-later license of this project.
