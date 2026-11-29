@@ -367,7 +367,7 @@ def long_tags(
             position, raw = ends[0], max(raw, ends[1])
             spans.append((start, position))
             continue
-        held = [] if start < hidden.taken else blocks.holding(start)
+        held = hidden.holding(start)
         if held:
             end, whole = hidden.held_end(found, held)
             if end is None:

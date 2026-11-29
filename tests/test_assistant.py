@@ -428,6 +428,12 @@ SLOW_TEXTS = {
         "- a\n\n  <div>\n> <x ",
         ("<svg ", 13_000),
     ],
+    # Many such tags on one long row that the list item holds: each asks whether
+    # the row is outside the item, which reads only the blanks that start it.
+    "svg starts in many tags of one row below a list item": [
+        "- <div>\n  ",
+        ("<x<svg> ", 8_000),
+    ],
     "rows of a table in a footnote": [
         "[^1]\n\n[^1]: | a |\n    |---|\n",
         ("    | b | x |\n", 4_600),
