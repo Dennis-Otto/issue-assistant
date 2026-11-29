@@ -446,6 +446,31 @@ SLOW_TEXTS = {
     "three dashes before one late comment end": [("x <!-- a ---> b ", 4_096), "-->"],
     "tag-like starts before comments": [("x <x <!-- > y --> ", 3_640)],
     "open values before comments in tag starts": [('<a x=" <!-- ', 5_461), "-->"],
+    # A `<!--` that CommonMark may read as text, before its `-->`: with nothing
+    # between them, over rows, before a tag that hides, before one late `-->`, in
+    # code before a definition, in a value of a tag, before a tag that the page
+    # shows, and in an open `<svg>`.
+    "comment starts that are text": [("x `<!--` y --> z\n", 3_000)],
+    "comment starts that are text over rows": [("x <!-- a\nb --> c\n", 3_000)],
+    "comment starts that are text before tags": [
+        ('x \\<!-- y <a title="-->z">w</a>\n\n', 2_000)
+    ],
+    "comment starts that are text before one late end": [
+        ("`<!--` a --> ", 5_000),
+        "<b>",
+    ],
+    "comment starts in code before definitions": [
+        ('```\n<!--\n```\n\n[d]: https://example.com "-->x"\n\n', 1_000)
+    ],
+    "comment starts in values of tags": [
+        ('x <a title="<!--">w</a> <b>v</b> --> z\n', 2_000)
+    ],
+    "comment starts that are text before shown tags": [
+        ("x `<!--` <id> y --> z\n", 3_000)
+    ],
+    "comment starts that are text in svg": [
+        ("<svg> x `<!--` <br> y --> z</svg>\n", 2_000)
+    ],
 }
 
 # Each text of SLOW_TEXTS whose depth reaches the cut early, so that the reading of
@@ -7652,6 +7677,165 @@ def test_what_the_assistant_decides_reads_nothing_after_a_tag_like_start(config)
     body = f"{BUG_BODY}\n### Automated analysis\n\n{box}"
     assert assistant.box_ticked(body, CONFIG)
     assert not assistant.box_ticked(body.replace("[X]", "[ ]"), CONFIG)
+
+
+COMMENT_START_SEARCH = json.loads(
+    (
+        Path(__file__).with_name("fixtures") / "comment-starts-that-are-text.json"
+    ).read_text("utf-8")
+)
+
+
+@pytest.mark.parametrize(
+    "case",
+    COMMENT_START_SEARCH["texts"],
+    ids=range(len(COMMENT_START_SEARCH["texts"])),
+)
+def test_the_engine_reads_of_each_searched_comment_start_that_is_text_what_github_shows(
+    case,
+):
+    """A `<!--` that CommonMark reads as text, as after a backslash or in a code
+    span, starts no comment for GitHub: a `-->` after it in a part that the page
+    hides ends none, and none of that part reaches a reader, in an issue, a comment
+    or a discussion; what the page shows, each reads, but for the markers that the
+    cleaning takes out where it can't tell, which the file lists."""
+    reads_what_github_shows(case)
+
+
+# A `<!--` that CommonMark reads as text, before a `-->` in a part that the page
+# hides; and one in a quoted value of a tag, before a `-->` after a tag that the
+# page shows.
+SPAN_BEFORE_VIDEO = "`<!--` <video>-->"
+SPAN_BEFORE_TITLE = '`<!--` <a title="-->'
+ESCAPE_BEFORE_VIDEO = "\\<!-- <video>-->"
+
+
+def in_a_value(words):
+    return f'<a title="{words} <!--">log</a> see <b>trace</b> -->'
+
+
+def test_what_the_assistant_decides_reads_nothing_after_a_comment_start_that_is_text(
+    config,
+):
+    """The search, the language, the area, the denial of a fix and the attachments
+    read nothing that a value of a tag or a `<video>` hides after a `<!--` that
+    GitHub shows as text, nor what a value of a tag hides that holds a `<!--`, and
+    the box stays as it is ticked."""
+    german = (
+        "Das Programm stürzt jedes Mal ab, wenn ich die Karte öffne, und ich weiß"
+        " nicht warum"
+    )
+    link = "https://github.com/user-attachments/files/123/log.txt"
+    for words in (f'{SPAN_BEFORE_TITLE}{{}}">log</a>', in_a_value("{}")):
+        body = "It crashes with TypeError " + words.format("ValueError ECONNRESET")
+        terms = assistant.search_terms(make_issue(body=body))
+        assert "typeerror" in terms
+        assert "valueerror" not in terms
+        assert "econnreset" not in terms
+        body = "It does not work. " + words.format(german)
+        assert assistant.issue_language(make_issue(body=body), []) == "en"
+        denial = "Fixes #12 " + words.format("this does not fix #12")
+        assert not assistant.denies_closing(denial, "owner/project", 12)
+        body = "See " + words.format(link)
+        assert (
+            assistant.attachments_of(make_issue(body=body), [], "owner/project") == []
+        )
+        assert assistant.shown_links(body) == []
+    body = f"It does not work. {SPAN_BEFORE_VIDEO}{german}</video>"
+    assert assistant.issue_language(make_issue(body=body), []) == "en"
+    area = (
+        f"### Area\n\n{ESCAPE_BEFORE_VIDEO}, Live card</video>\n\n### Version\n\n1.9.0"
+    )
+    assert assistant.form_labels(make_issue(body=area), config) == []
+    body = f"See {SPAN_BEFORE_VIDEO} {link}</video> here"
+    assert assistant.attachments_of(make_issue(body=body), [], "owner/project") == []
+    assert assistant.shown_links(body) == []
+    box = f"- [X] {SPAN_BEFORE_VIDEO}Don't let the AI assistant read this issue.\n"
+    body = f"{BUG_BODY}\n### Automated analysis\n\n{box}"
+    assert assistant.box_ticked(body, CONFIG)
+    assert not assistant.box_ticked(body.replace("[X]", "[ ]"), CONFIG)
+
+
+@pytest.mark.parametrize(
+    ("text", "inside", "closes"),
+    [
+        # A start of a part that the page may hide, between the `<!--` and its `-->`:
+        # a tag over rows, a tag that holds the `-->` in a value, a tag with a `>`
+        # in a value, a hidden element, an `<svg>` or a `<math>`, any tag inside a
+        # hidden element or an open `<svg>`, markup, and a row that may start a
+        # definition, also in a quote and a list item.
+        ("x `<!--` <a\ntitle='y'> z --> w", False, False),
+        ("x `<!--` <a\rtitle='y'> z --> w", False, False),
+        ('x `<!--` <a title="--> y">z</a>', False, False),
+        ('x `<!--` <b title="a>b"> y --> z', False, False),
+        ("x `<!--` <video>--> z", False, False),
+        ("x `<!--` <VIDEO/>--> z", False, False),
+        ("x `<!--` <rp>--> z", False, False),
+        ("x `<!--` <relative-time>--> z", False, False),
+        ("x `<!--` </video> --> z", False, False),
+        ("x `<!--` <svg> --> z", False, False),
+        ("x `<!--` <math> --> z", False, False),
+        ("x `<!--` <br> --> z", True, False),
+        ("x \\<!-- <? --> z", False, False),
+        ("x \\<!-- <!x> --> z", False, False),
+        ("x \\<!-- <![CDATA[ y ]]> --> z", False, False),
+        ("x <!-- y\n\n[d]: https://example.com '-->z'", False, False),
+        ("x <!-- y\n> - [d]: https://example.com '-->z'", False, False),
+        ("x <!-- y\r[^1]: -->z", False, False),
+        # Fenced code that holds the `<!--` alone, before a tag that hides.
+        ('```\n<!--\n```\nx <a title="-->y">z</a>', False, False),
+        # Nothing between them that may start such a part: nothing at all, rows of
+        # text, tags that the page shows and that end on their row, a second `<!--`.
+        ("x `<!--` y --> z", False, True),
+        ("x <!-- y\nz --> w", False, True),
+        ("x `<!--` <b>y</b> <id> <BR/> </a > --> z", False, True),
+        ("x `<!--` <a href=\"y\" title='z'>w</a> --> v", False, True),
+        ("x <!-- y <!-- z --> w", False, True),
+        ("x <!-- y\nz [d]: v --> w", False, True),
+        ("x \\<!-- 1 < 2 --> z", False, True),
+        # Fenced code that holds both, or the `<!--` alone before text.
+        ("```\n<!-- x -->\n```", False, True),
+        ("```\n<!--\n<video>-->\n```", False, True),
+        ("```\n<!--\n```\nx -->", False, True),
+        ("```\n<!--\n```\n<b>x -->", False, True),
+        # An HTML block holds it on one row: GitHub starts a comment there.
+        ("<div>\n`<!--` <video>--> z\n</div>", False, True),
+    ],
+)
+def test_a_comment_that_may_be_text_ends_only_before_no_part_that_hides(
+    text, inside, closes
+):
+    """Where CommonMark may read a `<!--` as text, GitHub shows it and reads on, and
+    the `-->` may stand in a part that the page hides: the comment ends at its `-->`
+    only where nothing between them may start such a part."""
+    rows = assistant.HtmlRows(text)
+    fences = assistant.Fences(text, rows)
+    blocks = assistant.Blocks(text, rows, fences)
+    search = assistant.Searches(text)
+    start = text.index("<!--")
+    closed = search.comment_end(start)
+    found = assistant.comment_closes(
+        text, start, closed, fences, blocks, search, inside
+    )
+    assert found is closes
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        # A `<!--` in a quoted value of a tag that ends on its row starts no comment.
+        ('a <a title="ZqvalH <!--">x</a> b <b>Zqb</b> --> Zqc', "a x b Zqb --> Zqc"),
+        ("a <a title='ZqvalH <!--'>x</a> b <video>-->Zqv</video> c", "a x b  c"),
+        # So does one in a tag over rows, which the reading takes as one span.
+        ('a <a\ntitle="<!--">x</a> -->b', "a x -->b"),
+    ],
+)
+def test_a_comment_start_in_a_value_of_a_tag_that_ends_on_its_row_starts_none(
+    text, shown
+):
+    """GitHub reads a tag that CommonMark reads as one up to its `>`: a `<!--` in
+    its values starts no comment, as GitHub shows it (2026-11-29)."""
+    assert assistant.shown_text(text)[0] == shown
 
 
 @pytest.mark.parametrize(

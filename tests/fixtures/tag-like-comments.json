@@ -297,7 +297,12 @@
     "Zqm",
     "Zqc"
    ],
-   "github hides": []
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqm",
+    "Zqc"
+   ]
   },
   {
    "text": "Zqa <x <!-- > <video>--> Zqv</video> Zqc",
@@ -306,7 +311,11 @@
     "Zqv",
     "Zqc"
    ],
-   "github hides": []
+   "github hides": [],
+   "the cleaning takes out": [
+    "Zqv",
+    "Zqc"
+   ]
   },
   {
    "text": "Zqa <x <!-- > https://github.com/user-attachments/files/123/a.log --> Zqc",
@@ -398,6 +407,10 @@
    ],
    "github hides": [
     "Zqb"
+   ],
+   "the cleaning takes out": [
+    "Zqld",
+    "Zqc"
    ]
   },
   {
