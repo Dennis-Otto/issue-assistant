@@ -1,3 +1,0 @@
-### Bug fixes
-
-- On the experimental reading `rendered`, the attachments are the links of GitHub's rendering: a file counts where the page links it, or where its code shows its address, and no longer where only the Markdown that the AI reads would join the text after a link with its address, or show an address that the page links nowhere, such as the description of a picture or the text of a link to another place. An address right after a word, which GitHub links, now counts there as well. Text that an HTML block shows, such as a `<div>` or a `<summary>`, names no attachment on `rendered`. Nothing changes on `cleaned`, the default.
