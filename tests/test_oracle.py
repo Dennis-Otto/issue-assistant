@@ -457,6 +457,107 @@ def test_a_browser_reads_an_svg_after_a_closed_paragraph_as_github_showed_it(
     assert [word for word in ("After", "Plugh", "Xyzzy") if word in seen] == shown
 
 
+# What GitHub showed of an HTML block right below the paragraph of an open `<svg>`
+# or `<math>`, with the words that the page shows and those that it hides.
+BLOCKS_BELOW_AN_OPEN_SVG = [
+    ("a<svg>\n<div><svg><br>\n\nZqg", [], ["Zqg"]),
+    ("Zqa <svg> Zqb\n<p><svg><br>\n\nZqg", ["Zqa", "Zqb"], ["Zqg"]),
+    ("> a<svg>\n> <div><svg><br>\n> \n> Zqg", [], ["Zqg"]),
+    ("a<svg>\n---\n<div><svg><br>\n\nZqg", [], ["Zqg"]),
+    ("| x |\n| - |\n| a<svg> |\n<div><svg><br>\n\nZqg", [], ["Zqg"]),
+    ("<div>\n\na<svg>\n<div><svg><br>\n\nZqg\n\n</div>", [], ["Zqg"]),
+    ("<details>\n\na<svg>\n<div><svg><br>\n\nZqg\n\n</details>", [], ["Zqg"]),
+    ("a<math>\n<div><math><hr>\n\nZqg", [], ["Zqg"]),
+    ("a<svg><br>\n<div><svg><br>\n\nZqg", [], ["Zqg"]),
+    ("<svg><div>\n<div><svg><source>\n\nZqg", [], ["Zqg"]),
+    (
+        "Zqa <svg>Zqb\n# Zqc\n<div>Zqd<svg>Zqe<br>Zqf\n\nZqg",
+        ["Zqa", "Zqb", "Zqc", "Zqd", "Zqe"],
+        ["Zqf", "Zqg"],
+    ),
+    (
+        "Zqa <svg>Zqb\n- Zqc\n<div>Zqd<svg>Zqe<br>Zqf\n\nZqg",
+        ["Zqa", "Zqb", "Zqc", "Zqd", "Zqe"],
+        ["Zqf", "Zqg"],
+    ),
+    (
+        "Zqa <svg>Zqb\n```\nZqc\n```\n<div>Zqd<svg>Zqe<br>Zqf\n\nZqg",
+        ["Zqa", "Zqb", "Zqc", "Zqd", "Zqe"],
+        ["Zqf", "Zqg"],
+    ),
+    (
+        "Zqa <svg>Zqb\n***\n<div>Zqd<svg>Zqe<br>Zqf\n\nZqg",
+        ["Zqa", "Zqb", "Zqd", "Zqe"],
+        ["Zqf", "Zqg"],
+    ),
+    (
+        "Zqa <svg>Zqb\n<div>Zqd<svg>Zqe\n<source>Zqf\n\nZqg",
+        ["Zqa", "Zqb", "Zqd", "Zqe"],
+        ["Zqf", "Zqg"],
+    ),
+    (
+        "Zqa <svg>Zqb\n<div>Zqd<svg>Zqe\n\nZqf<br>Zqg\n\nZqh",
+        ["Zqa", "Zqb", "Zqd", "Zqe", "Zqf", "Zqh"],
+        ["Zqg"],
+    ),
+    (
+        "Zqa <svg>Zqb\n<div>Zqd<svg>Zqe<source>Zqf\n\nZqg</svg>Zqh\n\nZqi",
+        ["Zqa", "Zqb", "Zqd", "Zqe", "Zqh", "Zqi"],
+        ["Zqf", "Zqg"],
+    ),
+    (
+        "Zqa <svg>Zqb\n<x>\n<svg></svg><source>Zqf\n\nZqg",
+        ["Zqa", "Zqb", "Zqg"],
+        ["Zqf"],
+    ),
+    (
+        "Zqa <svg>Zqb\n- Zqd<svg>Zqe<source>Zqf\n\nZqg",
+        ["Zqa", "Zqb", "Zqd", "Zqe", "Zqg"],
+        ["Zqf"],
+    ),
+    (
+        "Zqa <svg>Zqb\n<div>Zqd<svg>Zqe<source>Zqf</svg>Zqh\n\nZqg",
+        ["Zqa", "Zqb", "Zqd", "Zqe", "Zqg", "Zqh"],
+        ["Zqf"],
+    ),
+    (
+        "> > Zqa <svg>Zqb\n> <div>Zqd<svg>Zqe<br>Zqf\n\nZqg",
+        ["Zqa", "Zqb", "Zqd", "Zqe", "Zqg"],
+        ["Zqf"],
+    ),
+    (
+        "<div><svg>\n\nZqa <svg><br>Zqb\n<div><svg>Zqc\n\nZqd</svg>Zqe\n\nZqf",
+        ["Zqa", "Zqc", "Zqd", "Zqe", "Zqf"],
+        ["Zqb"],
+    ),
+    (
+        "Zqa <svg>Zqb<br>Zqc\n<div>Zqd<svg>Zqe\n\nZqg",
+        ["Zqa", "Zqb", "Zqd", "Zqe", "Zqg"],
+        ["Zqc"],
+    ),
+    (
+        "Zqa <svg>Zqb\n<div>Zqd<source>Zqf\n\nZqg",
+        ["Zqa", "Zqb", "Zqd", "Zqf", "Zqg"],
+        [],
+    ),
+]
+
+
+@pytest.mark.parametrize(("markdown", "shown", "hidden"), BLOCKS_BELOW_AN_OPEN_SVG)
+def test_a_browser_reads_a_block_below_a_paragraph_with_an_open_svg_as_github(
+    markdown, shown, hidden
+):
+    """GitHub's renderer (`gh api markdown`, mode gfm, 2026-11-29) ended the
+    paragraph of an open `<svg>` with its `</p>` above an HTML block right below it,
+    and kept an `<svg>` of the block open to its `</svg>` or the end of the text,
+    with what a void tag in it holds; a list item ends what opens in it, and a row
+    that can't interrupt the paragraph keeps the `<svg>` inside that of the
+    paragraph. A browser showed the words of `shown` and none of `hidden`."""
+    seen = browser_text(markdown)
+    assert [word for word in shown if word not in seen] == [], seen
+    assert [word for word in hidden if word in seen] == [], seen
+
+
 @pytest.mark.parametrize(
     ("markdown", "shown"),
     [

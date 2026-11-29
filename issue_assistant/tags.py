@@ -52,6 +52,7 @@ from .markup import (
     tag_row,
     takes_a_tag,
 )
+from .spans import between, dated, subtract, without
 
 TAG_REST_ONLY = re.compile(TAG_REST)
 # The start of an element that GitHub's sanitizer keeps but whose content the page
@@ -1003,27 +1004,31 @@ class Foreign:
     of VOID counts, not only these four, so that a change of the sanitizer opens no
     gap; a tag that closes itself, with `/>`, holds nothing.
 
-    A start tag of either name opens one, but where it closes itself or in a paragraph
-    where it is text or a code span of its row surely holds it. One of an HTML block
-    stays open to its end tag, also past blank rows and to the end of the text, as on
-    GitHub; one of a paragraph or a heading also closes at its end, which GitHub ends
-    with its own end tag, but only where the `<p>` of the paragraph is open where it
-    starts, as Closings reads it, and one of a list item, which a tight list hands on
-    without one, or of a paragraph whose start tag a tag above it took, as
-    Blocks.lost says, only at an end tag. An end tag counts only where it surely is one: of
-    the innermost element and of its name, in any case, with its `>` right after the
+    A start tag of either name opens one, but where it closes itself or in a
+    paragraph where it is text or a code span of its row surely holds it. One of an
+    HTML block stays open to its end tag, also past blank rows and to the end of the
+    text, as on GitHub, and so where the block follows a paragraph of an open one
+    without a blank row, which GitHub ends with its `</p>` above the block: there it
+    outlives the elements around it, which end with that paragraph. One of a
+    paragraph or a heading also closes at its end, which GitHub ends with its own end
+    tag, but only where the `<p>` of the paragraph is open where it starts, as
+    Closings reads it, and one of a list item, which a tight list hands on without
+    one, or of a paragraph whose start tag a tag above it took, as Blocks.lost says,
+    only at an end tag. An end tag counts only where it surely is one: of the
+    innermost element and of its name, in any case, with its `>` right after the
     name, as GitHub reads `</svg>` but not `</svg >`; not after a `\\`, nor on a row
     indented as code may be, nor after what may make it text or code (UNSURE_END).
 
     What a void element holds there ends at the end tag that closes the outermost
-    element, or at the end of the paragraph or the heading that holds the tag, which
-    GitHub ends with an end tag, where its `<p>` is open at the tag; in an HTML block or
-    a list item, or where that `<p>` is closed, at the end of the text. GitHub also ends
-    it at the end tag of an element around it, as `</g>`, `</b>` or an inner `</svg>`,
-    which can be hard to tell, and at an enclosing `</div>` or `</details>`: none of
-    them counts, on the safe side, and neither does an integration point, such as
-    `<foreignObject>`, which GitHub doesn't read as HTML reads it (`<title>` of SVG is
-    none on GitHub)."""
+    element, or the innermost where those around it end with a paragraph or a
+    heading before it, or at the end of the paragraph or the heading that holds the
+    tag, which GitHub ends with an end tag, where its `<p>` is open at the tag; in an
+    HTML block or a list item, or where that `<p>` is closed, at the end of the text.
+    GitHub also ends it at the end tag of an element around it, as `</g>`, `</b>` or
+    an inner `</svg>`, which can be hard to tell, and at an enclosing `</div>` or
+    `</details>`: none of them counts, on the safe side, and neither does an
+    integration point, such as `<foreignObject>`, which GitHub doesn't read as HTML
+    reads it (`<title>` of SVG is none on GitHub)."""
 
     def __init__(self, text: str, blocks: Blocks, hidden: Hidden) -> None:
         self.text, self.blocks, self.hidden = text, blocks, hidden
@@ -1037,7 +1042,11 @@ class Foreign:
         self.indented = (-1, False)
 
     def passed(self, position: int) -> None:
-        """Closes the elements whose paragraph or heading ends before a position."""
+        """Closes the elements whose paragraph or heading ends before a position,
+        from the innermost on. One below an element of an HTML block that outlives
+        it stays until that one closes: GitHub ends it with its `</p>` above the
+        block, and while it stays, what a void element holds runs on, on the safe
+        side, to where Void.meets closes both."""
         while self.open and self.open[-1][1] <= position:
             self.open.pop()
 
@@ -1045,8 +1054,10 @@ class Foreign:
         """Where the paragraph or the heading ends that holds a position, and the end
         of the text in an HTML block or a list item, or where the `<p>` of the
         paragraph is closed there, no earlier than which the open elements end: an
-        element ends no later than the one around it. `before` is where the last
-        span or comment ends that the reading of the tags passed over."""
+        element ends no later than the one around it, but one that an HTML block
+        may hold, which Foreign.start_tag and Void.meets keep open to the end of the
+        text past the paragraph around it. `before` is where the last span or
+        comment ends that the reading of the tags passed over."""
         text, hidden, closings = self.text, self.hidden, self.closings
         outermost = not self.open
         if held or hidden.rows.lists() <= start or self.blocks.lost(start):
@@ -1075,7 +1086,11 @@ class Foreign:
         closed in a paragraph that they were to end with: what opens or is held
         there goes on past its end, and so do they, on the safe side. An element
         ends no later than the one around it, so the outermost that ends at the end
-        of the text already does with all around it: each is lifted once."""
+        of the text already does with all around it: each is lifted once. Only one
+        that an HTML block may hold ends later than those around it, and lifting
+        stops at it: those end with the paragraph above the block, which GitHub
+        ends with its `</p>` before the block, so no tag in the block keeps them
+        open."""
         none, open_ = len(self.text), self.open
         index = len(open_) - 1
         while index >= 0 and open_[index][1] < none:
@@ -1096,7 +1111,11 @@ class Foreign:
         if not self.open:
             mark = self.hidden.search(UNSURE_END, start)
             self.unsure = len(text) if mark is None else mark.start()
-        self.open.append((name, self.reach(start, held, before)))
+        end = self.reach(start, held, before)
+        # One that an HTML block may hold stays open to its end tag, also inside one
+        # of a paragraph that the block ends without a blank row, which Paragraphs
+        # doesn't tell: GitHub ends that paragraph with its `</p>` above the block.
+        self.open.append((name, len(text) if held else end))
 
     def end_tag(self, found: re.Match[str], name: str) -> bool:
         """Closes the innermost element where an end tag surely closes it, and says
@@ -1148,7 +1167,8 @@ class Void:
     tags is in, as Foreign reads it: from the end of its tag, `start`, to the end tag
     that closes the outermost open element, or to `limit`, the end of the paragraph
     or the heading that holds it, or of the text, which it becomes where the `<p>`
-    is closed at an element that opens in it (`opens`)."""
+    is closed at an element that opens in it (`opens`), or where one opens in it
+    that an HTML block may hold."""
 
     __slots__ = ("foreign", "limit", "opened", "start")
 
@@ -1161,15 +1181,24 @@ class Void:
         an element, whatever holds it, as `opens` reads it. `before` is where the
         last span or comment ends that the reading of the tags passed over."""
         name = found["inner"].lower()
-        foreign = self.foreign
+        foreign, start = self.foreign, found.start()
         if name[0] != "/":
-            tag = INLINE_TAG.match(foreign.text, found.start())
+            tag = INLINE_TAG.match(foreign.text, start)
             if tag is None or not closes_itself(tag[0]):
-                self.opens(found.start(), before)
-                foreign.open.append((name, foreign.open[-1][1]))
+                self.opens(start, before)
+                end = foreign.open[-1][1]
+                if foreign.blocks.holding(start):
+                    # Open past the paragraph of the void element, as Foreign opens
+                    # one of a block, and so is what the void holds: a void element
+                    # in it, which isn't read here, may hide the rest of the text.
+                    end = self.limit = len(foreign.text)
+                foreign.open.append((name, end))
             return None
-        if foreign.end_tag(found, name[1:]) and not foreign.open:
-            return found.end() + 1
+        if foreign.end_tag(found, name[1:]):
+            # What ends with the paragraph or the heading before it ends as well.
+            foreign.passed(start)
+            if not foreign.open:
+                return found.end() + 1
         return None
 
     def opens(self, start: int, before: int) -> None:
@@ -1399,85 +1428,3 @@ def shown_spans(
     if limit < len(text):
         kept.append((limit, len(text)))
     return text, kept, end < len(text)
-
-
-def dated(
-    text: str, spans: list[tuple[int, int]], rows: HtmlRows
-) -> tuple[str, list[tuple[int, int]]]:
-    """The text with a space in place of the `<` of each `relative-time` whose
-    content a span takes out, and in place of the first character of what a void
-    element holds inside `<svg>` or `<math>`, and the spans without them: the page
-    draws a date, a line break, a rule or an image there, so the words on both sides
-    stay apart, as `Value` and `Error` around one stay two words for the search. The
-    text keeps its length, so a position in it is one in the text as it is written
-    for every other reading. Of a `video` and an `rp`, which draw no words in their
-    place, nothing stays, as before."""
-    places = [
-        start
-        for start, end in spans
-        if start in rows.hidden
-        and end > start
-        and (start in rows.spaced or text[start + 2] in "Ee")
-    ]
-    if not places:
-        return text, spans
-    pieces, position = [], 0
-    for place in places:
-        pieces += [text[position:place], " "]
-        position = place + 1
-    pieces.append(text[position:])
-    starts = set(places)
-    return "".join(pieces), [(start + (start in starts), end) for start, end in spans]
-
-
-def between(
-    spans: list[tuple[int, int]], start: int, stop: int
-) -> list[tuple[int, int]]:
-    """The parts of a text from `start` to `stop` outside the spans, which follow
-    each other and don't overlap, that `without` joins."""
-    pieces, position = [], start
-    for begin, end in spans:
-        if begin >= stop:
-            break
-        if end > position:
-            pieces.append((position, max(begin, position)))
-            position = end
-    pieces.append((position, stop))
-    return [(first, last) for first, last in pieces if last > first]
-
-
-def subtract(
-    pieces: list[tuple[int, int]], removed: list[tuple[int, int]]
-) -> list[tuple[int, int]]:
-    """The pieces of a text without what goes of them once they are joined: spans of
-    the joined pieces, in order and apart."""
-    kept: list[tuple[int, int]] = []
-    offset, index = 0, 0
-    for first, last in pieces:
-        position, top = offset, offset + last - first
-        while index < len(removed) and removed[index][0] < top:
-            begin, end = removed[index]
-            if begin > position:
-                kept.append((first + position - offset, first + begin - offset))
-            position = max(position, min(end, top))
-            if end > top:
-                break
-            index += 1
-        if position < top:
-            kept.append((first + position - offset, last))
-        offset = top
-    return kept
-
-
-def without(text: str, spans: list[tuple[int, int]], start: int, stop: int) -> str:
-    """The part of a text from `start` to `stop`, without the spans, which follow
-    each other and don't overlap."""
-    pieces, position = [], start
-    for begin, end in spans:
-        if begin >= stop:
-            break
-        if end > position:
-            pieces.append(text[position : max(begin, position)])
-            position = end
-    pieces.append(text[position:stop])
-    return "".join(pieces)

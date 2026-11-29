@@ -403,6 +403,15 @@ SLOW_TEXTS = {
         ("x <svg><br><svg><video></div> y\n\n", 2_400)
     ],
     "end tags of p in what void tags hold": [("x <svg><br></p><svg><hr> y\n\n", 2_400)],
+    # An HTML block right below the paragraph of an open `<svg>`, whose own `<svg>`
+    # stays open to its `</svg>`, also inside what a void tag of the paragraph holds
+    # (2026-11-29).
+    "svg in blocks below a paragraph": [
+        ("x <svg>\n<div><svg><br></br> y</svg></svg>\n\n", 2_400)
+    ],
+    "svg in blocks after void tags": [
+        ("x <svg><br>\n<div><svg></svg></svg> y\n\n", 2_400)
+    ],
     "rows of a table in a footnote": [
         "[^1]\n\n[^1]: | a |\n    |---|\n",
         ("    | b | x |\n", 4_600),
@@ -2084,6 +2093,64 @@ VOID_IN_SVG = [
     ),
     ("<details>\n\n<div\n\n<svg><br>Plugh\n\nZqtail\n\n</details>\n\nAfter", "\n\n\n"),
     ("<div\n\n<svg><br>Plugh</div> Quux\n\nZqtail", "\n"),
+    # An HTML block right below the paragraph of an open `<svg>` or `<math>`, which
+    # interrupts it or follows a heading, a list item, a fence or a rule that ends it:
+    # GitHub ends the paragraph with its `</p>` above the block, and an `<svg>` that
+    # opens in the block stays open to its `</svg>` or the end of the text, also
+    # inside what a void tag of the paragraph holds, with what a void tag in it holds
+    # (`gh api markdown`, 2026-11-29).
+    ("a<svg>\n<div><svg><br>Plugh\n\nZqtail", "a\n"),
+    ("<svg><div>\n<div><svg><source>\n\nZqtail", "\n"),
+    ("a <svg><br>\n<div><svg><br>Plugh\n\nZqtail", "a "),
+    ("a <math>\n<details><svg><hr>Plugh\n\nZqtail", "a \n"),
+    ("> a <svg>\n> <div><svg><br>Plugh\n>\n> Zqtail", "> a \n> "),
+    ("a <svg>Quux\n# Head\n<div><svg><br>Plugh\n\nZqtail", "a Quux\n# Head\n"),
+    ("a <svg>Quux\n- Item\n<div><svg><br>Plugh\n\nZqtail", "a Quux\n- Item\n"),
+    (
+        "a <svg>Quux\n```\ncode\n```\n<div><svg><br>Plugh\n\nZqtail",
+        "a Quux\n```\ncode\n```\n",
+    ),
+    ("a <svg>Quux\n***\n<div><svg><br>Plugh\n\nZqtail", "a Quux\n***\n"),
+    ("a <svg>\n<div><svg>Quux\n<source>Plugh\n\nZqtail", "a \nQuux\n"),
+    # In a later paragraph, the void tag holds the rest of its own paragraph alone,
+    # and a `</svg>` of the block ends what it holds, as on GitHub.
+    (
+        "a <svg>\n<div><svg>Quux\n\nWord<br>Plugh\n\nZqtail",
+        "a \nQuux\n\nWord \n\nZqtail",
+    ),
+    (
+        "a <svg>\n<div><svg><br>Plugh\n\nQuux</svg> After\n\nZqtail",
+        "a \n  After\n\nZqtail",
+    ),
+    (
+        "a <svg><br>\n<div><svg><br>Plugh\n\nQuux</svg> After\n\nZqtail",
+        "a   After\n\nZqtail",
+    ),
+    # On the safe side, an element of the paragraph stays open where GitHub ends the
+    # element of the block before its end: at a `</svg>` on the row of the block,
+    # where the page shows `After` and `Zqtail`; at the end of a quote, where it shows
+    # `Zqg`; and inside an `<svg>` of an earlier block, where it shows `Zqc`, `Zqd`,
+    # `Zqe` and `Zqf`. A change that reads them as GitHub does shows here.
+    ("a <svg>\n<div><svg><source>Quux</svg>After\n\nZqtail", "a \n"),
+    ("> > Zqa <svg>Zqb\n> <div>Zqd<svg>Zqe<br>Zqf\n\nZqg", "> > Zqa Zqb\n> ZqdZqe"),
+    (
+        "<div><svg>\n\nZqa <svg><br>Zqb\n<div><svg>Zqc\n\nZqd</svg>Zqe\n\nZqf",
+        "\n\nZqa ",
+    ),
+    # And where the block's `<svg>` sits above the element of the paragraph, which
+    # stays open below it, past a `</div>` or a `</p>` in it: the page shows `Zqc`,
+    # `Zqd`, `Zqe` and `Zqf`, and the void tag of the later paragraph holds nothing
+    # there, as on GitHub (`gh api markdown`, 2026-11-29).
+    (
+        "Zqa <svg><br>Zqb\n<div><svg>Zqc</div><svg>Zqd</svg>Zqe\n\nZqf</svg>Zqg<br>Zqk"
+        "\n\nZqh",
+        "Zqa  ZqgZqk\n\nZqh",
+    ),
+    (
+        "Zqa <svg><br>Zqb\n<div><svg>Zqc</p><svg>Zqd</svg>Zqe\n\nZqf</svg>Zqg<br>Zqk"
+        "\n\nZqh",
+        "Zqa  ZqgZqk\n\nZqh",
+    ),
     # What stays: a tag that starts no block, as GitHub shows `<span` as text; a tag
     # that ends; `<pre`; a start tag named `p`, which GitHub reads as a `<p>` that
     # the paragraph's `</p>` closes, but not `</p`; a row right below the tag, which
@@ -2114,6 +2181,11 @@ VOID_IN_SVG = [
     # A list item, in which every paragraph reads as one without its element already.
     ("- <div\n\n  <svg><br>Plugh\n\n  Zqtail\n\nAfter", "- \n  "),
     ("<div\n\n- <svg><br>Plugh\n\nZqtail", "\n- "),
+    # A list item that interrupts the paragraph of an open `<svg>`, at whose end
+    # GitHub ends what opens in it, and a void tag that the block holds itself, which
+    # holds no more than the paragraph above it.
+    ("a <svg>\n- <svg><br>Plugh\n\nZqtail", "a \n-  \n\nZqtail"),
+    ("a <svg>\n<div><br>Plugh\n\nZqtail", "a \n \n\nZqtail"),
 ]
 
 
@@ -2228,8 +2300,9 @@ def test_issue_md_holds_no_word_that_a_void_element_holds_inside_svg():
         assert "today." in excerpt
     # Where a tag before the `<svg>` closes the `<p>` of its paragraph, or a tag that
     # its HTML block ends without its `>` takes it, the void tag holds the rest of
-    # the text, of the issue and of each comment, and so does a `<video>`.
-    for closed in (CLOSED_P, *TAKEN_P, QUOTED_TAKEN_P, *VOID_P):
+    # the text, of the issue and of each comment, and so does a `<video>`; and of a
+    # discussion, its comments and their replies.
+    for closed in (CLOSED_P, *TAKEN_P, QUOTED_TAKEN_P, *VOID_P, *INTERRUPTED_P):
         body = f"Card is empty today.\n\n{closed}Xyzzy, a hidden word"
         rendered = assistant.render_issue(
             make_issue(body=body), [make_comment(1, "reporter", body, 0)]
@@ -2241,6 +2314,22 @@ def test_issue_md_holds_no_word_that_a_void_element_holds_inside_svg():
             assert "Xyzzy" not in excerpt
             assert "Card is empty today." in excerpt
         assert "Xyzzy" not in assistant.as_shown(body)
+        reply = {"user": {"login": "reporter"}, "created_at": "2026-11-29T00:00:00Z"}
+        discussion = {
+            "number": 104,
+            "title": "Help wanted",
+            "user": {"login": "reporter"},
+            "category": {"name": "Q&A"},
+            "state": "open",
+            "answered": False,
+            "created_at": "2026-11-29T00:00:00Z",
+            "body": body,
+            "comments": [{**reply, "body": body, "replies": [{**reply, "body": body}]}],
+            "comment_count": 1,
+        }
+        rendered = assistant.render_discussion(discussion)
+        assert "Xyzzy" not in rendered, closed
+        assert rendered.count("Card is empty today.") == 3
 
 
 # The smallest text after which an `<svg>` with a void tag in it stays open past the
@@ -2258,6 +2347,11 @@ QUOTED_TAKEN_P = "> <div\n>\n> <svg><br>\n>\n> "
 # `<video>`, after it stays open past its end (2026-11-29); the page shows a line
 # break.
 VOID_P = ("<svg><br></p><svg><hr>\n\n", "<svg><br></p><video>\n\n")
+# The smallest texts in which an HTML block right below the paragraph of an open
+# `<svg>` interrupts it, with an `<svg>` and a void tag in the block, which hide the
+# rest of the text: after the paragraph's `<svg>` alone, and after what a void tag
+# in it holds (2026-11-29); the page shows `a` and a line break.
+INTERRUPTED_P = ("a<svg>\n<div><svg><br>\n\n", "a<svg><br>\n<div><svg><br>\n\n")
 
 
 def test_what_the_assistant_decides_reads_no_word_that_svg_hides(config):
@@ -2274,7 +2368,7 @@ def test_what_the_assistant_decides_reads_no_word_that_svg_hides(config):
         f"Fails with TypeError\n\n{CLOSED_P}ValueError ZeroDivisionError",
         *(
             f"Fails with TypeError\n\n{taken}ValueError ZeroDivisionError"
-            for taken in (*TAKEN_P, QUOTED_TAKEN_P, *VOID_P)
+            for taken in (*TAKEN_P, QUOTED_TAKEN_P, *VOID_P, *INTERRUPTED_P)
         ),
     ):
         terms = assistant.search_terms(make_issue(body=body))
@@ -2287,7 +2381,7 @@ def test_what_the_assistant_decides_reads_no_word_that_svg_hides(config):
         f"{SHORT_GERMAN} <div><svg><br>\n\n{english}",
         *(
             f"{SHORT_GERMAN}\n\n{taken}{english}"
-            for taken in (*TAKEN_P, QUOTED_TAKEN_P, *VOID_P)
+            for taken in (*TAKEN_P, QUOTED_TAKEN_P, *VOID_P, *INTERRUPTED_P)
         ),
     ):
         assert assistant.issue_language(make_issue(body=german), []) == "de"
@@ -2295,11 +2389,16 @@ def test_what_the_assistant_decides_reads_no_word_that_svg_hides(config):
         "### Area\n\n<svg><br> Live card</svg>\n",
         f"### Area\n\n{CLOSED_P}Live card\n",
         *(f"### Area\n\n{taken}Live card\n" for taken in (*TAKEN_P, *VOID_P)),
+        *(
+            f"### Version\n\n1.0 {taken}### Area\n\nLive card\n"
+            for taken in INTERRUPTED_P
+        ),
     ):
         assert assistant.form_labels(make_issue(body=area), config) == []
     for denial in (
         "<svg><br>This doesn't</svg> close #12",
         f"{CLOSED_P}This doesn't close #12",
+        *(f"Fixes #12 {taken}This doesn't close #12" for taken in INTERRUPTED_P),
         *(
             f"{taken}This doesn't close #12"
             for taken in (*TAKEN_P, QUOTED_TAKEN_P, *VOID_P)
@@ -2311,7 +2410,7 @@ def test_what_the_assistant_decides_reads_no_word_that_svg_hides(config):
         f"{CLOSED_P}- [X] Don't let the AI assistant read this issue.\n",
         *(
             f"{taken}- [X] Don't let the AI assistant read this issue.\n"
-            for taken in (*TAKEN_P, *VOID_P)
+            for taken in (*TAKEN_P, *VOID_P, *INTERRUPTED_P)
         ),
     ):
         body = f"{BUG_BODY}\n### Automated analysis\n\n{box}"

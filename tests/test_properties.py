@@ -1402,6 +1402,11 @@ HTML_BLOCKS = st.lists(
 @hypothesis.example("<div><?\n\n<svg><br>")
 @hypothesis.example("<div>\n<?x\n\n<svg><br>Plugh")
 @hypothesis.example("<details><svg><div\n\n]]><br>")
+# An HTML block right below the paragraph of an open `<svg>` ends it, and an
+# `<svg>` that opens in the block stays open past it (2026-11-29).
+@hypothesis.example("<svg><div>\n<div><svg><source>")
+@hypothesis.example("x<svg><br>\n<details><svg><br>")
+@hypothesis.example("]]><svg>\n<details><svg><br>")
 @given(st.one_of(STRUCTURE, HTML_BLOCKS))
 def test_the_engine_reads_nothing_that_an_html_block_hides(text):
     """Nothing after an HTML block that holds a `<!--` that no `-->` follows reaches
