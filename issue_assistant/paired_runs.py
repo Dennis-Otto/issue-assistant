@@ -54,6 +54,7 @@ from .pairing import (
     ArmReplay,
     PairedRun,
     PairedSample,
+    paired_tables,
     render_paired_report,
 )
 from .paths import CONTEXT
@@ -401,10 +402,10 @@ def evaluate_paired(
     answer: Callable[[], Answered],
     day: date,
     reading: str = READING_CLEANED,
-) -> list[str]:
+) -> tuple[list[str], str]:
     """Replay `count` samples in the arms of `arms`, write the file of the run next
     to `report` after each sample, then the report, and return the lines of the
-    summary.
+    summary with the tables of the measures, which the summary of the job shows.
 
     The renderings are asked for once, before the first replay, through the memo
     of Evaluate and within its limits, which count each sample once, whatever the
@@ -429,7 +430,7 @@ def evaluate_paired(
     if not samples:
         lines = nothing_to_replay(left_out)
         command("notice", "\n".join(lines))
-        return lines
+        return lines, ""
     memo: dict[str, Any] = {
         RENDERINGS_HELD: HeldRenderings(Limits.of_evaluation(len(samples)))
     }
@@ -483,9 +484,10 @@ def evaluate_paired(
     replays = [replay for sample in done for replay in sample.arms.values()]
     failed = sum(bool(replay.failed) for replay in replays)
     engine = ENGINES[key]
-    return [
+    lines = [
         f"Replayed {plural(len(done), 'sample')} of the {len(done) + left_out.total()} "
         f"closed issues read on {arms}, with {engine.name}, {run.model}; {failed} of "
         f"the {len(replays)} replays failed.",
         f"The file of the run is in {data}, and its report in {report}.",
     ]
+    return lines, paired_tables([run])
