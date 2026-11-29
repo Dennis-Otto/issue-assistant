@@ -230,7 +230,8 @@ def test_the_context_on_the_reading_rendered_reads_as_its_golden_file(config):
     GitHub rendered is the converter's Markdown of it, the fields of a form as rows
     of `### label` and an uploaded picture at the address of its source, never the
     signed one of the rendering; a comment that GitHub shows collapsed is never
-    asked for, and the text whose request failed alone is its cleaned source."""
+    asked for, and the text whose request failed alone is left out, with the note
+    of the script in its file and its excerpt in place of its words (#585)."""
     issue = make_issue(
         body="### What happened?\n\nThe card <!-- hidden --> is empty.\n\n"
         f"![shot]({UPLOADED})\n\n### Version\n\n1.9.0\n",
@@ -281,6 +282,7 @@ def test_the_context_on_the_reading_rendered_reads_as_its_golden_file(config):
     )
     written = files_of(config.root / assistant.CONTEXT)
     assert "private-user-images" not in written and "Buy now" not in written
+    assert "Its request" not in written and "fails." not in written
     assert_golden("context/triage-rendered.txt", written)
 
 

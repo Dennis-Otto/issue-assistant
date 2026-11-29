@@ -15,14 +15,15 @@ from __future__ import annotations
 import json
 import math
 import re
-from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 from statistics import NormalDist, fmean, stdev
 from typing import Any
 
 from .constants import REPOSITORY_NAME
+from .converter import TAKEN_OUT
 from .engines import DEFAULT_ENGINE, ENGINES, is_model_name
 from .errors import AssistantError
 from .evaluation import SCORED_GROUPS
@@ -70,9 +71,11 @@ PAIRED_FAILURES = {
     "parse": "gave an answer that doesn't parse",
     "context": "had a context that failed",
     "github": "met an error of GitHub",
+    # D left out the sample's own text, so the AI didn't answer it (#585).
+    "left_out": "left out its own text",
 }
-# Why a text was read from its cleaned source in D, by the key that a file holds,
-# with the reason of the reading rendered.
+# Why a text was left out in D, by the key that a file holds, with the reason of
+# the reading rendered.
 FALLBACK_REASONS = dict(
     zip(
         ("estimate", "arrival", "request", "null", "changed", "time", "limit"),
@@ -90,6 +93,18 @@ NOTICE_TITLES = {
     "removed": "Invisible characters",
     "collapsed": "Collapsed comments",
     "undownloaded": "Attachments shown and not downloaded",
+}
+# What the converter took out of the renderings of an arm's contexts, by the kinds
+# of TAKEN_OUT.
+TAKEN_TITLES = {
+    "unknown": "Unknown to the converter",
+    "hidden": "Hidden by the page",
+    "drawings": "Drawings, as their note",
+    "math": "Math, as its note",
+    "references": "References that the source doesn't hold",
+    "targets": "Link targets that the source doesn't hold",
+    "depth": "Content below the deepest elements",
+    "cut": "Cut at a limit of length or width",
 }
 # The calls of GitHub that the replays of an arm made.
 CALL_TITLES = {
@@ -141,13 +156,20 @@ class ArmReplay:
     cost: float | None
     seconds: float
     turns: int | None
-    # The texts of its context read from their rendering, and those read from their
-    # cleaned source, by the keys of FALLBACK_REASONS.
+    # The texts of its context read from their rendering, and those left out, by
+    # the keys of FALLBACK_REASONS.
     rendered: int
     fallbacks: dict[str, int]
     # The sums of NOTICE_TITLES, and the calls of CALL_TITLES.
     notices: dict[str, int]
     calls: dict[str, float]
+    # What the converter took out of the texts of its context, by the kinds of
+    # TAKEN_OUT; their names are in the notices of its log, so that the file holds
+    # no name that its reader can't check. None for an arm of a file of before #585,
+    # which counted nothing: that is not a count of 0.
+    taken: dict[str, int] | None = field(
+        default_factory=lambda: dict.fromkeys(TAKEN_OUT, 0)
+    )
 
     def right(self, group: str) -> bool:
         """Whether its one choice of a group is among those of people."""
@@ -168,8 +190,8 @@ class PairedSample:
     # Whether its issue.md, and whether any file of its context, differs in D.
     own_text: bool
     context: bool
-    # A key of FALLBACK_REASONS when its own text was read from its cleaned source
-    # in D, else empty.
+    # A key of FALLBACK_REASONS when its own text was left out in D, which then
+    # didn't answer it, else empty.
     fallback: str
     order: tuple[str, ...]
     arms: dict[str, ArmReplay]
@@ -235,7 +257,7 @@ def arm_json(arm: ArmReplay) -> dict[str, Any]:
         "fallbacks": arm.fallbacks,
         "notices": arm.notices,
         "calls": arm.calls,
-    }
+    } | ({} if arm.taken is None else {"taken": arm.taken})
 
 
 def sample_json(sample: PairedSample) -> dict[str, Any]:
@@ -314,7 +336,10 @@ def counts(value: object, where: str, keys: Iterable[str]) -> dict[str, int]:
 
 
 def arm_of(value: object, where: str) -> ArmReplay:
-    found = exact_object(value, where, arm_json(EMPTY_ARM))
+    keys = list(arm_json(EMPTY_ARM))
+    if type(value) is dict and "taken" not in value:
+        keys.remove("taken")  # an arm of a file of before #585
+    found = exact_object(value, where, keys)
     choices = exact_object(found["choices"], f"{where}.choices", SCORED_GROUPS)
     pairs: dict[str, tuple[int, int]] = {}
     for group, pair in choices.items():
@@ -343,6 +368,9 @@ def arm_of(value: object, where: str) -> ArmReplay:
             else whole(calls[key], f"{where}.calls.{key}")
             for key in calls
         },
+        counts(found["taken"], f"{where}.taken", TAKEN_OUT)
+        if "taken" in found
+        else None,
     )
 
 
@@ -874,10 +902,53 @@ def arm_sums(
     }
 
 
+def taken_lines(samples: list[Pooled], arms: list[str]) -> list[str]:
+    """The table of what the converter took out, summed over the replays that
+    counted it; a dash for an arm of which no replay counted, and a line that says
+    how many replays of a file of before #585 counted nothing."""
+    replays = [
+        (arm, sample.arms[arm].taken)
+        for _, sample in samples
+        for arm in arms
+        if arm in sample.arms
+    ]
+    sums: dict[str, dict[str, float | None]] = {
+        arm: {
+            kind: sum(
+                taken[kind]
+                for one, taken in replays
+                if one == arm and taken is not None
+            )
+            if any(one == arm and taken is not None for one, taken in replays)
+            else None
+            for kind in TAKEN_OUT
+        }
+        for arm in arms
+    }
+    uncounted = sum(taken is None for _, taken in replays)
+    return [
+        *sums_table(
+            "Taken out by the converter",
+            {kind: TAKEN_TITLES[kind] for kind in TAKEN_OUT},
+            sums,
+            arms,
+        ),
+        *(
+            [
+                "",
+                f"- **Not counted by the converter:** {uncounted} of {len(replays)} "
+                "replays, from files of before #585.",
+            ]
+            if uncounted
+            else []
+        ),
+    ]
+
+
 def sums_table(
     head: str,
     titles: dict[str, str],
-    sums: dict[str, dict[str, float]],
+    sums: Mapping[str, Mapping[str, float | None]],
     arms: list[str],
 ) -> list[str]:
     return [
@@ -911,13 +982,13 @@ def resting_lines(
         f"- **Their own text changed in D:** {sum(s.own_text for _, s in samples)}; "
         "only their context changed: "
         f"{sum(s.context and not s.own_text for _, s in samples)}.",
-        f"- **Their own text fell back to its cleaned source in D:** {len(reasons)}"
+        f"- **Their own text was left out in D:** {len(reasons)}"
         + "".join(
             f"; {reasons.count(key)} as {reason}"
             for key, reason in FALLBACK_REASONS.items()
             if key in reasons
         )
-        + ". They count in every measure.",
+        + ". D didn't answer them, so no pair with D grades them.",
         *(
             f"- **Renderings before the first replay on {run.repository}:** "
             + ", ".join(
@@ -934,7 +1005,8 @@ def resting_lines(
             "Texts of the contexts",
             {"rendered": "From their rendering"}
             | {
-                key: f"Cleaned, as {reason}" for key, reason in FALLBACK_REASONS.items()
+                key: f"Left out, as {reason}"
+                for key, reason in FALLBACK_REASONS.items()
             },
             arm_sums(
                 samples, arms, lambda arm: {"rendered": arm.rendered} | arm.fallbacks
@@ -948,6 +1020,8 @@ def resting_lines(
             arm_sums(samples, arms, lambda arm: arm.notices),
             arms,
         ),
+        "",
+        *taken_lines(samples, arms),
         "",
         *sums_table(
             "Calls of GitHub of the replays",
@@ -967,7 +1041,7 @@ def figure(value: float | None) -> str:
 def own_text(sample: PairedSample) -> str:
     """What D did with the sample's own text and with the rest of its context."""
     if sample.fallback:
-        return f"fell back: {FALLBACK_REASONS[sample.fallback]}"
+        return f"left out: {FALLBACK_REASONS[sample.fallback]}"
     if sample.own_text:
         return "changed"
     return "context only" if sample.context else "same"

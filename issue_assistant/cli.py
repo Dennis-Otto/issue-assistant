@@ -68,7 +68,13 @@ from .learning import plural
 from .paired_runs import evaluate_paired
 from .pairing import PAIRED_ARMS, read_paired, render_paired_report
 from .paths import FIREWALL, SETTINGS, TOOL, UPDATES_GUIDE
-from .reading import READING_CLEANED, READING_RENDERED, READING_VARIABLE, READINGS
+from .reading import (
+    READING_CLEANED,
+    READING_RENDERED,
+    READING_VARIABLE,
+    READINGS,
+    LeftOutTask,
+)
 from .running import (
     analyze,
     choose_engine,
@@ -115,16 +121,19 @@ def event_payload(number: int) -> dict[str, Any]:
     return payload
 
 
-def reading_of(mode: str | None) -> str:
-    """The switch `reading` of the run (#521), which the action hands on as READING:
-    `cleaned` without it, and any value but the two an error. A task of the
-    discussions reads `cleaned` in this step, with a notice."""
-    value = os.environ.get(READING_VARIABLE, "") or READING_CLEANED
-    if value not in READINGS:
+def reading_of(mode: str | None, setting: str = "") -> str:
+    """The reading of the run (#521, #585): the input reading, which the action hands
+    on as READING, else `setting`, [context] reading of config.toml, else `cleaned`.
+    Any value of the input but the two is an error; load_config stops on any other
+    value of the setting, and `check` names it. A task of the discussions reads
+    `cleaned` in this step, with a notice."""
+    given = os.environ.get(READING_VARIABLE, "")
+    if given and given not in READINGS:
         raise AssistantError(
             f"The input reading takes {READING_CLEANED} or {READING_RENDERED}, "
-            f"not {value!r}."
+            f"not {given!r}."
         )
+    value = given or setting or READING_CLEANED
     if value == READING_RENDERED and mode in DISCUSSION_MODES:
         command(
             "notice",
@@ -238,8 +247,8 @@ TASK_COMMANDS = ("engine", "attachments", "context", "analyze", "apply", "usage"
 # The commands that read only the checkout, so they run anywhere, also on a computer
 # without GH_REPO; the others, but install and accuracy-page, call GitHub.
 OFFLINE_COMMANDS = ("check", "endpoints", "engine", "analyze", "usage")
-# The commands that read texts for the AI and so take the switch `reading`; every
-# other one reads none and leaves READING alone.
+# The commands that read texts for the AI and so take the reading, from READING or
+# [context] reading; every other one reads none and leaves both alone.
 READING_COMMANDS = ("context", "attachments", "evaluate")
 SCRIPT_OPTIONS: dict[str, dict[str, dict[str, Any]]] = {
     "evaluate": {
@@ -381,11 +390,6 @@ def main(argv: list[str] | None = None) -> int:
             return analyze_command(root, repository, arguments.mode)
         if arguments.command == "usage":
             return usage_command(root, repository, arguments)
-        reading = (
-            reading_of(getattr(arguments, "mode", None))
-            if arguments.command in READING_COMMANDS
-            else READING_CLEANED
-        )
         # evaluate only reads; its engine writes into the checkout alone.
         github = run.github = GitHub(
             repository, dry_run=dry_run or arguments.command == "evaluate"
@@ -394,6 +398,11 @@ def main(argv: list[str] | None = None) -> int:
             # Independent of the settings of the issues.
             return findings_command(github, root, dry_run)
         config = load_config(root, repository)
+        reading = (
+            reading_of(getattr(arguments, "mode", None), config.reading)
+            if arguments.command in READING_COMMANDS
+            else READING_CLEANED
+        )
         if arguments.command == "evaluate":
             return evaluate_command(
                 github, config, root, repository, arguments, reading
@@ -664,6 +673,33 @@ def paired_report_command(files: list[Path], report_file: Path | None) -> int:
     return 0
 
 
+def context_command(
+    github: GitHub, config: Config, arguments: argparse.Namespace, reading: str
+) -> int:
+    """The command context: the folder of the task and its prompts as outputs. On
+    the reading `rendered`, a text of the task without a rendering leaves the
+    outputs empty with a notice, so the AI skips the run and nothing is posted; no
+    failure of a rendering fails the step."""
+    try:
+        written = write_context(
+            github,
+            arguments.issue,
+            arguments.mode,
+            config,
+            event_comment(arguments.issue),
+            instruction_of(inputs_by_hand(arguments.issue), arguments.mode),
+            reading,
+        )
+    except LeftOutTask as left:
+        command("notice", str(left))
+        return 0
+    output("prompt", written["prompt"])
+    output("task", written["task"])
+    output("schema", written["schema"])
+    output("engine-args", written["engine-args"])
+    return 0
+
+
 def issue_command(
     run: CommandRun,
     github: GitHub,
@@ -702,24 +738,17 @@ def issue_command(
     ):
         raise AssistantError(f"{arguments.command} needs an issue and a mode.")
     if arguments.command == "context":
-        written = write_context(
-            github,
-            arguments.issue,
-            arguments.mode,
-            config,
-            event_comment(arguments.issue),
-            instruction_of(inputs_by_hand(arguments.issue), arguments.mode),
-            reading,
-        )
-        output("prompt", written["prompt"])
-        output("task", written["task"])
-        output("schema", written["schema"])
-        output("engine-args", written["engine-args"])
-        return 0
+        return context_command(github, config, arguments, reading)
     if arguments.command == "attachments":
         token = os.environ.get("GH_TOKEN", "")
         count = attachments_command(
-            github, arguments.issue, config.root, token, opens_images(config), reading
+            github,
+            arguments.issue,
+            config.root,
+            token,
+            opens_images(config),
+            reading,
+            event_comment(arguments.issue),
         )
         output("count", str(count))
         return 0

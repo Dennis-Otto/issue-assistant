@@ -2064,7 +2064,6 @@ def test_the_cleaning_keeps_nothing_that_github_shows_nothing_of_for_its_depth(p
 # Way D (#520): the converter reads GitHub's HTML of a text, which github_html makes
 # in the shapes that GitHub writes, from the texts of the strategies above.
 CONVERTED = st.one_of(TEXT, STRUCTURE, HTML_BLOCKS, TABLES, TITLES, DRAWN)
-LANGUAGE_ROW = re.compile(r"(?:`{3,}|~{3,})([^`\s]*)[ \t]*$", re.MULTILINE)
 ALERT_KINDS = {kind.upper() for kind in assistant.ALERTS}
 NOTE_WORDS = {
     word
@@ -2108,17 +2107,14 @@ class TextAndAlts(HTMLParser):
 @hypothesis.example("<!-- Plugh")
 def test_the_converter_shows_no_more_than_the_page_and_makes_up_nothing(text):
     """`Plugh` comes no more often in the Markdown of GitHub's HTML than a browser
-    shows it, but in an address that the source holds and in the language of a
-    fence; the converter never raises and stays within its bounds; and each word
-    that it writes comes from the HTML, an address of the source, a number or a
-    note."""
+    shows it, but in an address that the source holds; the converter never raises
+    and stays within its bounds; and each word that it writes comes from the HTML,
+    an address of the source, a number or a note. The language of a fence counts
+    too, since the page shows none of it."""
     html = github_html(text)
     result = assistant.markdown_of(html, text, notes=False)
     written = result.text.count("Plugh") - sum(
         address.count("Plugh") for address in result.addresses
-    )
-    written -= sum(
-        language.count("Plugh") for language in LANGUAGE_ROW.findall(result.text)
     )
     assert written <= browser_text(text, descriptions=True).count("Plugh"), result.text
     noted = assistant.markdown_of(html, text)

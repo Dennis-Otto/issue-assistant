@@ -19,7 +19,7 @@ On Windows, run them in Git Bash, with `py -3` in place of `python3` and `.venv/
 - `coverage run -m pytest && coverage report`: the tests, with every line and branch covered; `pytest -n logical --maxprocesses=8 --cov` runs them on every core, as `scripts/check.sh` does where pytest-xdist and pytest-cov are installed.
 - `pytest tests/test_name.py -k name`: one test.
 - `ruff format . && ruff check --fix .`: the format of the code, and the fixes that Ruff can make.
-- `mypy`: the types, in the strict mode of mypy.
+- `mypy`: the types, in the strict mode of mypy, as `strict = true` of `[tool.mypy]` in `pyproject.toml` sets it.
 
 `python3 .github/blueprint.py fix run` makes every fix that a command makes for a step of `scripts/check.sh`, as the fix bot makes it in a pull request. `bash scripts/markdownlint.sh --fix` alone fixes what markdownlint can fix in the Markdown, with the version and the rules of the check *lint*, with Node 22 or newer or with Docker.
 
@@ -27,7 +27,7 @@ Turn on the hook of the repository once with `git config core.hooksPath .githook
 
 ## Changes
 
-- **Tests come with every change of behavior,** in the same pull request, and a bug fix comes with a test that fails without the fix. `scripts/check.sh` fails when a line or a branch of the code runs in no test.
+- **Tests come with every change of behavior,** in the same pull request, and a bug fix comes with a test that fails without the fix. `scripts/check.sh` fails when a line or a branch of the code runs in no test, by `branch = true` and `fail_under = 100` in the `[tool.coverage]` tables of `pyproject.toml`.
 - **A test that makes a Git repository of its own** first clears the variables that point Git at another, such as `GIT_DIR`, which Git sets for its hooks in a worktree and an agent sets for a worktree in a container; otherwise its `git init` and its commits land in the repository that runs the tests. A shell script clears them with `unset $(git rev-parse --local-env-vars)`, a test in Python runs git with an environment without them.
 - **The coding standards** of [CONTRIBUTING.md](CONTRIBUTING.md#coding-standards) apply; an exception to a rule is rare and has its reason in a comment at its place.
 - **The documentation changes with the code:** `README.md` and the pages in `docs/`, and with an English page its German one, such as `README.de.md`, where the project has one.
@@ -72,7 +72,7 @@ The project adds its own beside the files of the blueprint:
 - Settings of this repository alone, such as the required checks of its end-to-end tests, an environment with its secrets or the pattern of an action that only its own workflows run, go into `.github/repository.project.toml`, never into `.github/repository.toml`.
 - Workflows of this project alone are workflow files of their own in `.github/workflows/`. Every night, the bot-health bot opens an issue for the latest run of each that fails on the default branch, closes it once a run passes in which every job that failed ran again and passed, every leg of a matrix included (a run that skips such a job, as by an `if:`, leaves the issue open), and starts one whose schedule GitHub missed: a run of its schedule or one started by hand counts, a push doesn't. A workflow that keeps an issue of its own about its failures, such as end-to-end tests whose weekly run against the coming release reports itself, says so in a comment line of its own, `# bot-health: own-issue`; the bot then opens and closes none for it but still starts its missed schedule. Add the line only when the workflow reports every failure on the default branch itself, those of a push included: the bot reports none of its runs then.
 - Notes for coding agents go into `.github/agents.project.md`, those for the issue assistant into `.github/issue-assistant/project.md`, and the hosts that its comments may link to and the files that name its AI into `.github/issue-assistant/config.project.toml`, never into its `config.toml`.
-- Text about the releases of this project goes between the two marked lines of `## Releases` in `CONTRIBUTING.md`, the only lines of that file that belong to the project: every update keeps them, and a change of any other line of it can conflict with the next update.
+- Text about the checks of this project goes between the two marked lines of `## Checks` in `CONTRIBUTING.md`, and text about its releases between the two marked lines of `## Releases`: these two parts are the only lines of that file that belong to the project. Every update keeps them, and a change of any other line of it can conflict with the next update.
 
 The files of this project, as `_skip_if_exists` in the `copier.yml` of the blueprint lists them; each pattern is a path from the root of the repository, and a folder holds everything inside it:
 

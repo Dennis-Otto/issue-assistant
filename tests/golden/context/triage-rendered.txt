@@ -58,7 +58,7 @@ Still broken: [log](https://github.com/user-attachments/files/101/home-assistant
 ```
 
 ==> issues.jsonl <==
-{"number": 9, "title": "Issue 9", "state": "open", "state_reason": null, "labels": ["bug", "needs-triage"], "opened": "2026-10-06", "closed": null, "comments": 0, "closed_by": null, "excerpt": "Its request fails."}
+{"number": 9, "title": "Issue 9", "state": "open", "state_reason": null, "labels": ["bug", "needs-triage"], "opened": "2026-10-06", "closed": null, "comments": 0, "closed_by": null, "excerpt": "(GitHub's rendering of this text couldn't be read: its request failed; its text isn't shown.)"}
 {"number": 7, "title": "Issue 7", "state": "closed", "state_reason": "completed", "labels": ["bug", "needs-triage"], "opened": "2026-10-06", "closed": "2026-10-02", "comments": 0, "closed_by": null, "excerpt": "Old **bold** text with `code`"}
 
 ==> issues/7.md <==
@@ -71,9 +71,7 @@ Old **bold** text with `code`
 ==> issues/9.md <==
 # Issue #9: Issue 9
 
-```
-Its request  fails.
-```
+(GitHub's rendering of this text couldn't be read: its request failed; its text isn't shown.)
 
 ==> labels.md <==
 # Labels you may choose

@@ -81,6 +81,7 @@ def full_run():
         fallbacks=dict.fromkeys(assistant.FALLBACK_REASONS, 1),
         notices=dict.fromkeys(assistant.NOTICE_TITLES, 2),
         calls={key: 3 for key in assistant.CALL_TITLES} | {"seconds": 1.5},
+        taken=dict.fromkeys(assistant.TAKEN_OUT, 4) | {"unknown": 5},
     )
     return paired_run(
         [
@@ -223,6 +224,39 @@ def test_the_file_of_a_paired_run_reads_back_as_it_was_written(tmp_path):
     assert assistant.read_paired(path) == run
     assert '"failed": null' in run.as_json()
     assert '"fallback": "request"' in run.as_json()
+
+
+def test_a_file_of_before_the_counts_of_the_converter_reads_as_none(tmp_path):
+    """An arm of a file written before the counts of the converter (#585) holds no
+    key `taken`: it reads as one that counted nothing, not as one that took out
+    nothing, writes back as it was, and the report says so rather than show 0."""
+    data = json.loads(full_run().as_json())
+    for sample in data["samples"]:
+        for replay in sample["arms"].values():
+            del replay["taken"]
+    path = tmp_path / "paired.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    read = assistant.read_paired(path)
+    assert {
+        replay.taken for sample in read.samples for replay in sample.arms.values()
+    } == {None}
+    assert json.loads(read.as_json()) == data
+    text = assistant.render_paired_report([read])
+    assert "| Unknown to the converter | – | – | – |" in text
+    assert "- **Not counted by the converter:** 6 of 6 replays" in text
+    # Pooled with a file that counted, the sums are of the replays that counted.
+    newer = full_run()
+    newer = dataclasses.replace(newer, repository="owner/other")
+    text = assistant.render_paired_report([read, newer])
+    assert "| Unknown to the converter | 0 | 0 | 5 |" in text
+    assert "- **Not counted by the converter:** 6 of 12 replays" in text
+    assert "Not counted by the converter" not in assistant.render_paired_report(
+        [full_run()]
+    )
+    data["samples"][0]["arms"]["D"]["taken"] = {"unknown": 1}
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(assistant.AssistantError, match="taken is no object"):
+        assistant.read_paired(path)
 
 
 def test_every_value_of_the_file_refuses_a_text(tmp_path):
@@ -410,9 +444,11 @@ def test_a_failed_arm_takes_its_sample_out_of_that_pair_only():
     assert "failed: stopped at max_turns" in text
 
 
-def test_a_sample_whose_text_falls_back_is_counted_by_reason_and_still_counts():
+def test_a_sample_whose_own_text_is_left_out_is_counted_by_reason_and_not_graded():
+    """D didn't answer a sample whose own text it left out (#585): the report lists
+    it, counts it in a row of its own by its reason, and grades no pair with D."""
     samples = [
-        triple(number, own_text=True, context=True, fallback=key)
+        triple(number, d=failed("left_out"), fallback=key)
         for number, key in enumerate(assistant.FALLBACK_REASONS, start=1)
     ]
     samples.append(triple(20, own_text=True, context=True))
@@ -420,12 +456,18 @@ def test_a_sample_whose_text_falls_back_is_counted_by_reason_and_still_counts():
     samples.append(triple(22))
     text = assistant.render_paired_report([paired_run(samples)])
     assert (
-        "- **Their own text changed in D:** 8; only their context changed: 1." in text
+        "- **Their own text changed in D:** 1; only their context changed: 1." in text
     )
-    assert "fell back to its cleaned source in D:** 7; 1 as its estimate" in text
+    assert (
+        "- **Their own text was left out in D:** 7; 1 as its estimate is above the "
+        "cap; " in text
+    )
+    assert "D didn't answer them, so no pair with D grades them." in text
     for reason in assistant.REASONS:
-        assert f"fell back: {reason}" in text
-    assert "| D against A | 10* |" in text
+        assert f"| left out: {reason} | " in text
+    assert "| D | 10 | 7 (7 left out its own text) |" in text
+    assert "| D against A | 3* |" in text
+    assert "| A′ against A | 10* |" in text
     assert (
         "| [owner/project#21](https://github.com/owner/project/issues/21) | context only |"
         in text
@@ -443,9 +485,12 @@ def test_the_sums_of_each_arm_and_the_renderings_before_the_first_replay():
         "1 failed, 9 counted points, 4990 lowest remaining, 2.5 seconds." in text
     )
     assert "| From their rendering | 0 | 0 | 7 |" in text
-    assert "| Cleaned, as its request failed | 0 | 0 | 1 |" in text
+    assert "| Left out, as its request failed | 0 | 0 | 1 |" in text
     assert "| Attachments shown and not downloaded | 0 | 0 | 2 |" in text
     assert "| Seconds of renderings | 0 | 0 | 1.5 |" in text
+    assert "| Taken out by the converter | A | A′ | D |" in text
+    assert "| Unknown to the converter | 0 | 0 | 5 |" in text
+    assert "| Cut at a limit of length or width | 0 | 0 | 4 |" in text
     assert "- **Opened by a maintainer:** 1 of 2 samples." in text
     assert (
         "Type 1/0 · Areas 2/1 · Topics 1/0 · Priority 1/0 · duplicates #3, #5 · sure #3 · asks"
@@ -570,6 +615,7 @@ def test_the_paired_report_holds_no_text_of_an_issue(tmp_path):
         *assistant.FALLBACK_REASONS,
         *assistant.NOTICE_TITLES,
         *assistant.CALL_TITLES,
+        *assistant.TAKEN_OUT,
         *assistant.UP_FRONT_TITLES,
         *assistant.paired_keys(),
         *assistant.sample_json(assistant.EMPTY_SAMPLE),

@@ -497,11 +497,12 @@ def test_each_template_calls_its_reusable_workflow_with_what_its_jobs_need(name)
         assert inputs.pop(BACKLOG_INPUT)["description"].startswith(
             "Only for a run by hand with the task backlog"
         )
-        # The experimental switch of #521, which no template passes: its default
-        # reads as before.
+        # The experimental switch of #521, which no template passes: empty by
+        # default, so that [context] reading of config.toml decides (#585).
         reading = inputs.pop(READING_INPUT)
         assert reading["description"].startswith("Experimental:")
-        assert (reading["type"], reading["default"]) == ("string", "cleaned")
+        assert "empty for [context] reading of config.toml" in reading["description"]
+        assert (reading["type"], reading["default"]) == ("string", "")
     for own in own_inputs:
         given = inputs.pop(own)
         assert given["type"] == "boolean" and given["default"] is False
@@ -2015,9 +2016,11 @@ def test_the_reading_dry_run_starts_only_by_hand_with_the_inputs_of_the_event():
     assert reading["options"] == ["cleaned", "rendered"]
     assert reading["default"] == "cleaned"
     assert reading["description"].startswith("Experimental:")
-    # The reusable workflow takes the reading, with the same default.
+    # The reusable workflow takes the reading. Its own default is empty, for
+    # [context] reading of config.toml, and a dry run always names one of the two.
     called = load(reusable("issue-assistant.yml"))[True]["workflow_call"]["inputs"]
-    assert called["reading"]["default"] == reading["default"]
+    assert called["reading"]["type"] == "string"
+    assert called["reading"]["default"] == ""
 
 
 def test_the_reading_dry_run_stops_a_run_off_the_default_branch(tmp_path):
@@ -2195,33 +2198,53 @@ def test_the_canary_runs_in_this_repository_alone_and_sees_its_variable(
 
 
 def test_the_canary_fails_where_a_repository_s_run_skips_the_ai():
-    """A repository's run skips apply without the engine's secret or without an
-    answer; the canary fails, last in the job analyze, since either is what it
-    watches for."""
+    """A repository's run skips apply without the engine's secret, without a task
+    or without an answer; the canary fails, last in the job analyze, since each is
+    what it watches for."""
     step = canary_step("analyze")
     assert step is ANALYZE["steps"][-1]
     assert step["env"] == {
         "READY": "${{ steps.engine.outputs.ready }}",
         "ENGINE": "${{ steps.engine.outputs.engine }}",
+        "TASK": "${{ steps.context.outputs.task != '' }}",
         "ANSWER": ANALYZE["outputs"]["answer"],
     }
 
 
 @pytest.mark.parametrize(
-    ("ready", "answer", "code", "says"),
+    ("ready", "task", "answer", "code", "says"),
     [
-        ("true", '{"summary": "A cause"}', 0, "The engine answered with 22 characters"),
+        (
+            "true",
+            "true",
+            '{"summary": "A cause"}',
+            0,
+            "The engine answered with 22 characters",
+        ),
         # No secret reached the job: it expired, or the caller no longer passes it.
-        ("false", "", 1, "::error::The job analyze got no secret of the engine claude"),
+        (
+            "false",
+            "false",
+            "",
+            1,
+            "::error::The job analyze got no secret of the engine claude",
+        ),
+        # On rendered, a text of the task had no rendering, so the engine didn't run.
+        ("true", "false", "", 1, "::error::The step context wrote no task"),
         # A renamed output of the engine's action, or an engine that failed.
-        ("true", "", 1, "::error::The engine gave no structured answer"),
+        ("true", "true", "", 1, "::error::The engine gave no structured answer"),
     ],
 )
 def test_the_canary_checks_that_the_engine_answered(
-    tmp_path, ready, answer, code, says
+    tmp_path, ready, task, answer, code, says
 ):
     result, _ = run_step(
-        canary_step("analyze"), tmp_path, READY=ready, ENGINE="claude", ANSWER=answer
+        canary_step("analyze"),
+        tmp_path,
+        READY=ready,
+        ENGINE="claude",
+        TASK=task,
+        ANSWER=answer,
     )
     assert result.returncode == code, result.stdout + result.stderr
     assert says in result.stdout
@@ -2231,7 +2254,7 @@ def without_attachments(job):
     """A job of the AI of the issues without what only the issues have: the job
     attachments that it needs, the step that takes its files, and GitHub's results
     service for them on the runner in reserve (decision 0033), and the switch
-    reading of #521, which the discussions don't take yet. Discussions have no
+    reading of #521, for which the discussions pass cleaned. Discussions have no
     attachments yet."""
     steps = [
         dict(
@@ -2244,7 +2267,7 @@ def without_attachments(job):
             },
         )
         if step.get("uses", "").startswith(HARDEN_RUNNER)
-        else dict(step, **{"with": without_reading(step["with"])})
+        else dict(step, **{"with": with_the_discussions_reading(step["with"])})
         if "with" in step and READING_INPUT in step["with"]
         else step
         for step in job["steps"]
@@ -2256,11 +2279,13 @@ def without_attachments(job):
     return dict(job, needs="event", steps=steps, **{"if": condition})
 
 
-def without_reading(given):
-    """The inputs of a step of the action without the switch reading, which must
-    pass on the input of the reusable workflow as it is."""
+def with_the_discussions_reading(given):
+    """The inputs of a step of the action with the reading of the discussions in
+    place of the issues': the issues' step passes on the input of the reusable
+    workflow as it is, and the discussions' passes cleaned, so that [context]
+    reading of config.toml gives none of their runs a notice of reading_of (#585)."""
     assert given[READING_INPUT] == f"${{{{ inputs.{READING_INPUT} }}}}"
-    return {name: value for name, value in given.items() if name != READING_INPUT}
+    return {**given, READING_INPUT: assistant.READING_CLEANED}
 
 
 def without_the_canary(job):
@@ -2548,6 +2573,37 @@ def test_the_canary_s_issue_is_one_that_this_repository_could_get():
     assert not any(assistant.kind_of(comment) for comment in fixture.comments)
 
 
+ISSUE_FIXTURES = sorted(
+    path
+    for path in (ROOT / "tests/fixtures").glob("*.json")
+    if "issue" in json.loads(path.read_text("utf-8"))
+)
+
+
+def test_the_canary_and_the_smoke_test_read_the_one_fixture_of_an_issue():
+    # The issue of both, which the next test holds to its renderings.
+    assert [path.relative_to(ROOT).as_posix() for path in ISSUE_FIXTURES] == [
+        CANARY_ISSUE
+    ]
+
+
+@pytest.mark.parametrize("path", ISSUE_FIXTURES, ids=lambda path: path.name)
+def test_each_text_of_a_fixture_of_an_issue_records_its_rendering(path):
+    """The Canary and the smoke test of the Workflow test read the issue of a fixture
+    on the repository's reading: on `rendered`, its texts are GitHub's HTML of them,
+    `body_html`, which GitHub's renderer gave for the fixture's own text (gh api -X
+    POST markdown with mode gfm and the context Dennis-Otto/issue-assistant), and a
+    text without it is left out (#585). The converter takes nothing out of them, so
+    the AI reads each as its page shows it. The discussion of the smoke test reads
+    its cleaned source, as every task of the discussion assistant does."""
+    fixture = assistant.read_fixture(ROOT, path.relative_to(ROOT).as_posix())
+    for item in [fixture.issue, *fixture.comments]:
+        assert isinstance(item.get("body_html"), str) and item["body"].strip()
+        converted = assistant.markdown_of(item["body_html"], item["body"])
+        assert converted.text.strip()
+        assert not any(converted.counts.values()), converted.counts
+
+
 def test_the_github_cli_sends_no_telemetry():
     # Its telemetry would only knock at a host that the block doesn't allow.
     step = ACTION["runs"]["steps"][-1]
@@ -2802,9 +2858,12 @@ def test_every_engine_has_rules_a_step_and_credentials():
     for engine, rules in ENGINE_RULES.items():
         step = STEPS[engine]
         assert step["uses"].split("@")[0] == rules["action"]
+        # No engine runs without a task: on rendered, the context step writes none
+        # when a text of the task has no rendering (#585).
         assert step["if"] == (
             "steps.engine.outputs.ready == 'true' && "
-            f"steps.engine.outputs.engine == '{engine}'"
+            f"steps.engine.outputs.engine == '{engine}' && "
+            "steps.context.outputs.task != ''"
         )
         secrets = " || ".join(f"secrets.{secret} != ''" for secret in rules["secrets"])
         # install --setup asks for the first of them.
