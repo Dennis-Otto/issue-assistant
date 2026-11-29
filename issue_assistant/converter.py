@@ -30,6 +30,7 @@ from html.parser import HTMLParser
 from typing import Any
 from urllib.parse import unquote
 
+from .code_languages import CODE_LANGUAGES
 from .constants import MAX_TEXT
 from .structures import DRAWING_NOTE, DRAWN, MATH_NOTE
 
@@ -168,7 +169,6 @@ CODE_CLASSES = frozenset(
 )
 HIGHLIGHT = re.compile(r"highlight-(?:source|text)-([\w.+-]+)")
 NUMBER = re.compile(r"-?[0-9]{1,9}")
-LANGUAGE = re.compile(r"[\w.+#-]+")
 # A decimal reference to a character: html.parser reads its digits with int(),
 # which refuses more than 4,300 of them. Past 7 digits, without the zeros before
 # them, it stands for no character, which HTML shows as U+FFFD.
@@ -295,7 +295,13 @@ LISTED_ATTRIBUTES: dict[str, dict[str, Rule]] = {
         "data-snippet-clipboard-copy-content": ANY_VALUE,
     },
     "section": {"class": frozenset({"footnotes"}), "data-footnotes": frozenset({""})},
-    "pre": {"class": frozenset({"notranslate"}), "lang": matches(LANGUAGE)},
+    # The first word of an info string and the words after it: `fence` keeps only
+    # a word of CODE_LANGUAGES, so any value of them is known, and the code stays.
+    "pre": {
+        "class": frozenset({"notranslate"}),
+        "lang": ANY_VALUE,
+        "data-meta": ANY_VALUE,
+    },
     "code": {"class": frozenset({"notranslate"})},
     "span": {
         "class": lambda value: (
@@ -1063,15 +1069,30 @@ class HtmlWalk:
             self.out.space()
 
     def fence(self, element: HtmlElement, parent: HtmlElement) -> None:
-        language = element.attributes.get("lang", "")
+        """Fenced code, with the language of GitHub's class of highlighting, or
+        else its `lang` where that is a word of CODE_LANGUAGES, as the cleaning
+        keeps one (info_cut): the page shows neither, and GitHub writes any other
+        first word of the info string into `lang`, a comma with it, and the words
+        after it into `data-meta`, whatever they are. Any other `lang`, and
+        `data-meta`, goes and counts as hidden; the code stays."""
+        lang = element.attributes.get("lang", "")
+        language = ""
         if parent.tag == "div":
             for one in sorted(parent.classes()):
                 found = HIGHLIGHT.fullmatch(one)
                 if found:
                     language = found[1]
-        if language.lower() in DRAWN:
-            self.drawing(language.lower())
+        named = (language or lang).lower()
+        if named in DRAWN:
+            self.drawing(named)
             return
+        if not language and lang:
+            if lang.isascii() and lang.lower() in CODE_LANGUAGES:
+                language = lang
+            else:
+                self.hidden("language of a fence", False)
+        if "data-meta" in element.attributes:
+            self.hidden("words after the language of a fence", False)
         children = [child for child in element.children if child != ""]
         inside = element
         if len(children) == 1 and isinstance(children[0], HtmlElement):
