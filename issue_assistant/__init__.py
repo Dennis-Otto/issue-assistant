@@ -33,6 +33,7 @@ from .renderings import *
 from .github import *
 from .markup import *
 from .comment_ends import *
+from .spans import *
 from .tags import *
 from .depth import *
 from .code_languages import *
