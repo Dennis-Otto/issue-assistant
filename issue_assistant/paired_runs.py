@@ -58,7 +58,7 @@ from .pairing import (
     render_paired_report,
 )
 from .paths import CONTEXT
-from .reading import CLEANED_READER, READING_CLEANED, READING_RENDERED
+from .reading import CLEANED_READER, READING_CLEANED, READING_RENDERED, LeftOutTask
 from .renderings import ISSUE, REASONS, Limits, Renderings
 from .settings import Config, task_run
 from .values import command
@@ -222,6 +222,8 @@ def undownloaded(
 def failure_of(step: str, error: AssistantError) -> str:
     """The key of PAIRED_FAILURES of an error of the assistant at a step of an arm:
     the kind that the engine's failure carries, or the step."""
+    if isinstance(error, LeftOutTask):
+        return "left_out"
     if step == "engine":
         return error.kind if isinstance(error, EngineFailure) else "engine"
     return step
@@ -350,12 +352,13 @@ def paired_sample(
 
 def rendered_at_all(found: Renderings | None, samples: int) -> Renderings:
     """The renderings before the first replay, or an error when not one text got
-    one: D would then read what A reads, and the replays would cost for nothing."""
+    one: D would then leave out every text that A reads, and the replays would cost
+    for nothing."""
     if found is None:
         raise AssistantError(
             f"GitHub failed on the texts of the {plural(samples, 'sample')}, so no "
-            "rendering was asked for, and D would read what A reads. The paired run "
-            "stopped before its first replay."
+            "rendering was asked for, and D would leave out every text that A reads. "
+            "The paired run stopped before its first replay."
         )
     if found.html:
         return found
@@ -366,8 +369,8 @@ def rendered_at_all(found: Renderings | None, samples: int) -> Renderings:
     )
     raise AssistantError(
         f"Not one text of the {plural(samples, 'sample')} got a rendering, so D "
-        "would read what A reads. The paired run stopped before its first replay. "
-        f"Texts read from their cleaned source: {sum(found.fallbacks.values())}"
+        "would leave out every text that A reads. The paired run stopped before its "
+        f"first replay. Texts left out: {sum(found.fallbacks.values())}"
         + (f" ({reasons})." if reasons else ".")
     )
 

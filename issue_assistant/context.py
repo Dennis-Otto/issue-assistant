@@ -37,11 +37,16 @@ from .paths import CONTEXT, PROMPTS
 from .reading import (
     CLEANED_READER,
     READING_CLEANED,
+    LeftOut,
+    LeftOutTask,
+    Read,
     TextReader,
     discussion_texts,
     issue_texts,
     other_texts,
 )
+from .renderings import ISSUE
+from .renderings import comment_id as rest_id
 from .settings import (
     Config,
     label_names,
@@ -116,14 +121,14 @@ def excerpt(
     text: str,
     limit: int,
     visible: Visible | None = None,
-    markdown: str | None = None,
+    markdown: Read = None,
 ) -> str:
     """The text of an issue in short: what GitHub shows of it, with form answers as
     lines and without empty answers; `visible` counts what went. The words above
     the first field come first, and a field that comes twice keeps each answer, so
     that no words of the reporter go, such as an error message above a form. On the
     reading `rendered`, `markdown` is the converter's text of the rendering, whose
-    `### label` rows are the fields of a form.
+    `### label` rows are the fields of a form, and a text left out is its note.
 
     The whole text is read, because comments and empty answers can come before the
     words that count, such as the instructions of an issue template; each step takes
@@ -131,6 +136,8 @@ def excerpt(
     a comment that starts a line hides the rest of the text, and joined to the label
     of its field, it would no longer start one, nor would a definition.
     """
+    if isinstance(markdown, LeftOut):
+        return markdown.note
     visible = visible or Visible()
     if markdown is None:
         text = shown((text or "")[:MAX_TEXT], visible)
@@ -198,7 +205,7 @@ def render_issue(
 
 
 def comment_text(
-    comment: dict[str, Any], visible: Visible, markdown: str | None = None
+    comment: dict[str, Any], visible: Visible, markdown: Read = None
 ) -> str:
     """The text of a comment or a reply for issue.md and discussion.md, or, for one
     that GitHub shows collapsed, a note in its place, which `visible` counts. The
@@ -259,15 +266,18 @@ def render_discussion(
     return "\n".join(lines) + "\n"
 
 
-def rendered_text(text: str, visible: Visible, markdown: str | None = None) -> str:
+def rendered_text(text: str, visible: Visible, markdown: Read = None) -> str:
     """A text for issue.md: what GitHub shows of it, cut off after MAX_RENDERED_TEXT,
     and in a code fence that nothing in it can close. On the reading `rendered`,
     `markdown` is the converter's text of GitHub's rendering, which takes the place
-    of the cleaned source.
+    of the cleaned source; for a text left out, the script's note stands in its
+    place, outside any fence, as for a collapsed comment.
 
     What GitHub hides goes before the fence is chosen, so that no invisible
     character can split a run of backticks that would close it.
     """
+    if isinstance(markdown, LeftOut):
+        return markdown.note
     text = (shown(text, visible) if markdown is None else visible(markdown)).strip()
     if not text:
         return "(empty)"
@@ -326,14 +336,17 @@ def search_terms(
     """The words of the search for older issues like this one: the names of errors in
     its text as GitHub shows it, such as TypeError or ECONNREFUSED, then the words of
     its title. On the reading `rendered`, the text is the converter's, with a space
-    for each note, as `as_shown` has it.
+    for each note, as `as_shown` has it, and a text left out gives no word.
 
     Words alone, in lower case, so that none is a qualifier of the search, such as
     repo:, or one of its operators, such as OR; none longer than SEARCH_WORD, so
     that the query stays short enough for GitHub.
     """
     markdown = reader.issue(issue, notes=False)
-    text = as_shown(text_of(issue)) if markdown is None else Visible()(markdown)
+    if isinstance(markdown, LeftOut):
+        text = ""
+    else:
+        text = as_shown(text_of(issue)) if markdown is None else Visible()(markdown)
     errors = [
         word
         for word in WORD.findall(text)
@@ -386,7 +399,7 @@ def render_other_issue(
     item: dict[str, Any],
     visible: Visible,
     repository: str = "",
-    markdown: str | None = None,
+    markdown: Read = None,
 ) -> str:
     """issues/<number>.md: the whole text of another issue, for the engine to read
     when its excerpt in issues.jsonl looks promising. For an issue of a related
@@ -402,7 +415,7 @@ def render_other_issue(
 def issue_line(
     item: dict[str, Any],
     visible: Visible,
-    markdown: str | None = None,
+    markdown: Read = None,
     **more: object,
 ) -> dict[str, Any]:
     """The line of an issue in issues.jsonl and related-issues.jsonl, with `more`
@@ -712,10 +725,27 @@ def write_issue_files(
     written after them. On `rendered`, the renderings of the issue and its comments
     come right after them, since the search for older issues takes its words from
     the issue's, and those of the other issues, the discussions and the issues of
-    the related repositories after the rest, within one budget of the command."""
+    the related repositories after the rest, within one budget of the command. The
+    texts of the task, the issue and the comment that started the task, go first,
+    in a request of their own; when one of them is left out, nothing is written
+    and LeftOutTask has the AI skip the run."""
     issue, comments, mode, config = task.issue, task.comments, task.mode, task.config
     folder = config.root / CONTEXT
-    reader.read(github, issue_texts(config.repository, issue, comments))
+    started = task_comment(task)
+    texts = issue_texts(
+        config.repository, issue, comments, task=comment_key_of(started)
+    )
+    reader.read(github, texts)
+    left = reader.left_out([text for text in texts if text.first])
+    if left is not None:
+        reader.notice()
+        text, reason = left
+        what = (
+            f"the text of issue #{issue['number']}"
+            if text.kind == ISSUE
+            else "the comment that started this task"
+        )
+        raise LeftOutTask(what, reason)
     others: list[dict[str, Any]] = []
     discussions: list[dict[str, Any]] = []
     learned, found = "", None
@@ -764,6 +794,24 @@ def write_issue_files(
     if mode == "triage":
         (folder / "corrections.md").write_text(learned, encoding="utf-8")
         write_siblings(folder, found, elsewhere, reader)
+
+
+def task_comment(task: IssueTask) -> dict[str, Any] | None:
+    """The comment that started the task: the one that a reply task judges, or, for
+    a follow-up, the one whose event started the run; None for any other task."""
+    if task.mode in REPLIES:
+        return judged_comment(task.issue, task.comments, task.mode, task.comment_id)
+    if task.mode == "follow-up" and task.comment_id is not None:
+        return next(
+            (item for item in task.comments if item.get("id") == task.comment_id),
+            None,
+        )
+    return None
+
+
+def comment_key_of(comment: dict[str, Any] | None) -> str:
+    """The REST id of a comment as the key of its text holds it; empty for none."""
+    return "" if comment is None else rest_id(comment)
 
 
 def discussions_of(

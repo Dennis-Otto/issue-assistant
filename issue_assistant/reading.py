@@ -4,8 +4,11 @@
 `as_shown` clean it, as before, and asks GitHub for no rendering. `rendered` is way D
 of #488: after the sources, it reads GitHub's rendering of each text by its number
 (`GitHub.renderings`), and the readers take the converter's Markdown of it
-(`markdown_of`); a text without a rendering is read from its cleaned source. Nothing
-else reaches the AI. The discussion assistant stays on `cleaned` in this step.
+(`markdown_of`). A text without a rendering is left out, and a note of the script
+takes its place (#585): neither its source nor anything cleaned of it reaches the
+AI, its links give no attachment and its words no word of a search. When a text of
+the task itself is left out, the AI skips the run. The discussion assistant stays
+on `cleaned` in this step.
 """
 
 from __future__ import annotations
@@ -16,6 +19,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .converter import markdown_of
+from .errors import AssistantError
 from .github import GitHub
 from .issues import collapsed
 from .renderings import (
@@ -72,13 +76,16 @@ def issue_texts(
     issue: dict[str, Any],
     comments: list[dict[str, Any]],
     reporter_only: bool = False,
+    task: str = "",
 ) -> list[Text]:
     """The issue and its comments, in their order, as texts of renderings: a
     comment that GitHub shows collapsed is never asked for, nor, with
-    `reporter_only`, one that its reporter didn't write."""
+    `reporter_only`, one that its reporter didn't write. The issue is a text of the
+    task, and so is the comment whose REST id is `task`, the one that started a
+    follow-up or a reply."""
     number = issue["number"]
     reporter = login(issue.get("user"))
-    return [Text(repository, ISSUE, number, body_of(issue))] + [
+    return [Text(repository, ISSUE, number, body_of(issue), first=True)] + [
         Text(
             repository,
             COMMENT,
@@ -87,6 +94,7 @@ def issue_texts(
             comment_id(comment),
             collapsed(comment)
             or (reporter_only and login(comment.get("user")) != reporter),
+            bool(task) and comment_id(comment) == task,
         )
         for comment in comments
     ]
@@ -109,12 +117,49 @@ def discussion_texts(repository: str, items: list[dict[str, Any]]) -> list[Text]
     return texts
 
 
+@dataclass(frozen=True)
+class LeftOut:
+    """A text that the reading `rendered` leaves out, since GitHub's rendering of it
+    couldn't be read, for `reason`, one of REASONS: the AI reads the note of the
+    script in its place, outside any fence, never its source."""
+
+    reason: str
+
+    @property
+    def note(self) -> str:
+        return (
+            f"(GitHub's rendering of this text couldn't be read: {self.reason}; its "
+            "text isn't shown.)"
+        )
+
+
+# What a reader gives for a text: the converter's Markdown of its rendering, a text
+# left out, or None for its cleaned source: on `cleaned`, and on `rendered` for a
+# text that is never asked for, a comment that GitHub shows collapsed or an empty
+# text.
+Read = str | LeftOut | None
+
+
+class LeftOutTask(AssistantError):
+    """A text of the task itself is left out on `rendered`: the AI skips the run,
+    and nothing is posted. The message names the text and the reason, never a word
+    of the text."""
+
+    def __init__(self, what: str, reason: str) -> None:
+        super().__init__(
+            f"GitHub's rendering of {what} couldn't be read: {reason}. The AI skips "
+            "this run, so nothing is posted; a run by hand starts it again."
+        )
+        self.reason = reason
+
+
 @dataclass
 class TextReader:
     """The texts of one command as its readers take them: on `cleaned` nothing, so
     that each reader reads the cleaned source as before; on `rendered` the
     converter's Markdown of each text that GitHub rendered, read within `limits`,
-    which each read uses up for the next."""
+    which each read uses up for the next, and a text left out for each other text
+    that was asked for."""
 
     repository: str = ""
     reading: str = READING_CLEANED
@@ -139,15 +184,24 @@ class TextReader:
         if self.renderings is not None:
             self.renderings.notice()
 
-    def markdown(
-        self, key: RenderingKey, source: str, notes: bool = True
-    ) -> str | None:
-        """The converter's Markdown of the rendering of a text, once for each key; None
-        when it is read from its cleaned source. With `notes` False, as `as_shown`
-        reads, each note is a space."""
-        html = self.renderings.html.get(key) if self.renderings else None
+    def left_out(self, texts: list[Text]) -> tuple[Text, str] | None:
+        """The first of the texts that is left out, with its reason; None when each
+        has its rendering or isn't asked for."""
+        reasons = self.renderings.reasons if self.renderings else {}
+        return next(
+            ((text, reasons[text.key]) for text in texts if text.key in reasons), None
+        )
+
+    def markdown(self, key: RenderingKey, source: str, notes: bool = True) -> Read:
+        """The converter's Markdown of the rendering of a text, once for each key; a
+        LeftOut for a text that was asked for and has no rendering; None for its
+        cleaned source. With `notes` False, as `as_shown` reads, each note is a
+        space."""
+        renderings = self.renderings
+        html = renderings.html.get(key) if renderings else None
         if html is None:
-            return None
+            reason = renderings.reasons.get(key) if renderings else None
+            return None if reason is None else LeftOut(reason)
         if (key, notes) not in self.converted:
             converted = markdown_of(canonical_pictures(html), source, notes)
             self.converted[(key, notes)] = converted.text
@@ -155,22 +209,22 @@ class TextReader:
 
     def issue(
         self, item: dict[str, Any], repository: str = "", notes: bool = True
-    ) -> str | None:
+    ) -> Read:
         """An issue of this repository, or of the related `repository`."""
         key = (repository or self.repository, ISSUE, item["number"], "")
         return self.markdown(key, body_of(item), notes)
 
-    def comment(self, number: int, item: dict[str, Any]) -> str | None:
+    def comment(self, number: int, item: dict[str, Any]) -> Read:
         """A comment of the issue `number`."""
         key = (self.repository, COMMENT, number, comment_id(item))
         return self.markdown(key, body_of(item))
 
-    def discussion(self, item: dict[str, Any]) -> str | None:
+    def discussion(self, item: dict[str, Any]) -> Read:
         return self.markdown(
             (self.repository, DISCUSSION, item["number"], ""), body_of(item)
         )
 
-    def answer(self, item: dict[str, Any]) -> str | None:
+    def answer(self, item: dict[str, Any]) -> Read:
         """The marked answer of the discussion `item`."""
         return self.markdown(
             (self.repository, ANSWER, item["number"], ""),

@@ -553,12 +553,14 @@ jobs:
           reading: ${{ inputs.reading }}
 
       # The engines. Each one gets the rules before its task and the JSON schema,
-      # may only read files of the checkout and returns the JSON answer.
+      # may only read files of the checkout and returns the JSON answer. None runs
+      # without a task: on the reading rendered, the context step writes none when
+      # a text of the task has no rendering, so the run posts nothing (#585).
 
       - &claude
         name: Analyze with Claude
         id: claude
-        if: steps.engine.outputs.ready == 'true' && steps.engine.outputs.engine == 'claude'
+        if: steps.engine.outputs.ready == 'true' && steps.engine.outputs.engine == 'claude' && steps.context.outputs.task != ''
         uses: anthropics/claude-code-action@d1f58ad5e6f4d2b79547e63e37c2116064135896 # v1.0.277
         env:
           DISABLE_TELEMETRY: "1"
@@ -596,7 +598,7 @@ jobs:
       - &codex
         name: Analyze with Codex
         id: codex
-        if: steps.engine.outputs.ready == 'true' && steps.engine.outputs.engine == 'codex'
+        if: steps.engine.outputs.ready == 'true' && steps.engine.outputs.engine == 'codex' && steps.context.outputs.task != ''
         uses: openai/codex-action@306c6a196a99dcc6582530c396a19d2672d5e9ec # v1.14
         # The action prints what Codex prints into the log, where the runner reads
         # each line that starts with :: as a workflow command. With --json from the
@@ -628,7 +630,7 @@ jobs:
       - &gemini
         name: Analyze with Gemini
         id: gemini
-        if: steps.engine.outputs.ready == 'true' && steps.engine.outputs.engine == 'gemini'
+        if: steps.engine.outputs.ready == 'true' && steps.engine.outputs.engine == 'gemini' && steps.context.outputs.task != ''
         uses: ./.issue-assistant/action # zizmor: ignore[self-repository]
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -639,7 +641,7 @@ jobs:
       - &copilot
         name: Analyze with Copilot
         id: copilot
-        if: steps.engine.outputs.ready == 'true' && steps.engine.outputs.engine == 'copilot'
+        if: steps.engine.outputs.ready == 'true' && steps.engine.outputs.engine == 'copilot' && steps.context.outputs.task != ''
         uses: ./.issue-assistant/action # zizmor: ignore[self-repository]
         env:
           COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
@@ -659,20 +661,26 @@ jobs:
           issue: ${{ needs.event.outputs.issue }}
           mode: ${{ needs.event.outputs.mode }}
           execution-file: ${{ steps.claude.outputs.execution_file }}
-      # A repository's run skips apply without the engine's secret or without an
-      # answer; the canary fails, since either is what it watches for: a secret
-      # that expired or no longer reaches this job, or a renamed output of the
-      # engine's action.
+      # A repository's run skips apply without the engine's secret, without a task
+      # or without an answer; the canary fails, since each is what it watches for:
+      # a secret that expired or no longer reaches this job, a text of the task
+      # that the reading rendered left out, or a renamed output of the engine's
+      # action.
       - &canary-answer
         name: Check that the engine answered the canary
         if: inputs.canary
         env:
           READY: ${{ steps.engine.outputs.ready }}
           ENGINE: ${{ steps.engine.outputs.engine }}
+          TASK: ${{ steps.context.outputs.task != '' }}
           ANSWER: ${{ steps.claude.outputs.structured_output || steps.codex.outputs.final-message || steps.gemini.outputs.answer || steps.copilot.outputs.answer }}
         run: |
           if [[ "$READY" != true ]]; then
             echo "::error::The job analyze got no secret of the engine $ENGINE from the environment issue-assistant, which the caller passes by name."
+            exit 1
+          fi
+          if [[ "$TASK" != true ]]; then
+            echo "::error::The step context wrote no task, so the engine didn't run: its notice names the text of the task whose rendering GitHub didn't give."
             exit 1
           fi
           if [[ -z "$ANSWER" ]]; then

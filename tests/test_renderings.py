@@ -397,7 +397,7 @@ def test_a_text_that_fails_alone_is_read_from_its_cleaned_source():
 
 def test_a_partial_answer_keeps_the_other_renderings():
     """An alias or a repository that GitHub answers null, with NOT_FOUND or FORBIDDEN
-    on its path, leaves only its texts to their cleaned source."""
+    on its path, leaves only its texts out."""
     github = GitHubOfRenderings()
     texts = [
         issue(github, 1),
@@ -625,7 +625,7 @@ def test_the_limits_can_end_while_the_cursors_are_read():
 
 
 def test_a_limit_while_the_cursors_are_read_counts_each_text_once():
-    """The cursors of the first issue fail and its window falls back; the limit of
+    """The cursors of the first issue fail and its window is left out; the limit of
     requests then ends the cursors of the second: only its window is left."""
     github = GitHubOfRenderings()
     texts = [
@@ -784,12 +784,11 @@ def test_the_notice_counts_each_reason(capsys):
     read(github, texts).notice()
     assert capsys.readouterr().out == (
         "::notice::Renderings of GitHub: 1 read; requests: 1, failed: 0; counted "
-        "points: 1; seconds: 0.5; lowest remaining points: 4999. Texts read from "
-        "their cleaned source: 2 (its estimate is above the cap: 1; GitHub answered "
-        "null for it: 1).\n"
+        "points: 1; seconds: 0.5; lowest remaining points: 4999. Texts left out: 2 "
+        "(its estimate is above the cap: 1; GitHub answered null for it: 1).\n"
     )
     read(github, texts[:1]).notice()
-    assert capsys.readouterr().out.endswith("their cleaned source: 0.\n")
+    assert capsys.readouterr().out.endswith("Texts left out: 0.\n")
     # A text above the cap alone sends no request, so GitHub reports no points.
     read(GitHubOfRenderings(), texts[1:2]).notice()
     assert "lowest remaining points: none reported." in capsys.readouterr().out

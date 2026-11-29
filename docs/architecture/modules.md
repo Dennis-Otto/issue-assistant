@@ -27,7 +27,7 @@ The code is the package `issue_assistant/`, of the standard library alone ([deci
 | `issue_assistant/settings.py` | `labels.toml`, `config.toml` and `findings.toml`, read and checked |
 | `issue_assistant/fixture.py` | An issue or a discussion from a file, for the canary, the Workflow test and for trying a prompt |
 | `issue_assistant/rest_shapes.py` | GraphQL's answers in the form of the REST API: issues, authors, comments and discussions |
-| `issue_assistant/renderings.py` | GitHub's renderings of texts, read by their numbers in a second step (#521): `rendering_estimate`, which weighs what a text may render to, and `read_renderings`, which packs the requests within their budget, splits a request that fails in halves and stops at the limits of a command, for the reading `rendered` |
+| `issue_assistant/renderings.py` | GitHub's renderings of texts, read by their numbers in a second step (#521): `rendering_estimate`, which weighs what a text may render to, and `read_renderings`, which packs the requests within their budget, those of the texts of the task first and apart, splits a request that fails in halves and stops at the limits of a command, for the reading `rendered` |
 | `issue_assistant/github.py` | The class `GitHub`: every request, through `gh` |
 | `issue_assistant/markup.py` | The HTML of an issue as GitHub reads it: the blocks and paragraphs that hold a tag, a comment, an instruction, a declaration or a section of CDATA, and how far each reaches |
 | `issue_assistant/comment_ends.py` | Where an HTML comment ends for GitHub: at its `-->`, or not before the end of the text where a block of another kind may end before it, where GitHub's HTML parser ends it before CommonMark does and a tag may follow, or where CommonMark may read its `<!--` as text and a part that the page hides may start before the `-->` |
@@ -39,7 +39,7 @@ The code is the package `issue_assistant/`, of the standard library alone ([deci
 | `issue_assistant/converter.py` | `markdown_of`: the Markdown that the AI is to read, made from GitHub's own HTML of a text by a closed list of what GitHub writes, with what it took out by kind; way D of #488 (#520), which the readers take on the reading `rendered` |
 | `issue_assistant/cleaning.py` | The cleaning of what the engine wrote: `sanitize`, `plain` and the links to files |
 | `issue_assistant/issues.py` | Who wrote an issue or a comment, the marks of the assistant, the issue forms and the commands in a comment |
-| `issue_assistant/reading.py` | The experimental switch `reading` (#521): `cleaned`, the texts from their sources as before, or `rendered`, the converter's Markdown of GitHub's rendering of each text, by `TextReader`, which reads them within the limits of a command and gives each reader its text or none |
+| `issue_assistant/reading.py` | The experimental switch `reading` (#521): `cleaned`, the texts from their sources as before, or `rendered`, the converter's Markdown of GitHub's rendering of each text, by `TextReader`, which reads them within the limits of a command and gives each reader its text, none for its cleaned source, or `LeftOut` for a text without a rendering, whose note takes its place; `LeftOutTask` has the AI skip a run whose own text is left out |
 | `issue_assistant/answer.py` | The schema of the answer, `validate` and `parse_answer` |
 | `issue_assistant/comments.py` | The `render_*` functions of the comments, in the language of the reporter |
 | `issue_assistant/applying.py` | `apply_answer`: the labels, the comment, the owners and the first answer to a discussion |

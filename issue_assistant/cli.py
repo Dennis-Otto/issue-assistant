@@ -68,7 +68,13 @@ from .learning import plural
 from .paired_runs import evaluate_paired
 from .pairing import PAIRED_ARMS, read_paired, render_paired_report
 from .paths import FIREWALL, SETTINGS, TOOL, UPDATES_GUIDE
-from .reading import READING_CLEANED, READING_RENDERED, READING_VARIABLE, READINGS
+from .reading import (
+    READING_CLEANED,
+    READING_RENDERED,
+    READING_VARIABLE,
+    READINGS,
+    LeftOutTask,
+)
 from .running import (
     analyze,
     choose_engine,
@@ -664,6 +670,33 @@ def paired_report_command(files: list[Path], report_file: Path | None) -> int:
     return 0
 
 
+def context_command(
+    github: GitHub, config: Config, arguments: argparse.Namespace, reading: str
+) -> int:
+    """The command context: the folder of the task and its prompts as outputs. On
+    the reading `rendered`, a text of the task without a rendering leaves the
+    outputs empty with a notice, so the AI skips the run and nothing is posted; no
+    failure of a rendering fails the step."""
+    try:
+        written = write_context(
+            github,
+            arguments.issue,
+            arguments.mode,
+            config,
+            event_comment(arguments.issue),
+            instruction_of(inputs_by_hand(arguments.issue), arguments.mode),
+            reading,
+        )
+    except LeftOutTask as left:
+        command("notice", str(left))
+        return 0
+    output("prompt", written["prompt"])
+    output("task", written["task"])
+    output("schema", written["schema"])
+    output("engine-args", written["engine-args"])
+    return 0
+
+
 def issue_command(
     run: CommandRun,
     github: GitHub,
@@ -702,24 +735,17 @@ def issue_command(
     ):
         raise AssistantError(f"{arguments.command} needs an issue and a mode.")
     if arguments.command == "context":
-        written = write_context(
-            github,
-            arguments.issue,
-            arguments.mode,
-            config,
-            event_comment(arguments.issue),
-            instruction_of(inputs_by_hand(arguments.issue), arguments.mode),
-            reading,
-        )
-        output("prompt", written["prompt"])
-        output("task", written["task"])
-        output("schema", written["schema"])
-        output("engine-args", written["engine-args"])
-        return 0
+        return context_command(github, config, arguments, reading)
     if arguments.command == "attachments":
         token = os.environ.get("GH_TOKEN", "")
         count = attachments_command(
-            github, arguments.issue, config.root, token, opens_images(config), reading
+            github,
+            arguments.issue,
+            config.root,
+            token,
+            opens_images(config),
+            reading,
+            event_comment(arguments.issue),
         )
         output("count", str(count))
         return 0

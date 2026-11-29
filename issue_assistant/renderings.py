@@ -5,11 +5,12 @@ GitHub can't carry the renderings: one text that GitHub can't render in time mak
 the whole page fail, and a page can't leave it out (#521). So the sources are read
 as before, and `read_renderings` reads the HTML of each text afterwards by its
 number: `issue(number:)`, windows of the comments of an issue, and
-`discussion(number:)`, in requests that `rendering_estimate` packs. A request that
-fails is split in halves, and a text without a rendering is read from its cleaned
-source, with a reason that the notice counts. The limits of a command bound the
-time, the requests and the points that the renderings take. The readers of
-`reading.py` take them when the switch `reading` says `rendered`.
+`discussion(number:)`, in requests that `rendering_estimate` packs, those of the
+texts of the task first and in a request of their own. A request that fails is
+split in halves, and a text without a rendering is left out, with a reason that the
+notice counts (#585). The limits of a command bound the time, the requests and the
+points that the renderings take. The readers of `reading.py` take them when the
+switch `reading` says `rendered`.
 """
 
 from __future__ import annotations
@@ -81,7 +82,8 @@ CALL_SECONDS = 30.0
 # requests and its counted points. A request counts 1 point, and FAILED_POINTS when
 # it failed or answered after more than SLOW_SECONDS, since the cost that GitHub
 # reports leaves those out. No request goes once the lowest `remaining` that
-# GitHub reported in the command is below RESERVE.
+# GitHub reported in the command is below RESERVE, but those of the texts of the
+# task, which go first.
 ATTACHMENTS_SECONDS = 60.0
 CONTEXT_SECONDS = 180.0
 EVALUATION_SECONDS = 180.0
@@ -100,7 +102,7 @@ COMMENT = "comment"
 DISCUSSION = "discussion"
 ANSWER = "answer"
 
-# Why a text is read from its cleaned source, in the order of the notice.
+# Why a text is left out, in the order of the notice.
 ESTIMATED_TOO_LARGE = "its estimate is above the cap"
 ARRIVED_TOO_LARGE = "its rendering arrived above the cap"
 FAILED = "its request failed"
@@ -319,8 +321,10 @@ class Text:
 
     `number` is that of its issue or discussion, `comment` the REST id of a comment,
     and `hidden` marks a comment that GitHub shows collapsed, which is never asked
-    for. The comments of an issue come together, all of them, in the order of the
-    first step, so that a window knows where it starts.
+    for. `first` marks a text of the task, the issue and the comment that started a
+    follow-up or a reply, whose request goes before all others. The comments of an
+    issue come together, all of them, in the order of the first step, so that a
+    window knows where it starts.
     """
 
     repository: str
@@ -329,6 +333,7 @@ class Text:
     body: str
     comment: str = ""
     hidden: bool = False
+    first: bool = False
 
     @property
     def key(self) -> tuple[str, str, int, str]:
@@ -376,7 +381,7 @@ CONTEXT_RENDERING_LIMITS = Limits(CONTEXT_SECONDS)
 @dataclass
 class Renderings:
     """The HTML of each text that GitHub rendered, why each other text that was
-    meant for a request has none, and the counts of the notice."""
+    meant for a request has none and is left out, and the counts of the notice."""
 
     html: dict[tuple[str, str, int, str], str] = field(default_factory=dict)
     fallbacks: Counter[str] = field(default_factory=Counter)
@@ -392,11 +397,11 @@ class Renderings:
     stopped: str | None = None
 
     def of(self, text: Text) -> str | None:
-        """The rendering of the text; None when it is read from its cleaned source."""
+        """The rendering of the text; None when it has none."""
         return self.html.get(text.key)
 
     def fall(self, key: tuple[str, str, int, str], reason: str) -> None:
-        """The text of `key` is read from its cleaned source, for `reason`."""
+        """The text of `key` is left out, for `reason`."""
         self.reasons[key] = reason
         self.fallbacks[reason] += 1
 
@@ -417,7 +422,7 @@ class Renderings:
 
     def notice(self) -> None:
         """A notice in the log with counts alone, no text: the renderings, the texts
-        read from their cleaned source by reason, and what the requests took."""
+        left out by reason, and what the requests took."""
         if not self.requests and not self.fallbacks:
             return
         reasons = "; ".join(
@@ -431,9 +436,8 @@ class Renderings:
             "notice",
             f"Renderings of GitHub: {len(self.html) - self.held} read{held}; requests: {self.requests}, "
             f"failed: {self.failed}; counted points: {self.points}; seconds: "
-            f"{self.seconds:.1f}; lowest remaining points: {lowest}. Texts read from "
-            f"their cleaned source: {sum(self.fallbacks.values())}"
-            + (f" ({reasons})." if reasons else "."),
+            f"{self.seconds:.1f}; lowest remaining points: {lowest}. Texts left out: "
+            f"{sum(self.fallbacks.values())}" + (f" ({reasons})." if reasons else "."),
         )
 
 
@@ -691,6 +695,8 @@ class Reading:
         self.start = clock()
         self.result = Renderings(lowest=limits.lowest)
         self.stop: str | None = None
+        # Whether RESERVE holds the request back: not one of the texts of the task.
+        self.reserved = True
         # The place of each comment among those of its issue, and the REST id of
         # the comment at each place.
         self.positions: dict[tuple[str, str], int] = {}
@@ -702,11 +708,10 @@ class Reading:
             self.result.fall(text.key, reason)
 
     def planned(self, texts: list[Text]) -> list[list[Text]]:
-        """The requests of the texts, in their order: each of one repository and
-        within the budget of a request, without the texts that aren't asked for."""
-        requests: list[list[Text]] = []
-        current: list[Text] = []
-        size = cells = 0
+        """The requests of the texts: those of the texts of the task first, apart
+        from the others, so that no other text can delay them, then those of the
+        others, each in their order, without the texts that aren't asked for."""
+        asked: list[tuple[Text, Estimate]] = []
         seen: set[RenderingKey] = set()
         for text in texts:
             if text.key in seen:
@@ -722,20 +727,10 @@ class Reading:
             if estimate.size > CAP:
                 self.fall([text], ESTIMATED_TOO_LARGE)
                 continue
-            if current and (
-                text.repository != current[0].repository
-                or size + estimate.size > REQUEST_BYTES
-                or cells + estimate.cells > REQUEST_CELLS
-                or len(current) == REQUEST_TEXTS
-            ):
-                requests.append(current)
-                current, size, cells = [], 0, 0
-            current.append(text)
-            size += estimate.size
-            cells += estimate.cells
-        if current:
-            requests.append(current)
-        return requests
+            asked.append((text, estimate))
+        return packed([pair for pair in asked if pair[0].first]) + packed(
+            [pair for pair in asked if not pair[0].first]
+        )
 
     def stopped(self) -> str | None:
         """Why no request goes any more, once a limit of the command is reached."""
@@ -746,7 +741,7 @@ class Reading:
             result.requests >= limits.requests
             or result.failed >= limits.failures
             or result.points + FAILED_POINTS > limits.points
-            or (result.lowest is not None and result.lowest < RESERVE)
+            or (self.reserved and result.lowest is not None and result.lowest < RESERVE)
         ):
             self.stop = OTHER_LIMIT
         return self.stop
@@ -832,7 +827,7 @@ class Reading:
     def placed(self, request: list[Text]) -> list[Text]:
         """The texts of the request whose windows can start where they start: a
         window after the first comment needs the cursor of the one before it. The
-        others are read from their cleaned source."""
+        others are left out."""
         dropped: set[RenderingKey] = set()
         for window in windows_of(request, self.positions):
             if not window.start:
@@ -841,7 +836,7 @@ class Reading:
             if self.cursor_of(window.repository, window.number, before) is not None:
                 continue
             if self.stopped():
-                # The run counts the rest under the limit; what fell back is counted.
+                # The run counts the rest under the limit; what is left out counts.
                 break
             state = self.cursors[(window.repository, window.number)]
             self.fall(window.texts, FAILED if state.failed else CHANGED)
@@ -867,10 +862,13 @@ class Reading:
     def run(self, texts: list[Text]) -> Renderings:
         """Ask for the renderings of the texts, request by request in their order. A
         request that fails is split in halves in the order of its texts, each sent
-        once, and a text that fails alone is read from its cleaned source."""
+        once, and a text that fails alone is left out. RESERVE holds back no request
+        of the texts of the task, which go first: a command reads them also when
+        other runs used up most of the hour."""
         queue = deque(self.planned(texts))
         while queue:
             request = queue.popleft()
+            self.reserved = not request[0].first
             if not self.stopped():
                 request = self.placed(request)
             if reason := self.stopped():
@@ -892,6 +890,29 @@ class Reading:
                 queue.extendleft([request[half:], request[:half]])
         self.result.stopped = self.stop
         return self.result
+
+
+def packed(asked: list[tuple[Text, Estimate]]) -> list[list[Text]]:
+    """The texts in requests, in their order: each of one repository and within the
+    budget of a request."""
+    requests: list[list[Text]] = []
+    current: list[Text] = []
+    size = cells = 0
+    for text, estimate in asked:
+        if current and (
+            text.repository != current[0].repository
+            or size + estimate.size > REQUEST_BYTES
+            or cells + estimate.cells > REQUEST_CELLS
+            or len(current) == REQUEST_TEXTS
+        ):
+            requests.append(current)
+            current, size, cells = [], 0, 0
+        current.append(text)
+        size += estimate.size
+        cells += estimate.cells
+    if current:
+        requests.append(current)
+    return requests
 
 
 def read_renderings(
