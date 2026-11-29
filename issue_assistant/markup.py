@@ -247,11 +247,23 @@ INLINE_TAG = re.compile(
 )
 # An HTML tag within one line.
 TAG = r"</?[A-Za-z][^>\n]*>"
+# The start of a tag up to its first `>` or up to a comment, outside its quoted
+# values. CommonMark reads no tag with a `<` outside its quoted values, so in a
+# paragraph GitHub starts a comment at the `<!--` of `<x <!-- >`, of the would-be
+# autolink `<https://x/<!--x>` and of the destination `(<https://x/<!--x>)`, and
+# hides up to its `-->` (`gh api markdown`, 2026-11-29); in an HTML block, its HTML
+# parser reads the `<!--` as a part of the tag. Either way the start of the tag goes
+# up to the comment, and the comment goes as well. Where no comment ends after such
+# a `<!--`, the tag goes up to its `>`, as TAG reads it.
+TAG_BEFORE_COMMENT = (
+    r"</?[A-Za-z](?:[^<>=\n]++|=[\t ]*+(?:\"[^\"\n>]*+\"|'[^'\n>]*+')|=|<(?!!--))*+"
+    rf"(?:>|(?={HTML_COMMENT.pattern}))"
+)
 # An HTML comment, or a tag. When no `>` closes a tag on its line, no later tag on
 # that line can close either: the third alternative takes them all in one step, up
 # to the next comment, and strip_html keeps them as they are.
 HTML = re.compile(
-    rf"{HTML_COMMENT.pattern}|{TAG}"
+    rf"{HTML_COMMENT.pattern}|{TAG_BEFORE_COMMENT}|{TAG}"
     r"|(?P<open></?[A-Za-z][^>\n<]*(?:<(?!!--)[^>\n<]*)*)",
     re.DOTALL,
 )

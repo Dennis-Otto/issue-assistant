@@ -1426,7 +1426,8 @@ def test_the_engine_reads_nothing_that_an_html_block_hides(text):
 # Text made of `<!-->` and `<!--->`, the ends of comments, comments that GitHub's
 # HTML parser ends at a `--!>` or a `--->` before CommonMark ends them, and the parts
 # that a page hides and a `-->` may stand in: a quoted value, a definition, a tag
-# over rows and the content of a `video`.
+# over rows and the content of a `video`; and starts of tags that CommonMark reads
+# as none where a `<!--` follows, in which GitHub starts a comment.
 SHORT_COMMENTS = st.lists(
     st.sampled_from(
         [
@@ -1443,6 +1444,8 @@ SHORT_COMMENTS = st.lists(
             "<video>",
             "</video>",
             '[d]: https://example.com "',
+            "<x ",
+            "<https://x/",
             '"',
             "> ",
             "- ",
@@ -1467,6 +1470,12 @@ SHORT_COMMENTS = st.lists(
 @hypothesis.example('x <!-- a --!> <a title="-->Plugh">a</a>')
 @hypothesis.example('x <!-- a ---> <a title="-->Plugh">a</a>')
 @hypothesis.example('--><!-- a --!> <!---><a title="<!-->Plugh')
+# CommonMark reads no tag with a `<` outside its quoted values: GitHub starts a
+# comment in `<x <!-- >` and in `<https://x/<!--x>` (`gh api markdown`, 2026-11-29).
+@hypothesis.example("x <x <!-- > Plugh -->")
+@hypothesis.example("<https://x/<!-- > Plugh -->")
+# In an HTML block, GitHub's HTML parser reads the `<!--` as a part of the tag.
+@hypothesis.example("<!--><x Plugh<!-->")
 @given(SHORT_COMMENTS)
 def test_the_engine_reads_nothing_hidden_after_a_short_comment(text):
     """No `-->` after `<!-->` or `<!--->`, nor one after a `--!>` or a `--->` that
