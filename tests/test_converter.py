@@ -3,7 +3,7 @@ GitHub's own HTML of a text, by a closed list of what GitHub writes.
 
 No reader calls it yet; these tests hold it to what the page shows, on GitHub's HTML
 of recorded texts and of texts rendered for them (tests/fixtures/renderings.json),
-and on the renderings of the texts of the four fixtures of marker words.
+and on the renderings of the texts of the fixtures of marker words.
 """
 
 import json
@@ -809,7 +809,7 @@ def test_each_text_of_marker_words_has_its_rendering():
 
 
 def test_the_markers_read_as_github_shows_them():
-    """On the renderings of the four fixtures of marker words, no word that GitHub
+    """On the renderings of the fixtures of marker words, no word that GitHub
     hides is in the text, but the `alt` of a picture, which the converter keeps
     (#520), and each that it shows is, or the fixture names the rule that takes it
     out."""
@@ -1161,6 +1161,14 @@ def test_a_table_keeps_widest_columns():
             "</div>",
             "```\nzqc\n```",
             {"language of a fence": 1},
+        ),
+        # A drawing counts the words after its language too.
+        (
+            '<pre lang="mermaid" data-meta="zqb" class="notranslate">'
+            '<code class="notranslate">zqc\n</code></pre>',
+            "(the source of a drawing removed: GitHub shows a diagram, a map or a 3D "
+            "model in its place)",
+            {"words after the language of a fence": 1},
         ),
         # The class of highlighting names the language, and `lang` is never read.
         (

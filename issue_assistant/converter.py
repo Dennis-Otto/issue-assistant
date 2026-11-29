@@ -1082,6 +1082,8 @@ class HtmlWalk:
                 found = HIGHLIGHT.fullmatch(one)
                 if found:
                     language = found[1]
+        if "data-meta" in element.attributes:
+            self.hidden("words after the language of a fence", False)
         named = (language or lang).lower()
         if named in DRAWN:
             self.drawing(named)
@@ -1091,8 +1093,6 @@ class HtmlWalk:
                 language = lang
             else:
                 self.hidden("language of a fence", False)
-        if "data-meta" in element.attributes:
-            self.hidden("words after the language of a fence", False)
         children = [child for child in element.children if child != ""]
         inside = element
         if len(children) == 1 and isinstance(children[0], HtmlElement):

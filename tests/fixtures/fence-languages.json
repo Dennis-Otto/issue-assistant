@@ -377,13 +377,13 @@
    "html": "<pre lang=\"#Zqhash\" class=\"notranslate\"><code class=\"notranslate\">x\n</code></pre>"
   },
   {
-   "text": "```Zq​zw\nx\n```",
+   "text": "```Zq\u200bzw\nx\n```",
    "github shows": [],
    "github hides": [
     "Zq",
     "zw"
    ],
-   "html": "<pre lang=\"Zq​zw\" class=\"notranslate\"><code class=\"notranslate\">x\n</code></pre>"
+   "html": "<pre lang=\"Zq\u200bzw\" class=\"notranslate\"><code class=\"notranslate\">x\n</code></pre>"
   },
   {
    "text": "```python Zqafter words\nprint(1)\n```",
@@ -1541,24 +1541,24 @@
    "html": "<div class=\"highlight highlight-source-objc\" dir=\"auto\"><pre class=\"notranslate\">Zcxcn</pre></div>"
   },
   {
-   "text": "```Zhxco­x\nZcxco\n```",
+   "text": "```Zhxco\u00adx\nZcxco\n```",
    "github shows": [
     "Zcxco"
    ],
    "github hides": [
     "Zhxco"
    ],
-   "html": "<pre lang=\"Zhxco­x\" class=\"notranslate\"><code class=\"notranslate\">Zcxco\n</code></pre>"
+   "html": "<pre lang=\"Zhxco\u00adx\" class=\"notranslate\"><code class=\"notranslate\">Zcxco\n</code></pre>"
   },
   {
-   "text": "```Zhxcp﻿x\nZcxcp\n```",
+   "text": "```Zhxcp\ufeffx\nZcxcp\n```",
    "github shows": [
     "Zcxcp"
    ],
    "github hides": [
     "Zhxcp"
    ],
-   "html": "<pre lang=\"Zhxcp﻿x\" class=\"notranslate\"><code class=\"notranslate\">Zcxcp\n</code></pre>"
+   "html": "<pre lang=\"Zhxcp\ufeffx\" class=\"notranslate\"><code class=\"notranslate\">Zcxcp\n</code></pre>"
   },
   {
    "text": "```Zhxcq x\nZcxcq\n```",
