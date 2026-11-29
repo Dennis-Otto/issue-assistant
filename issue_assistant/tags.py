@@ -323,7 +323,8 @@ def long_tags(
             continue
         if kind == "inner":
             assert element is not None  # Only its content holds such a tag.
-            content = element.meets(found)
+            read = max(passed, spans[-1][1] if spans else 0)
+            content = elements.meets(found, read)
             if content is not None:
                 if content < 0:
                     return spans, cut(text, start, element)
@@ -333,10 +334,8 @@ def long_tags(
                 elements.element = None
                 starts = elements.starts(comments, fenced)
                 continue
-            if text[start + 1] in "MmSs":
-                read = max(passed, spans[-1][1] if spans else 0)
-                if elements.opens(found, read):
-                    starts = elements.starts(comments, fenced)
+            if text[start + 1] in "MmSs" and elements.opens(found, read):
+                starts = elements.starts(comments, fenced)
         elif kind in ELEMENT_KINDS:
             opened = bool(open_elements)
             read = max(passed, spans[-1][1] if spans else 0)
@@ -466,6 +465,16 @@ class Elements:
         close(spans, element.start, element.end(), self.hidden.rows)
         return len(text)
 
+    def meets(self, found: re.Match[str], read: int) -> int | None:
+        """Where the content of the element ends at a tag of the names that may end
+        it, as Element.meets and Void.meets read it. `read` is where the last span
+        or comment ends that the reading of the tags passed over."""
+        element = self.element
+        if isinstance(element, Void):
+            return element.meets(found, read)
+        assert element is not None  # Only its content holds such a tag.
+        return element.meets(found)
+
     def opens(self, found: re.Match[str], read: int) -> bool:
         """Whether a tag in the content of a hidden element opens an `<svg>` or a
         `<math>`, which it does as anywhere else, and opens it then."""
@@ -486,6 +495,10 @@ class Elements:
         kind, start, rows = found.lastgroup, found.start(), self.hidden.rows
         foreign = self.foreign
         if self.element is not None:
+            if kind == "hidden" and isinstance(self.element, Void):
+                # A hidden element in what a void element holds, where the `<p>`
+                # is closed, as by a `</p>` before it, opens outside the paragraph.
+                self.element.opens(start, read)
             if kind == "void" and isinstance(self.element, Element):
                 # In the content of a hidden element, which ends at the end of its
                 # paragraph, a void tag hides the rest of the text where the `<p>`
@@ -681,7 +694,7 @@ class Hidden:
         if (
             container is not None
             and container >= 0
-            and (self.blocks.lost(start) or self.closed(start, before, heading))
+            and (self.blocks.lost(start) or self.closed(start, before, heading, start))
         ):
             # A paragraph, a heading or a table whose start tag a tag above it took
             # reaches the parser without its own element, as in a list; and one
@@ -697,17 +710,26 @@ class Hidden:
             element.ruby, element.following = True, text.find("<", opened)
         return element
 
-    def closed(self, start: int, before: int, heading: bool) -> bool:
+    def closed(
+        self, start: int, before: int, heading: bool | None, element: int | None
+    ) -> bool:
         """Whether the `<p>` of the paragraph or the heading that holds a position is
-        closed there, as Closings reads it, where a tag before it in its paragraph
-        may count: an end tag of a name outside PHRASING, or a start tag of one, such
-        as `<div>`, `<hr>` or `<table>` (`gh api markdown`, 2026-11-24)."""
+        closed there, as Closings reads it, read only where a tag before it may
+        count: one not read yet, or one of its paragraph. Such a tag is an end tag of
+        a name outside PHRASING, or a start tag of one, such as `<div>`, `<hr>` or
+        `<table>` (`gh api markdown`, 2026-11-24): before the outermost open `<svg>`
+        or `<math>`, or before a hidden element whose start tag starts at `element`.
+        `heading` says whether its row is a heading, or is None where that is read
+        only when a tag may count. The one place of the question, which Foreign
+        asks as well."""
         closings = self.closings
         assert closings is not None  # Foreign gives it before any element opens.
         paragraph = self.paragraphs.end(start)
-        return (
-            closings.next < start or closings.paragraph == paragraph
-        ) and closings.closed(start, before, paragraph, heading, start)
+        if closings.next >= start and closings.paragraph != paragraph:
+            return False
+        if heading is None:
+            heading = self.heading(start)
+        return closings.closed(start, before, paragraph, heading, element)
 
     def held_end(
         self, found: re.Match[str], held: list[Block]
@@ -1040,13 +1062,10 @@ class Foreign:
                 end = hidden.search.row_end(start)
             elif end < len(text):
                 end = row_before(text, start, end)
-            # Read only where a tag before it may count: one not read yet, or one
-            # of its paragraph. Where the `<p>` is closed, the element ends with
-            # no element around it, since the tag that closed the `<p>` may have
-            # closed those as well, such as a `</p>` inside them.
-            if (
-                closings.next < start or closings.paragraph == paragraph
-            ) and closings.closed(start, before, paragraph, heading):
+            # Where the `<p>` is closed, the element ends with no element around
+            # it, since the tag that closed the `<p>` may have closed those as
+            # well, such as a `</p>` inside them.
+            if hidden.closed(start, before, heading, None):
                 self.lift()
                 return len(text)
         return end if outermost else min(end, self.open[-1][1])
@@ -1128,27 +1147,45 @@ class Void:
     """What a void element holds inside `<svg>` or `<math>`, which the reading of the
     tags is in, as Foreign reads it: from the end of its tag, `start`, to the end tag
     that closes the outermost open element, or to `limit`, the end of the paragraph
-    or the heading that holds it, or of the text."""
+    or the heading that holds it, or of the text, which it becomes where the `<p>`
+    is closed at an element that opens in it (`opens`)."""
 
     __slots__ = ("foreign", "limit", "opened", "start")
 
     def __init__(self, foreign: Foreign, start: int, limit: int) -> None:
         self.foreign, self.start, self.opened, self.limit = foreign, start, start, limit
 
-    def meets(self, found: re.Match[str]) -> int | None:
+    def meets(self, found: re.Match[str], before: int) -> int | None:
         """Where the content ends at a tag of `<svg>` or `<math>`, after the end tag
         that closes the outermost, or None where it goes on. A start tag in it opens
-        an element, whatever holds it."""
+        an element, whatever holds it, as `opens` reads it. `before` is where the
+        last span or comment ends that the reading of the tags passed over."""
         name = found["inner"].lower()
         foreign = self.foreign
         if name[0] != "/":
             tag = INLINE_TAG.match(foreign.text, found.start())
             if tag is None or not closes_itself(tag[0]):
+                self.opens(found.start(), before)
                 foreign.open.append((name, foreign.open[-1][1]))
             return None
         if foreign.end_tag(found, name[1:]) and not foreign.open:
             return found.end() + 1
         return None
+
+    def opens(self, start: int, before: int) -> None:
+        """Lets the content and the open elements run to the end of the text where
+        an `<svg>`, a `<math>` or a hidden element opens in it at a position where
+        the `<p>` of its paragraph is closed, as Closings reads it: a `</p>` in the
+        content, or the end tag of an element around the paragraph, such as a
+        `</div>`, ends the content and the elements on GitHub, and what opens after
+        it is outside the paragraph, whose `</p>` ends nothing, as in `<svg><br></p>
+        <svg><hr>` (`gh api markdown`, 2026-11-29). Which of those end tags close
+        nothing can't be told safely, so each counts."""
+        foreign = self.foreign
+        none = len(foreign.text)
+        if self.limit < none and foreign.hidden.closed(start, before, None, None):
+            foreign.lift()
+            self.limit = none
 
     def end(self) -> int:
         """Where the content ends that no end tag ended: at the end of its paragraph
@@ -1219,7 +1256,7 @@ class Closings:
         before: int,
         paragraph: int,
         heading: bool,
-        hidden: int | None = None,
+        hidden: int | None,
     ) -> bool:
         """Whether the `<p>` of the paragraph or heading that holds a position is
         closed there, where an element is open or opens: `paragraph` is where that
