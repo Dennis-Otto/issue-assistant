@@ -550,6 +550,7 @@ def write_context(
             own,
             elsewhere,
         )
+        counted.reader.taken_notice()
     subject = "discussion" if mode in DISCUSSION_MODES else "issue"
     notice_removed(own, elsewhere, f"{subject} #{number}")
     values = {

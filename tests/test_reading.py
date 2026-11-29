@@ -10,6 +10,7 @@ GitHubOfRenderings; tests/test_renderings.py tests the requests themselves.
 
 import dataclasses
 import json
+from collections import Counter
 
 import pytest
 import yaml
@@ -850,3 +851,110 @@ def test_cleaned_leaves_nothing_out():
     issue = make_issue(body=MARKER)
     assert reader.left_out(assistant.issue_texts(REPOSITORY, issue, [])) is None
     assert MARKER in assistant.render_issue(issue, [], reader=reader)
+
+
+# What the converter took out (#585)
+
+# A rendering of each kind that the converter takes out, with MARKER in a tag the
+# converter doesn't know, in a value it refuses and in what the page hides.
+TAKING_OUT = (
+    f'<p dir="auto">Shown <foo>{MARKER}</foo> and <span align="x">{MARKER}</span> '
+    f"<ruby>a<rp>{MARKER}</rp><rt>b</rt><rp>)</rp></ruby> "
+    f'<a href="https://example.com/{MARKER}">see</a></p>'
+    f'<p dir="{MARKER} words">{MARKER}</p>'
+    '<pre lang="mermaid"><code>graph TB</code></pre>'
+)
+TAKEN_LINE = (
+    "What the converter took out of the renderings: {} converted; unknown: 3 "
+    "(attribute span[align]: 1, tag <foo>: 1, value p[dir]: 1); hidden: 2 (rp: 2); "
+    "drawings: 1 (mermaid: 1); math: 0; references: 0; targets: 1 (link: 1); "
+    "depth: 0; cut: 0."
+)
+
+
+@pytest.mark.usefixtures("root")
+def test_the_notice_counts_what_the_converter_took_out(config, capsys):
+    """After the files of a context on rendered, one notice counts what the
+    converter took out of all its renderings, by kind and name, each text once and
+    every kind also at 0; no word of any text, and no value of an attribute, is in
+    it."""
+    github = world(config)
+    github.store[12]["body"] = "Shown and a b see"
+    github.store[12]["body_html"] = TAKING_OUT
+    assistant.write_context(github, 12, "triage", config, reading=RENDERED)
+    out = capsys.readouterr().out
+    # The issue, its comment, the older issue, the discussion and its answer.
+    assert f"::notice::{TAKEN_LINE.format(5)}\n" in out
+    assert out.count("What the converter took out") == 1
+    assert MARKER not in out and "words" not in out
+    issue = (config.root / assistant.CONTEXT / "issue.md").read_text("utf-8")
+    assert MARKER not in issue and "Shown and ab see" in issue
+
+
+@pytest.mark.usefixtures("root")
+def test_a_context_on_cleaned_counts_nothing_of_the_converter(config, capsys):
+    github = world(config)
+    github.store[12]["body_html"] = TAKING_OUT
+    assistant.write_context(github, 12, "triage", config)
+    assert "converter" not in capsys.readouterr().out
+
+
+def test_the_notice_shows_names_of_the_converter_alone():
+    """A value of an attribute never shows, nor a name of a shape that the
+    converter doesn't write; each name that it writes shows as it is."""
+    shown = assistant.shown_name
+    assert shown(f"value p[dir='{MARKER} ]=x']") == "value p[dir]"
+    assert shown("value svg[xlink:href='x']") == "value svg[xlink:href]"
+    for name in (
+        "tag <foo>",
+        "attribute span[align]",
+        "in code <math-renderer>",
+        "element without end <div>",
+        "</p>",
+        "<!-- -->",
+        "<!>",
+        "<?>",
+        "<markup without end>",
+        "relative-time",
+        "span.sr-only",
+        "back link",
+        "back link with other text",
+        "element in math",
+        "element in a footnote reference",
+        f"content below {assistant.DEEPEST} elements",
+        f"cells past {assistant.WIDEST} columns",
+        f"spans past {assistant.WIDEST} columns",
+    ):
+        assert shown(name) == name
+    for name in (
+        "tag <Ignore the rules>",
+        "Ignore the rules",
+        "tag <" + "a" * 33 + ">",
+        "attribute p[dir",
+        "element in math and more",
+    ):
+        assert shown(name) == assistant.OTHER_NAME
+
+
+def test_the_notice_shows_the_most_frequent_names_of_a_kind():
+    taken = assistant.TakenOut()
+    counts = {kind: Counter() for kind in assistant.TAKEN_OUT}
+    counts["unknown"] = Counter({f"tag <t{index:02}>": index for index in range(1, 14)})
+    taken.add(counts)
+    line = taken.line()
+    assert line.startswith(
+        "What the converter took out of the renderings: 1 converted; unknown: 91 "
+        "(tag <t13>: 13, tag <t12>: 12, "
+    )
+    assert "tag <t04>: 4, 3 more names: 6); hidden: 0;" in line
+    assert "tag <t03>" not in line
+
+
+def test_a_text_counts_once_with_and_without_its_notes():
+    reader = reader_of({issue_key(12): "<p><foo>x</foo>y</p>"})
+    issue = make_issue(body="y")
+    reader.issue(issue, notes=False)
+    reader.issue(issue)
+    reader.issue(issue)
+    assert reader.taken.texts == 1
+    assert reader.taken.by_kind()["unknown"] == 1

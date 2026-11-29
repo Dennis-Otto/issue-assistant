@@ -7,18 +7,20 @@ of #488: after the sources, it reads GitHub's rendering of each text by its numb
 (`markdown_of`). A text without a rendering is left out, and a note of the script
 takes its place (#585): neither its source nor anything cleaned of it reaches the
 AI, its links give no attachment and its words no word of a search. When a text of
-the task itself is left out, the AI skips the run. The discussion assistant stays
-on `cleaned` in this step.
+the task itself is left out, the AI skips the run. A second notice of each command
+counts what the converter took out of the renderings, by kind and name, never a word
+of a text (#585). The discussion assistant stays on `cleaned` in this step.
 """
 
 from __future__ import annotations
 
 import re
 import time
+from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any
 
-from .converter import markdown_of
+from .converter import DEEPEST, TAKEN_OUT, WIDEST, markdown_of
 from .errors import AssistantError
 from .github import GitHub
 from .issues import collapsed
@@ -34,7 +36,7 @@ from .renderings import (
     Text,
     comment_id,
 )
-from .values import login
+from .values import command, login
 
 # The values of the switch, the first the default, and the variable of the
 # environment through which the action hands it to the command line.
@@ -53,6 +55,80 @@ SIGNED_PICTURE = re.compile(
     r"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})"
     r"\.[A-Za-z0-9]{1,16}(?:\?[^\"'\s<>]{0,4096})?"
 )
+
+
+# The names of what the converter took out, as the notice shows them: the converter's
+# own words, with the names of the tags and attributes that GitHub's HTML holds, which
+# GitHub's list of what it keeps decides, and never the value of an attribute, which
+# the author of a text writes. A name of any other shape shows as OTHER_NAME.
+HTML_NAME = r"[a-z][a-z0-9:-]{0,31}"
+ATTRIBUTE_VALUE = re.compile(rf"(value {HTML_NAME}\[{HTML_NAME})=.*\]", re.DOTALL)
+SHOWN_NAME = re.compile(
+    rf"(?:(?:tag |in code |element without end )?<|</){HTML_NAME}>"
+    rf"|(?:attribute|value) {HTML_NAME}\[{HTML_NAME}\]"
+    rf"|{HTML_NAME}(?:\.sr-only)?"
+    r"|<!-- -->|<!>|<\?>|<markup without end>|element in math"
+    r"|element in a footnote reference|back link|back link with other text"
+    rf"|content below {DEEPEST} elements|(?:cells|spans) past {WIDEST} columns"
+)
+OTHER_NAME = "a name of another shape"
+# The names that the notice shows of each kind, the most frequent first.
+MOST_NAMES = 10
+
+
+def shown_name(name: str) -> str:
+    """The name as the notice shows it: without the value of an attribute, and
+    OTHER_NAME for a name of a shape that the converter doesn't write."""
+    valued = ATTRIBUTE_VALUE.fullmatch(name)
+    if valued:
+        name = valued[1] + "]"
+    return name if SHOWN_NAME.fullmatch(name) else OTHER_NAME
+
+
+@dataclass
+class TakenOut:
+    """What the converter took out of the renderings of a command, each text once:
+    how many it converted and, for each kind of TAKEN_OUT, how often each name came,
+    as `shown_name` shows it."""
+
+    texts: int = 0
+    counts: dict[str, Counter[str]] = field(
+        default_factory=lambda: {kind: Counter() for kind in TAKEN_OUT}
+    )
+
+    def add(self, counts: dict[str, Counter[str]]) -> None:
+        """Take in the counts of one more converted text."""
+        self.texts += 1
+        for kind in TAKEN_OUT:
+            for name, count in counts[kind].items():
+                self.counts[kind][shown_name(name)] += count
+
+    def by_kind(self) -> dict[str, int]:
+        """How often each kind of TAKEN_OUT came, all names together."""
+        return {kind: self.counts[kind].total() for kind in TAKEN_OUT}
+
+    def line(self) -> str:
+        """The line of the notice: the texts converted, and each kind with its count
+        and its names, numbers and names alone."""
+        parts = []
+        for kind, total in self.by_kind().items():
+            names = sorted(
+                self.counts[kind].items(), key=lambda item: (-item[1], item[0])
+            )
+            shown = [f"{name}: {count}" for name, count in names[:MOST_NAMES]]
+            rest = names[MOST_NAMES:]
+            if rest:
+                shown.append(
+                    f"{len(rest)} more names: {sum(count for _, count in rest)}"
+                )
+            parts.append(
+                f"{kind}: {total}" + (f" ({', '.join(shown)})" if shown else "")
+            )
+        return (
+            f"What the converter took out of the renderings: {self.texts} converted; "
+            + "; ".join(parts)
+            + "."
+        )
 
 
 def canonical_pictures(html: str) -> str:
@@ -166,6 +242,7 @@ class TextReader:
     limits: Limits = CONTEXT_RENDERING_LIMITS
     renderings: Renderings | None = None
     converted: dict[tuple[RenderingKey, bool], str] = field(default_factory=dict)
+    taken: TakenOut = field(default_factory=TakenOut)
 
     def read(self, github: GitHub, texts: list[Text]) -> None:
         """Ask GitHub for the renderings of the texts; nothing on `cleaned`."""
@@ -183,6 +260,13 @@ class TextReader:
         """The notice of the renderings of the command, with counts alone."""
         if self.renderings is not None:
             self.renderings.notice()
+
+    def taken_notice(self) -> None:
+        """The notice of what the converter took out of the renderings of the
+        command, once its texts are written: counts and names alone, also when it
+        took out nothing; none on `cleaned`."""
+        if self.renderings is not None:
+            command("notice", self.taken.line())
 
     def left_out(self, texts: list[Text]) -> tuple[Text, str] | None:
         """The first of the texts that is left out, with its reason; None when each
@@ -205,6 +289,9 @@ class TextReader:
         if (key, notes) not in self.converted:
             converted = markdown_of(canonical_pictures(html), source, notes)
             self.converted[(key, notes)] = converted.text
+            # With and without its notes, a text takes out the same: it counts once.
+            if (key, not notes) not in self.converted:
+                self.taken.add(converted.counts)
         return self.converted[(key, notes)]
 
     def issue(

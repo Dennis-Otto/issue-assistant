@@ -1108,6 +1108,7 @@ def fetch(
         for item in attachments_of(issue, comments, github.repository, reader)
         if item.kind == "text" or (images and item.kind == "image")
     ]
+    reader.taken_notice()
     folder = root / ATTACHMENTS
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)

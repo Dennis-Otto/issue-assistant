@@ -16,13 +16,14 @@ import json
 import math
 import re
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 from statistics import NormalDist, fmean, stdev
 from typing import Any
 
 from .constants import REPOSITORY_NAME
+from .converter import TAKEN_OUT
 from .engines import DEFAULT_ENGINE, ENGINES, is_model_name
 from .errors import AssistantError
 from .evaluation import SCORED_GROUPS
@@ -93,6 +94,18 @@ NOTICE_TITLES = {
     "collapsed": "Collapsed comments",
     "undownloaded": "Attachments shown and not downloaded",
 }
+# What the converter took out of the renderings of an arm's contexts, by the kinds
+# of TAKEN_OUT.
+TAKEN_TITLES = {
+    "unknown": "Unknown to the converter",
+    "hidden": "Hidden by the page",
+    "drawings": "Drawings, as their note",
+    "math": "Math, as its note",
+    "references": "References that the source doesn't hold",
+    "targets": "Link targets that the source doesn't hold",
+    "depth": "Content below the deepest elements",
+    "cut": "Cut at a limit of length or width",
+}
 # The calls of GitHub that the replays of an arm made.
 CALL_TITLES = {
     "searches": "Searches",
@@ -150,6 +163,10 @@ class ArmReplay:
     # The sums of NOTICE_TITLES, and the calls of CALL_TITLES.
     notices: dict[str, int]
     calls: dict[str, float]
+    # What the converter took out of the texts of its context, by the kinds of
+    # TAKEN_OUT; their names are in the notices of its log, so that the file holds
+    # no name that its reader can't check. A file of before #585 holds none.
+    taken: dict[str, int] = field(default_factory=lambda: dict.fromkeys(TAKEN_OUT, 0))
 
     def right(self, group: str) -> bool:
         """Whether its one choice of a group is among those of people."""
@@ -237,6 +254,7 @@ def arm_json(arm: ArmReplay) -> dict[str, Any]:
         "fallbacks": arm.fallbacks,
         "notices": arm.notices,
         "calls": arm.calls,
+        "taken": arm.taken,
     }
 
 
@@ -316,7 +334,10 @@ def counts(value: object, where: str, keys: Iterable[str]) -> dict[str, int]:
 
 
 def arm_of(value: object, where: str) -> ArmReplay:
-    found = exact_object(value, where, arm_json(EMPTY_ARM))
+    keys = list(arm_json(EMPTY_ARM))
+    if type(value) is dict and "taken" not in value:
+        keys.remove("taken")  # an arm of a file of before #585
+    found = exact_object(value, where, keys)
     choices = exact_object(found["choices"], f"{where}.choices", SCORED_GROUPS)
     pairs: dict[str, tuple[int, int]] = {}
     for group, pair in choices.items():
@@ -345,6 +366,7 @@ def arm_of(value: object, where: str) -> ArmReplay:
             else whole(calls[key], f"{where}.calls.{key}")
             for key in calls
         },
+        counts(found.get("taken", EMPTY_ARM.taken), f"{where}.taken", TAKEN_OUT),
     )
 
 
@@ -949,6 +971,13 @@ def resting_lines(
             "Removed from the texts",
             NOTICE_TITLES,
             arm_sums(samples, arms, lambda arm: arm.notices),
+            arms,
+        ),
+        "",
+        *sums_table(
+            "Taken out by the converter",
+            {kind: TAKEN_TITLES[kind] for kind in TAKEN_OUT},
+            arm_sums(samples, arms, lambda arm: arm.taken),
             arms,
         ),
         "",

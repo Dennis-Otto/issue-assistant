@@ -2448,6 +2448,11 @@ def test_the_order_of_the_arms_turns_with_each_sample():
 
 def test_each_arm_reads_its_own_reading(root, config, github):
     marked(github)
+    # A tag that the converter doesn't know, in the rendering of an older issue.
+    github.store[7] |= {
+        "body": f"Older, {SOURCE_WORD}.",
+        "body_html": f"<p>Older, {RENDERED_WORD}.</p><p><foo>x</foo></p>",
+    }
     engine = ArmsEngine(root, replies(20, times=2))
     _, run, _ = paired(root, config, github, engine, count=1, skip=(21, 22))
     (sample,) = run["samples"]
@@ -2467,6 +2472,9 @@ def test_each_arm_reads_its_own_reading(root, config, github):
     assert arms["A"]["rendered"] == 0
     assert arms["D"]["rendered"] > 0
     assert set(arms["D"]["fallbacks"].values()) == {0}
+    # What the converter took out of D's renderings, by kind (#585).
+    assert arms["A"]["taken"] == dict.fromkeys(assistant.TAKEN_OUT, 0)
+    assert arms["D"]["taken"] == dict.fromkeys(assistant.TAKEN_OUT, 0) | {"unknown": 1}
     # D's search, for words of its own text.
     searches = [call[1] for call in github.calls if call[0] == "SEARCH"]
     assert [SOURCE_WORD.lower() in query.lower() for query in searches] == [
