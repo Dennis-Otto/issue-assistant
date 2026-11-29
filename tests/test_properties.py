@@ -1407,6 +1407,15 @@ HTML_BLOCKS = st.lists(
 @hypothesis.example("<svg><div>\n<div><svg><source>")
 @hypothesis.example("x<svg><br>\n<details><svg><br>")
 @hypothesis.example("]]><svg>\n<details><svg><br>")
+# A row below `- <div>` that the list item doesn't hold is a paragraph's, where
+# `<div<svg>` is the text `<div` and an `<svg>`, and `<x<video>` the text `<x` and a
+# `video` (2026-11-29).
+@hypothesis.example("- <div>\n> <div<svg><source>Plugh")
+@hypothesis.example("- <div>\n<x<video>Plugh")
+@hypothesis.example("> - <div>\n> > <!<svg><br>Plugh")
+@hypothesis.example("[^1]: <div>\n> </<svg><source>Plugh")
+@hypothesis.example("- Zqa\n\n  <div>\n> <div<svg><source>Plugh")
+@hypothesis.example("> - Zqa\n>\n>   <div>\n> > <x<video>Plugh")
 @given(st.one_of(STRUCTURE, HTML_BLOCKS))
 def test_the_engine_reads_nothing_that_an_html_block_hides(text):
     """Nothing after an HTML block that holds a `<!--` that no `-->` follows reaches
@@ -1432,6 +1441,42 @@ def test_the_engine_reads_nothing_that_an_html_block_hides(text):
         or assistant.long_tags(text) != ([], len(text))
         or "Xyzzy" in shown
     )
+
+
+# A row below an HTML block in a list item, a footnote or a quote, which may be one
+# of a paragraph, with a tag or markup that CommonMark reads as text before the
+# start tag of an `svg`, a `math` or a hidden element, and what such an element
+# holds or ends it (2026-11-29).
+INNER_ROWS = st.tuples(
+    st.sampled_from(
+        [
+            "- <div>\n",
+            "1. <p>\n",
+            "* <details>\n",
+            "- a\n\n  <div>\n",
+            "- a\n  > <div>\n",
+            "> - a\n>\n>   <div>\n> ",
+            "[^1]: <div>\n",
+            "> <div>\n",
+            "> > <div>\n> ",
+            "> - <div>\n> ",
+        ]
+    ),
+    st.sampled_from(["", "> ", "# ", "- ", "  ", "   > ", "\t", "\t> ", "x "]),
+    st.sampled_from(["<x", "<div", "</div", "<a href=x", "<x/", "<!", "</"]),
+    st.sampled_from(["<svg>", "<math>", "<video>", "<rp>", " <svg>", "<svg/>"]),
+    st.sampled_from(["<source>", "<br>", "<hr>", "<source/>", ""]),
+    st.sampled_from(["Plugh", "Plugh</svg> x", "Plugh</video> x", "Plugh\nZqy"]),
+).map("".join)
+
+
+@hypothesis.example("> </a>\n<a <video>Plugh")
+@given(INNER_ROWS)
+def test_the_engine_reads_nothing_that_an_element_in_a_tag_below_a_block_hides(text):
+    """What an element hides that a paragraph's reading of a row below an HTML block
+    starts in a tag that the block's reading takes, the engine doesn't read either,
+    as test_the_engine_reads_nothing_that_an_html_block_hides judges it."""
+    test_the_engine_reads_nothing_that_an_html_block_hides.hypothesis.inner_test(text)
 
 
 # Text made of `<!-->` and `<!--->`, the ends of comments, comments that GitHub's

@@ -27,6 +27,7 @@ from .patterns import (
     without_references,
 )
 from .settings import Config
+from .stripping import shown_html, shown_spans, strip_html
 from .structures import (
     DRAWN,
     STOP,
@@ -39,7 +40,6 @@ from .structures import (
     quoted,
     structures_of,
 )
-from .tags import shown_html, shown_spans, strip_html
 
 # Control characters other than tab and line break, which no comment needs: Python
 # takes some of them for spaces, which Markdown doesn't, so they could make the two

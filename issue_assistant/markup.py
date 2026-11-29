@@ -271,6 +271,7 @@ HTML_TAG = re.compile(rf"{TAG}|(?P<open></?[A-Za-z][^>\n]*)")
 HTML_AND_MARKUP = re.compile(f"{ROW_MARKUP}|{HTML.pattern}", re.DOTALL)
 HTML_TAG_AND_MARKUP = re.compile(f"{ROW_MARKUP}|{HTML_TAG.pattern}")
 ROW_END = re.compile(r"(\r\n|\r|\n)")
+ROW_BLANKS = re.compile(r"[ \t]*+")
 # The marks of the quotes and list items that hold a row, before its text.
 CONTAINER = re.compile(r"(?:[ \t]*(?:>|(?:[-+*]|\d{1,9}[.)])(?=[ \t]|$)))*[ \t]*")
 
@@ -1226,6 +1227,16 @@ class Rows:
             self.text.startswith(start, row) for start in self.starts
         )
 
+    def held_as(self, row: int, marks: list[str]) -> bool:
+        """Whether a row starts as a row of each block would, and with each of
+        `marks`, the marks of a block's row, with spaces for those of its list items
+        and footnotes; a tab counts as the columns up to its next stop of four, as
+        CommonMark counts them, so that a tab before `> a` below `- <div>` gives the
+        two columns of the item (`gh api markdown`, 2026-11-29)."""
+        wanted = (*(self.starts or ()), *map(unlisted, marks))
+        head = self.text[row : row + max(map(len, wanted), default=0)].expandtabs(4)
+        return self.starts is not None and all(map(head.startswith, wanted))
+
     def outside(self, row: int) -> tuple[int, bool]:
         """Where the text of a row starts after the marks of the quotes of the
         blocks, and whether the row is outside all of them."""
@@ -1251,10 +1262,15 @@ def quote_marks(text: str, position: int, depth: int) -> tuple[int, int]:
 
 def outdented(text: str, position: int, indent: int) -> bool:
     """Whether the row from a position holds text indented by fewer columns than
-    `indent`, so that it is in no list item that needs that many."""
-    columns = text[position : row_end(text, position)].expandtabs(4)
-    text_of_row = columns.lstrip(" ")
-    return bool(text_of_row) and len(columns) - len(text_of_row) < indent
+    `indent`, so that it is in no list item that needs that many. It reads only the
+    blanks that start the row, so that the many tags of one long row don't each read
+    the whole row."""
+    blanks = ROW_BLANKS.match(text, position)
+    assert blanks is not None  # It matches the empty text.
+    end = blanks.end()
+    return text[end : end + 1] not in ("", "\r", "\n") and (
+        len(blanks[0].expandtabs(4)) < indent
+    )
 
 
 def tag_row(text: str, position: int, stop: int, state: str) -> tuple[int, str]:
@@ -1362,10 +1378,16 @@ def inline_end(text: str, start: int, paragraphs: Paragraphs) -> int | None:
     return found.end() if found.end() <= paragraphs.end(start) else None
 
 
+def unlisted(marks: str) -> str:
+    """The marks of a row with spaces for those of its list items and footnotes, as
+    wide as they are."""
+    return LIST_MARKS.sub(lambda mark: " " * len(mark[0]), marks)
+
+
 def continuation(marks: str) -> str:
     """How a later row of a block starts that the block surely holds: with the marks
     of its quotes, and with spaces for the list items, as wide as their marks."""
-    prefix = LIST_MARKS.sub(lambda mark: " " * len(mark[0]), marks)
+    prefix = unlisted(marks)
     if ">" in marks and not LIST_MARKS.search(marks, marks.rfind(">")):
         return prefix.rstrip(" \t")
     return prefix
