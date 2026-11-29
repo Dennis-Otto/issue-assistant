@@ -1,3 +1,0 @@
-### Features
-
-- `evaluate --paired AAD` (or `AD`) replays each closed issue with today's reading, with it again and with the experimental reading `rendered`, all with the same view of the repository at the moment of the issue, so that a report can tell what the reading changes from what the engine changes by itself. It takes at most 100 issues at random from the pool, in an order that no newly closed issue changes, `--skip` leaves out those of an earlier run, it asks for the renderings once before the first replay and stops when not one text got one, and it writes `NAME-paired.json` after each sample and the report of `paired-report` at the end, with counts alone: a failed replay is named by its kind, never by its message.
