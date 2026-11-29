@@ -4,6 +4,26 @@ All notable changes of the issue assistant. The complete notes of every version,
 
 ## Unreleased
 
+## [1.17.0](https://github.com/Dennis-Otto/issue-assistant/compare/v1.16.0...v1.17.0) (2026-11-29)
+
+
+### Features
+
+* **evaluate:** a paired mode replays each issue with today's reading, again, and with the reading rendered ([#578](https://github.com/Dennis-Otto/issue-assistant/issues/578)) ([cd67639](https://github.com/Dennis-Otto/issue-assistant/commit/cd6763935b79c17fced2e9d3abd1e067f5c24350))
+* **evaluate:** the report of paired replays, from the numbers of their files ([#575](https://github.com/Dennis-Otto/issue-assistant/issues/575)) ([5075e78](https://github.com/Dennis-Otto/issue-assistant/commit/5075e78664a1f1ef64f25cc5ffd9977a829228b7))
+* **evaluate:** the workflow Evaluate makes a paired run and keeps its files ([#580](https://github.com/Dennis-Otto/issue-assistant/issues/580)) ([c3ef217](https://github.com/Dennis-Otto/issue-assistant/commit/c3ef2175bb7b969e7edc81f74150549a98ac259c))
+* **reading:** on rendered, a text without a rendering doesn't reach the AI ([#586](https://github.com/Dennis-Otto/issue-assistant/issues/586)) ([62e3ee7](https://github.com/Dennis-Otto/issue-assistant/commit/62e3ee7bcf3acdb0e490a5512af8ebfbff3ed6e0))
+* **reading:** the Canary reads the renderings of its issue ([#590](https://github.com/Dennis-Otto/issue-assistant/issues/590)) ([39beb2e](https://github.com/Dennis-Otto/issue-assistant/commit/39beb2ef955368af9d922a6ea4f9c129c0a22c4f))
+* **reading:** the notice counts what the converter took out of the renderings ([#588](https://github.com/Dennis-Otto/issue-assistant/issues/588)) ([c97c232](https://github.com/Dennis-Otto/issue-assistant/commit/c97c232e2d593808485392060fa893a1ba62deb1))
+
+
+### Bug fixes
+
+* **context:** the AI no longer reads a comment that starts inside what looks like a tag ([#581](https://github.com/Dennis-Otto/issue-assistant/issues/581)) ([c085120](https://github.com/Dennis-Otto/issue-assistant/commit/c085120655c709b0421cfeb9d8df4dfcbf1e6986))
+* **context:** the AI no longer reads what an `<svg>` of an HTML block right below a paragraph with an open `<svg>` hides ([#584](https://github.com/Dennis-Otto/issue-assistant/issues/584)) ([5bebf72](https://github.com/Dennis-Otto/issue-assistant/commit/5bebf727a579c7b4852e1fef911fae9083c95397))
+* **context:** the AI no longer reads what GitHub hides after a `<!--` that GitHub shows as text ([#582](https://github.com/Dennis-Otto/issue-assistant/issues/582)) ([1312efd](https://github.com/Dennis-Otto/issue-assistant/commit/1312efd9c4ab4785bd016b50cf3b1bde0a58d83f))
+* **context:** the AI no longer reads what GitHub hides after an end tag in what a void tag holds in `<svg>` ([#583](https://github.com/Dennis-Otto/issue-assistant/issues/583)) ([50bf238](https://github.com/Dennis-Otto/issue-assistant/commit/50bf238a551ec01aaa44edde4b35c5d6878a0487))
+
 ## [1.16.0](https://github.com/Dennis-Otto/issue-assistant/compare/v1.15.4...v1.16.0) (2026-11-24)
 
 ### Features
