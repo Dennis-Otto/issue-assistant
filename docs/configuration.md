@@ -53,6 +53,7 @@ backlog_per_run = 20            # open issues that a maintainer's run on the bac
 max_issues = 1000               # closed issues that an analysis reads besides every open one: those that changed last
 max_discussions = 1000          # discussions that an analysis reads: those that changed last
 max_analyzed = 30               # issues analyzed last whose corrections by the maintainers a first analysis learns from; 0: none
+# reading = "cleaned"           # cleaned or rendered, where the input reading of a run names none; the default if left out
 
 [attachments]
 images = true                   # false: the AI sees no image that a reporter attaches, whatever the engine can do
@@ -110,6 +111,8 @@ Each key has the type that it has here. A file that isn't TOML, or a value of an
   <source media="(prefers-color-scheme: dark)" srcset="images/diagrams/what-the-assistant-does-with-a-problem-of-its-settings.dark.svg">
   <img src="images/diagrams/what-the-assistant-does-with-a-problem-of-its-settings.svg" alt="What the assistant does with a problem of its settings: Every command reads labels.toml, config.toml and config.project.toml. A file that isn't TOML stops every command, with the line of the mistake. A value of another type than its key's stops every other command with an error that names the key; check reads the rest with the defaults and names every problem at once. A key that the assistant doesn't know changes nothing, so check fails on it and names the key that was probably meant, while the other commands warn of it and keep the default.">
 </picture>
+
+`[context] reading` chooses how the jobs attachments and analyze, and a local run of `evaluate` without `READING`, read the texts of the issues for the AI (the workflow Evaluate always names its reading with its input): `cleaned` reads their sources as written, and `rendered` reads [GitHub's renderings](security/rendered-reading.md) of them. The input `reading` of a run comes first, then this key, then the default, `cleaned`; no template passes the input, so in a repository this key decides. `check` fails on any other value, such as `reading = "raw"`, and every other command stops on it. The discussion assistant reads `cleaned` whatever the key says. The key serves a repository that owns its `config.toml`. A repository made from the [Repo Blueprint](https://github.com/Dennis-Otto/repo-blueprint) can't set it yet: there, `config.toml` belongs to the blueprint, which writes it anew with each update, and `config.project.toml` takes no reading.
 
 ### `.github/issue-assistant/config.project.toml`
 

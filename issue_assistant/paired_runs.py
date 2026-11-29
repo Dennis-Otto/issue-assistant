@@ -420,8 +420,8 @@ def evaluate_paired(
     a failure of an arm ends the run by its type alone."""
     if reading == READING_RENDERED:
         raise AssistantError(
-            "--paired reads both readings, so it takes no READING=rendered: leave "
-            "READING empty or set it to cleaned."
+            "--paired reads both readings, so it takes no READING=rendered and no "
+            '[context] reading = "rendered": set READING to cleaned.'
         )
     if not 1 <= count <= MOST_PAIRED:
         raise AssistantError(

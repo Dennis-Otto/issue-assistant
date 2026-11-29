@@ -121,16 +121,19 @@ def event_payload(number: int) -> dict[str, Any]:
     return payload
 
 
-def reading_of(mode: str | None) -> str:
-    """The switch `reading` of the run (#521), which the action hands on as READING:
-    `cleaned` without it, and any value but the two an error. A task of the
-    discussions reads `cleaned` in this step, with a notice."""
-    value = os.environ.get(READING_VARIABLE, "") or READING_CLEANED
-    if value not in READINGS:
+def reading_of(mode: str | None, setting: str = "") -> str:
+    """The reading of the run (#521, #585): the input reading, which the action hands
+    on as READING, else `setting`, [context] reading of config.toml, else `cleaned`.
+    Any value of the input but the two is an error; load_config stops on any other
+    value of the setting, and `check` names it. A task of the discussions reads
+    `cleaned` in this step, with a notice."""
+    given = os.environ.get(READING_VARIABLE, "")
+    if given and given not in READINGS:
         raise AssistantError(
             f"The input reading takes {READING_CLEANED} or {READING_RENDERED}, "
-            f"not {value!r}."
+            f"not {given!r}."
         )
+    value = given or setting or READING_CLEANED
     if value == READING_RENDERED and mode in DISCUSSION_MODES:
         command(
             "notice",
@@ -244,8 +247,8 @@ TASK_COMMANDS = ("engine", "attachments", "context", "analyze", "apply", "usage"
 # The commands that read only the checkout, so they run anywhere, also on a computer
 # without GH_REPO; the others, but install and accuracy-page, call GitHub.
 OFFLINE_COMMANDS = ("check", "endpoints", "engine", "analyze", "usage")
-# The commands that read texts for the AI and so take the switch `reading`; every
-# other one reads none and leaves READING alone.
+# The commands that read texts for the AI and so take the reading, from READING or
+# [context] reading; every other one reads none and leaves both alone.
 READING_COMMANDS = ("context", "attachments", "evaluate")
 SCRIPT_OPTIONS: dict[str, dict[str, dict[str, Any]]] = {
     "evaluate": {
@@ -387,11 +390,6 @@ def main(argv: list[str] | None = None) -> int:
             return analyze_command(root, repository, arguments.mode)
         if arguments.command == "usage":
             return usage_command(root, repository, arguments)
-        reading = (
-            reading_of(getattr(arguments, "mode", None))
-            if arguments.command in READING_COMMANDS
-            else READING_CLEANED
-        )
         # evaluate only reads; its engine writes into the checkout alone.
         github = run.github = GitHub(
             repository, dry_run=dry_run or arguments.command == "evaluate"
@@ -400,6 +398,11 @@ def main(argv: list[str] | None = None) -> int:
             # Independent of the settings of the issues.
             return findings_command(github, root, dry_run)
         config = load_config(root, repository)
+        reading = (
+            reading_of(getattr(arguments, "mode", None), config.reading)
+            if arguments.command in READING_COMMANDS
+            else READING_CLEANED
+        )
         if arguments.command == "evaluate":
             return evaluate_command(
                 github, config, root, repository, arguments, reading
