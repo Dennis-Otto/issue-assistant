@@ -35,6 +35,7 @@ from .markup import *
 from .comment_ends import *
 from .spans import *
 from .tags import *
+from .stripping import *
 from .depth import *
 from .code_languages import *
 from .structures import *

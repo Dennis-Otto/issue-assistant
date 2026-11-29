@@ -1,3 +1,0 @@
-### Features
-
-- The new key `reading` of `[context]` in `.github/issue-assistant/config.toml` chooses how the jobs attachments and analyze, and a local run of `evaluate` without `READING`, read the texts of the issues for the AI, `cleaned` or the experimental `rendered`, where the input `reading` of a run names none. The input `reading` of the action and of the reusable workflow is now empty by default, which reads the key, and `cleaned` without it, so nothing changes for a repository that doesn't set it. `check` fails on any other value, and every other command stops on it. The discussion assistant reads `cleaned` whatever the key says, with no notice. A repository made from the Repo Blueprint can't set the key yet, since its `config.toml` belongs to the blueprint.

@@ -1,5 +1,5 @@
 {
- "about": "Texts with an element whose content GitHub keeps and no browser shows, `video`, `rp` and `relative-time`, in a paragraph, a heading, a cell of a table, an HTML block, a quote and a list item, closed, open, closed on a row of its own, self-closed and nested; and with a tag whose quoted value holds a `>`, or which GitHub reads over rows past markup, in each place; made of pieces, with the marker words of each that GitHub's renderer shows and hides (gh api -X POST markdown with mode gfm, as Chrome shows the HTML, 2026-11-21). The content of a <details> counts as shown, as GitHub shows it on a click. Where it is hard to tell, the cleaning takes out a marker that GitHub shows: those are listed. The texts with a `relative-time`, in whose place GitHub's script for the element draws a date from its `datetime` (2026-11-22), count its content as hidden where the date parses, as the element of GitHub draws it; without a `datetime`, with one that doesn't parse, and with a start tag in another case, which the sanitizer drops, the page shows the words, and the cleaning takes them out, on the safe side. Until GitHub's ends of an open element in a list item, a quote or a cell are read, the cleaning takes out the rest of such a text, as for a `video`. A `relative-time` in the alt text of an image has no text of its own here: the page shows no alt text. Each text's `html` is GitHub's rendering of it for the converter of way D (#520), by gh api -X POST markdown with mode gfm and the context Dennis-Otto/issue-assistant, 2026-11-22; `the converter takes out` and `the converter keeps` name the rule of #520 by which the converter differs from what GitHub shows. The texts with `<svg>` and `<math>` (2026-11-22 and 23) are those of a search of their own: GitHub's parser makes no element void inside them, so that a `<br>`, `<hr>`, `<img>` or `<source>` there holds what follows it, of which GitHub writes nothing; the cleaning takes out what any void tag holds there, to the end of the outermost `<svg>` or `<math>`, of its paragraph or heading, or in an HTML block or a list item of the text, and the markers that GitHub shows of it are listed. Their `html` is GitHub's rendering without the context of a repository, but for those of a second search (2026-11-23), with the context: an `<svg>` or `<math>` of a paragraph whose `<p>` a tag before it closes, such as `<div>`, `<hr>`, `</p>` or the end tag of an element around the paragraph, stays open past the paragraph, and a void tag in it hides the rest of the text; with each name of the list of the cleaning, whose tags leave the `<p>` open, the start tags and the end tags that close it, stray end tags, start tags inside the element, the void tag in a later paragraph, the containers, code, escapes, the autolink form and the ends of the element. Where the cleaning can't tell whether a tag closes the `<p>`, as for an end tag that closes nothing, or after the end of an element around it, it takes out the rest: those markers are listed. The texts of a third search (2026-11-23 and 24, with the context, the content of every <details> open) have a tag, an instruction, a declaration, a section of CDATA or `</` without a name that its HTML block ends without its `>`: GitHub's HTML parser reads the start tag of the next block into it, so that a paragraph, a heading or a table there has no element of its own, and an `<svg>`, a `video`, an `rp` or a `relative-time` in it stays open past its end; with the open tags, the markup, the next blocks, the places, the ends and what keeps its element; and a `video`, an `rp` or a `relative-time` after a tag that closes the `<p>` of its paragraph, also in the content of another. Where the cleaning can't tell whether an end closes the element, as an enclosing `</div>` or the end of a quote, it takes out the rest: those markers are listed. The texts of a fourth search (2026-11-29, with the context, the content of every <details> open) have a `</p>` or another end tag of a name outside PHRASING in what a void tag inside `<svg>` or `<math>` holds, followed by an `<svg>`, a `<math>`, a `video`, an `rp` or a `relative-time` in the same paragraph: the end tag closes the `<p>` on GitHub, and what opens after it stays open past the end of the paragraph. Where the cleaning can't tell whether the end tag closed the `<p>`, as in a heading, a cell or a quote, or before a `</svg>`, it takes out the rest: those markers are listed. The heading's own `</h1>` or `</h2>`, also of a setext heading, and a `</table>` in a cell close the element as a `</p>` does; a `</td>` or a `</tr>` in a cell, which GitHub's parser moves out of the table with what follows, and an `<svg>` in a code span after the end tag, count as well.",
+ "about": "Texts with an element whose content GitHub keeps and no browser shows, `video`, `rp` and `relative-time`, in a paragraph, a heading, a cell of a table, an HTML block, a quote and a list item, closed, open, closed on a row of its own, self-closed and nested; and with a tag whose quoted value holds a `>`, or which GitHub reads over rows past markup, in each place; made of pieces, with the marker words of each that GitHub's renderer shows and hides (gh api -X POST markdown with mode gfm, as Chrome shows the HTML, 2026-11-21). The content of a <details> counts as shown, as GitHub shows it on a click. Where it is hard to tell, the cleaning takes out a marker that GitHub shows: those are listed. The texts with a `relative-time`, in whose place GitHub's script for the element draws a date from its `datetime` (2026-11-22), count its content as hidden where the date parses, as the element of GitHub draws it; without a `datetime`, with one that doesn't parse, and with a start tag in another case, which the sanitizer drops, the page shows the words, and the cleaning takes them out, on the safe side. Until GitHub's ends of an open element in a list item, a quote or a cell are read, the cleaning takes out the rest of such a text, as for a `video`. A `relative-time` in the alt text of an image has no text of its own here: the page shows no alt text. Each text's `html` is GitHub's rendering of it for the converter of way D (#520), by gh api -X POST markdown with mode gfm and the context Dennis-Otto/issue-assistant, 2026-11-22; `the converter takes out` and `the converter keeps` name the rule of #520 by which the converter differs from what GitHub shows. The texts with `<svg>` and `<math>` (2026-11-22 and 23) are those of a search of their own: GitHub's parser makes no element void inside them, so that a `<br>`, `<hr>`, `<img>` or `<source>` there holds what follows it, of which GitHub writes nothing; the cleaning takes out what any void tag holds there, to the end of the outermost `<svg>` or `<math>`, of its paragraph or heading, or in an HTML block or a list item of the text, and the markers that GitHub shows of it are listed. Their `html` is GitHub's rendering without the context of a repository, but for those of a second search (2026-11-23), with the context: an `<svg>` or `<math>` of a paragraph whose `<p>` a tag before it closes, such as `<div>`, `<hr>`, `</p>` or the end tag of an element around the paragraph, stays open past the paragraph, and a void tag in it hides the rest of the text; with each name of the list of the cleaning, whose tags leave the `<p>` open, the start tags and the end tags that close it, stray end tags, start tags inside the element, the void tag in a later paragraph, the containers, code, escapes, the autolink form and the ends of the element. Where the cleaning can't tell whether a tag closes the `<p>`, as for an end tag that closes nothing, or after the end of an element around it, it takes out the rest: those markers are listed. The texts of a third search (2026-11-23 and 24, with the context, the content of every <details> open) have a tag, an instruction, a declaration, a section of CDATA or `</` without a name that its HTML block ends without its `>`: GitHub's HTML parser reads the start tag of the next block into it, so that a paragraph, a heading or a table there has no element of its own, and an `<svg>`, a `video`, an `rp` or a `relative-time` in it stays open past its end; with the open tags, the markup, the next blocks, the places, the ends and what keeps its element; and a `video`, an `rp` or a `relative-time` after a tag that closes the `<p>` of its paragraph, also in the content of another. Where the cleaning can't tell whether an end closes the element, as an enclosing `</div>` or the end of a quote, it takes out the rest: those markers are listed. The texts of a fourth search (2026-11-29, with the context, the content of every <details> open) have a `</p>` or another end tag of a name outside PHRASING in what a void tag inside `<svg>` or `<math>` holds, followed by an `<svg>`, a `<math>`, a `video`, an `rp` or a `relative-time` in the same paragraph: the end tag closes the `<p>` on GitHub, and what opens after it stays open past the end of the paragraph. Where the cleaning can't tell whether the end tag closed the `<p>`, as in a heading, a cell or a quote, or before a `</svg>`, it takes out the rest: those markers are listed. The heading's own `</h1>` or `</h2>`, also of a setext heading, and a `</table>` in a cell close the element as a `</p>` does; a `</td>` or a `</tr>` in a cell, which GitHub's parser moves out of the table with what follows, and an `<svg>` in a code span after the end tag, count as well. The texts of a fifth search (2026-11-29, the content of every <details> open) have a row below an HTML block in a list item, a footnote or a quote that the block may hold but that starts a quote, a heading, a table or another item, lacks the indentation of the item or the `>` of the quote, or is indented with a tab, with a tag or markup that CommonMark reads as text before the start tag of an `<svg>`, a `<math>`, a `video`, an `rp` or a `relative-time`, or of a void tag in an open `<svg>`, as `<div<svg><source>` or `<x<video>`: GitHub's HTML parser reads the block's rows as one tag, but such a row is a paragraph's, where the element hides what follows it. Where the cleaning can't tell whether the block holds the row, as below a list in a `<details open>`, a block indented below a list item at the top, a row indented by four columns or a tab in the marks, and where the element runs to the end of the text below a list item or a quote, it takes out the rest: those markers are listed. Their `html` is GitHub's rendering, with the context or without it.",
  "texts": [
   {
    "text": "<ruby>x<rp>zqa</rp><rt>y</rt></ruby>",
@@ -10926,6 +10926,3174 @@
     "zqc"
    ],
    "html": "<p dir=\"auto\"><br></p>zqc<p dir=\"auto\"><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"\"><img style=\"max-width: 100%;\"></a></p>"
+  },
+  {
+   "text": "- <div>\n> <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">&lt;div<source></p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>Zqa\n> Zqb <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">Zqa\n</div></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;div<source></p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n<div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<p dir=\"auto\">&lt;div<source></p>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\nZqb <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<p dir=\"auto\">Zqb &lt;div<source></p>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n# Zqb <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<h1 dir=\"auto\">Zqb &lt;div<source></h1>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n| Zqb <div<svg><source>Plugh | Zqc |\n| - | - |\n| Zqd | Zqe |\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Zqc",
+    "Zqd",
+    "Zqe",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th>Zqb &lt;div<source></th>\n<th>Zqc</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>Zqd</td>\n<td>Zqe</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Zqc",
+    "Zqd",
+    "Zqe",
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n| Zqb | Zqc |\n| - | - |\n| <div<svg><source>Plugh | Zqe |\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Zqc",
+    "Zqe",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th>Zqb</th>\n<th>Zqc</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>&lt;div<source></td>\n<td>Zqe</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Zqe",
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n- Zqb <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n<li>Zqb &lt;div<source></li>\n</ul>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "<div>\n\n- <div>\n> Zqb <div<svg><source>Plugh\n\nXyzzy\n\n</div>\n\nZqt",
+   "github shows": [
+    "Zqb",
+    "Xyzzy",
+    "Zqt"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<div dir=\"auto\">\n<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;div<source></p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>\n</div>\n<p dir=\"auto\">Zqt</p>",
+   "the cleaning takes out": [
+    "Xyzzy",
+    "Zqt"
+   ]
+  },
+  {
+   "text": "<details open>\n<summary>Zqs</summary>\n\n- <div>\n> Zqb <div<svg><source>Plugh\n\nXyzzy\n\n</details>\n\nZqt",
+   "github shows": [
+    "Zqs",
+    "Zqb",
+    "Xyzzy",
+    "Zqt"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<details open=\"\">\n<summary>Zqs</summary>\n<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;div<source></p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>\n</details>\n<p dir=\"auto\">Zqt</p>",
+   "the cleaning takes out": [
+    "Xyzzy",
+    "Zqt"
+   ]
+  },
+  {
+   "text": "> Zqb <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<p dir=\"auto\">Zqb &lt;div<source></p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>"
+  },
+  {
+   "text": "> - <div>\n> > Zqb <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;div<source></p>\n</blockquote>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "> <div>\n<div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<div dir=\"auto\">\n</div></blockquote>\n<p dir=\"auto\">&lt;div<source></p>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "1. <div>\n> Zqb <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ol dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ol>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;div<source></p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <details>\n> Zqb <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<details><summary>Details</summary>\n</details></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;div<source></p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <p>\n> Zqb <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<p dir=\"auto\">\n</p></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;div<source></p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <pre>\n> Zqb <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<pre class=\"notranslate\"></pre></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;div<source></p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "Zqf[^1]\n\n[^1]: <div>\n> Zqb <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqf",
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<p dir=\"auto\">Zqf<sup><a href=\"#user-content-fn-1-78e0486d50768dfcbd5b855283384da4\" id=\"user-content-fnref-1-78e0486d50768dfcbd5b855283384da4\" data-footnote-ref=\"\" aria-describedby=\"footnote-label\">1</a></sup></p>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;div<source></p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>\n<section data-footnotes=\"\" class=\"footnotes\"><h2 id=\"footnote-label\" class=\"sr-only\" dir=\"auto\">Footnotes</h2>\n<ol dir=\"auto\">\n<li id=\"user-content-fn-1-78e0486d50768dfcbd5b855283384da4\">\n<div dir=\"auto\">\n<a href=\"#user-content-fnref-1-78e0486d50768dfcbd5b855283384da4\" data-footnote-backref=\"\" aria-label=\"Back to reference 1\" class=\"data-footnote-backref\">↩</a>\n</div></li>\n</ol>\n</section>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n---\nZqb <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<hr>\n<p dir=\"auto\">Zqb &lt;div<source></p>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n> Zqb <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;x</p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n> Zqb <x<rp>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;x<rp>Plugh</rp></p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n> Zqb <x<relative-time datetime=\"2026-01-01T00:00:00Z\">Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;x<relative-time datetime=\"2026-01-01T00:00:00Z\">Plugh</relative-time></p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n> Zqb <x<math><hr>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;x</p><hr><p></p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n> Zqb <div<svg><br>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;div<br></p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n> Zqb <div <svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;div <source></p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n> Zqb <a href=x<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;a href=x<source></p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n> Zqb <a title='x'<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;a title='x'<source></p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n> Zqb <DIV<SVG><SOURCE>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;DIV<source></p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n> Zqb </div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;/div<source></p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n> Zqb <div<svg><source>Plugh</svg>Zqz\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Zqz",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;div<source>Zqz</p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>"
+  },
+  {
+   "text": "- <div>\n> Zqb <x<video>Plugh</video>Zqz\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Zqz",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;xZqz</p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>"
+  },
+  {
+   "text": "- <div>\n> Zqb <x y=\"<svg>\" <source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;x y=\"\" <source></p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "<div>\n> Zqb <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<div dir=\"auto\">\n&gt; Zqb <source>Plugh\n<p dir=\"auto\">Xyzzy</p></div>"
+  },
+  {
+   "text": "- <div>\n  > Zqb <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n&gt; Zqb <source>Plugh\n</div></li>\n</ul>\n<p dir=\"auto\">Xyzzy</p>"
+  },
+  {
+   "text": "- <div>\n  Zqb <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\nZqb <source>Plugh\n</div></li>\n</ul>\n<p dir=\"auto\">Xyzzy</p>"
+  },
+  {
+   "text": "> <div>\n> Zqb <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<blockquote>\n<div dir=\"auto\">\nZqb <source>Plugh\n</div></blockquote>\n<p dir=\"auto\">Xyzzy</p>"
+  },
+  {
+   "text": ">> <div>\n> > Zqb <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<blockquote>\n<blockquote>\n<div dir=\"auto\">\nZqb <source>Plugh\n</div></blockquote>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>"
+  },
+  {
+   "text": "> - <div>\n>   Zqb <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<blockquote>\n<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\nZqb <source>Plugh\n</div></li>\n</ul>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>"
+  },
+  {
+   "text": "- <div>\n Zqb <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<p dir=\"auto\">Zqb &lt;div<source></p>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "<div>\n<div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<div dir=\"auto\">\n<source>Plugh\n<p dir=\"auto\">Xyzzy</p></div>"
+  },
+  {
+   "text": "- <div>\n   > Zqb <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n &gt; Zqb <source>Plugh\n</div></li>\n</ul>\n<p dir=\"auto\">Xyzzy</p>"
+  },
+  {
+   "text": "- <div>\n\n  Zqb <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n<p dir=\"auto\">Zqb &lt;div<source></p>\n</div></li>\n</ul>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "-   <div>\n  Zqb <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<p dir=\"auto\">Zqb &lt;div<source></p>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n> Zqb <svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb <source></p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n> Zqb <!<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;!<source></p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n> Zqb </<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;/<source></p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n> Zqb <?x<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;?x<source></p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n> Zqb <![CDATA[<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;![CDATA[<source></p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n> Zqb <x\n> Zqm <svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Zqm",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;x<br>\nZqm <source></p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n> Zqb <x title=\"a\n> b\" <svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;x title=\"a<br>\nb\" <source></p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div><x<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\"><source>Plugh\n</div></li>\n</ul>\n<p dir=\"auto\">Xyzzy</p>"
+  },
+  {
+   "text": "- <div>\n> Zqb <x<svg><source>Plugh</svg> Zqz\n> Zqy\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Zqz",
+    "Zqy",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;x<source> Zqz<br>\nZqy</p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>"
+  },
+  {
+   "text": "- <div>\n> Zqb <x<svg> Zqm <source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Zqm",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;x Zqm <source></p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": ">> <div>\n> > Zqb <x y=\"<svg>Zqm\" <source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Zqm"
+   ],
+   "html": "<blockquote>\n<blockquote>\n<div dir=\"auto\">\nZqb Plugh\n</div></blockquote>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>"
+  },
+  {
+   "text": "- <div>\n  Zqb <x y=\"<svg>Zqm\" <source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Zqm"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\nZqb Plugh\n</div></li>\n</ul>\n<p dir=\"auto\">Xyzzy</p>"
+  },
+  {
+   "text": "- <div>\n> Zqb <x y=\"<svg>Zqm\" <source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Zqm",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;x y=\"Zqm\" <source></p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Zqm",
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n> Zqb <x<math><mi>Zqm</mi><hr>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Zqm",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;xZqm</p><hr><p></p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- > <div>\n> Zqb <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<blockquote>\n<div dir=\"auto\">\n</div></blockquote>\n</li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;div<source></p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "2. <div>\n> Zqb <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ol start=\"2\" dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ol>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;div<source></p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "* <div>\n> Zqb <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;div<source></p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n> Zqb <x<VIDEO>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;x</p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n> Zqb <x<video/>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;x</p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n> Zqb <x<svg/><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;x<source>Plugh</p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>"
+  },
+  {
+   "text": "- <div>\n> Zqb <x<svg><source/>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;x<source>Plugh</p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>"
+  },
+  {
+   "text": "- <div>\n> Zqb `<x<svg><source>`Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb <code class=\"notranslate\">&lt;x&lt;svg&gt;&lt;source&gt;</code>Plugh</p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>"
+  },
+  {
+   "text": "- <div>\n> Zqb \\<x<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;x<source></p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n> Zqb <x<svg><source>Plugh\nZqy\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh",
+    "Zqy"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;x<source></p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "<details open>\n- <div>\n> Zqb <x<svg><source>Plugh\n\nXyzzy\n</details>",
+   "github shows": [
+    "Zqb",
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<details open=\"open\"><summary>Details</summary>\n- <div dir=\"auto\">\n&gt; Zqb <source>Plugh\n<p dir=\"auto\">Xyzzy</p>\n</div></details>",
+   "the cleaning takes out": [
+    "Plugh",
+    "Xyzzy"
+   ],
+   "the converter takes out": [
+    "Zqb",
+    "Plugh",
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n- Zqb <x<video>Plugh\n- Zqy\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Zqy",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n<li>Zqb &lt;x</li>\n<li>Zqy</li>\n</ul>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Zqy",
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n> Zqb <x<svg><source>Plugh\n\n| Zqc |\n| - |\n| Zqd |",
+   "github shows": [
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;x<source></p>\n</blockquote>\n<markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th>Zqc</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>Zqd</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>",
+   "the cleaning takes out": [
+    "Zqc",
+    "Zqd"
+   ]
+  },
+  {
+   "text": "- <div>\n> Zqb <x/<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;x/<source></p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n> Zqb </x <math><hr>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;/x </p><hr><p></p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n- <div>\n> Zqb <x<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;x<source></p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n> Zqb <x<svg><source>Plugh <!-- Zqc -->\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh",
+    "Zqc"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb &lt;x<source></p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n> Zqb <x y=\"<svg>\"><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb <source>Plugh</p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>"
+  },
+  {
+   "text": "- <div>\n> Zqb <?x<svg>?><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<ul dir=\"auto\">\n<li>\n<div dir=\"auto\">\n</div></li>\n</ul>\n<blockquote>\n<p dir=\"auto\">Zqb ?&gt;<source>Plugh</p>\n</blockquote>\n<p dir=\"auto\">Xyzzy</p>"
+  },
+  {
+   "text": "- <div>\n> <x<svg>Plugh\n\nXyzzy",
+   "github shows": [
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<ul>\n<li>\n<div>\n</div></li>\n</ul>\n<blockquote>\n<p>&lt;xPlugh</p>\n</blockquote>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "- <div>\n  > <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<ul>\n<li>\n<div>\n&gt; <source>Plugh\n</div></li>\n</ul>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "- <div>\n> <x<rp>Plugh\n\nXyzzy",
+   "github shows": [
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul>\n<li>\n<div>\n</div></li>\n</ul>\n<blockquote>\n<p>&lt;x<rp>Plugh</rp></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- Zqa\n\n  <div>\n> <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqa",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul>\n<li>\n<p>Zqa</p>\n<div>\n</div></li>\n</ul>\n<blockquote>\n<p>&lt;div<source></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n\t> <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<ul>\n<li>\n<div>\n  &gt; <source>Plugh\n</div></li>\n</ul>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "- Zqa\n  <div>\n> <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqa",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul>\n<li>Zqa\n<div>\n</div></li>\n</ul>\n<blockquote>\n<p>&lt;div<source></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- Zqa\n\n  <div>\n<x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqa",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul>\n<li>\n<p>Zqa</p>\n<div>\n</div></li>\n</ul>\n<p>&lt;x<video>Plugh</video></p>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "1. Zqa\n\n   <div>\n# <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqa",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ol>\n<li>\n<p>Zqa</p>\n<div>\n</div></li>\n</ol>\n<h1>&lt;x<video>Plugh</video></h1>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "- Zqa\n\n  <div>\n  > <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqa",
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<ul>\n<li>\n<p>Zqa</p>\n<div>\n&gt; <source>Plugh\n</div></li>\n</ul>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "> - Zqa\n>\n>   <div>\n> > <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqa",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<ul>\n<li>\n<p>Zqa</p>\n<div>\n</div></li>\n</ul>\n<blockquote>\n<p>&lt;x<video>Plugh</video></p>\n</blockquote>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "[^1]: Zqa\n\n    <div>\n> <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Zqa",
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<p>&lt;x<video>Plugh</video></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- Zqa\n  > <div>\n> <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqa",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul>\n<li>Zqa\n<blockquote>\n<div>\n</div></blockquote>\n</li>\n</ul>\n<blockquote>\n<p>&lt;x<video>Plugh</video></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n> <x<math><hr>Plugh\n\nXyzzy",
+   "github shows": [
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul>\n<li>\n<div>\n</div></li>\n</ul>\n<blockquote>\n<p>&lt;x</p><hr><p></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n> <x<video/>Plugh\n\nXyzzy",
+   "github shows": [
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul>\n<li>\n<div>\n</div></li>\n</ul>\n<blockquote>\n<p>&lt;x<video>Plugh</video></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n> </<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul>\n<li>\n<div>\n</div></li>\n</ul>\n<blockquote>\n<p>&lt;/<source></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n> <x\n> Zqm <svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqm",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul>\n<li>\n<div>\n</div></li>\n</ul>\n<blockquote>\n<p>&lt;x<br>\nZqm <source></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n   > <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<ul>\n<li>\n<div>\n &gt; <source>Plugh\n</div></li>\n</ul>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": ">> <div>\n> > <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<blockquote>\n<blockquote>\n<div>\n<source>Plugh\n</div></blockquote>\n</blockquote>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "- <div>\n> <x y=\"<svg>\" <source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul>\n<li>\n<div>\n</div></li>\n</ul>\n<blockquote>\n<p>&lt;x y=\"\" <source></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n> Zqb <x<svg><source>Plugh</svg> Zqz\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Zqz",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul>\n<li>\n<div>\n</div></li>\n</ul>\n<blockquote>\n<p>Zqb &lt;x<source> Zqz</p>\n</blockquote>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "- <div>\n> <div <svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<ul>\n<li>\n<div>\n</div></li>\n</ul>\n<blockquote>\n<div><source>Plugh\n</div></blockquote>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "- <div>\n> <?x<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<ul>\n<li>\n<div>\n</div></li>\n</ul>\n<blockquote>\n<source>Plugh\n</blockquote>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "- <div>\n> <![CDATA[<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<ul>\n<li>\n<div>\n</div></li>\n</ul>\n<blockquote>\n<source>Plugh\n</blockquote>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "<?x<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<source>Plugh\n\nXyzzy"
+  },
+  {
+   "text": "- Zqa\n\n  <div>\n# Zqb <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul>\n<li>\n<p>Zqa</p>\n<div>\n</div></li>\n</ul>\n<h1>Zqb &lt;div<source></h1>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- Zqa\n\n  <div>\n- Zqb <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul>\n<li>\n<p>Zqa</p>\n<div>\n</div></li>\n<li>\n<p>Zqb &lt;x<video>Plugh</video></p>\n</li>\n</ul>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- Zqa\n\n  <div>\n> Zqb <!<svg><br>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul>\n<li>\n<p>Zqa</p>\n<div>\n</div></li>\n</ul>\n<blockquote>\n<p>Zqb &lt;!<br></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- Zqa\n\n  <div>\n| Zqb | Zqc |\n| - | - |\n| <x<math><hr>Plugh | Zqe |",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc",
+    "Zqe"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul>\n<li>\n<p>Zqa</p>\n<div>\n</div></li>\n</ul>\n<markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th>Zqb</th>\n<th>Zqc</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>&lt;x<hr></td>\n<td>Zqe</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>",
+   "the cleaning takes out": [
+    "Zqe"
+   ]
+  },
+  {
+   "text": "[^1]: Zqa\n    <div>\n> <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Zqa",
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<p>&lt;x<video>Plugh</video></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "* Zqa\n\n  <details>\n> <x<rp>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqa",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul>\n<li>\n<p>Zqa</p>\n<details><summary>Details</summary>\n</details></li>\n</ul>\n<blockquote>\n<p>&lt;x<rp>Plugh</rp></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- Zqa\n\n  - Zqb\n\n    <div>\n  > <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul>\n<li>\n<p>Zqa</p>\n<ul>\n<li>\n<p>Zqb</p>\n<div>\n</div></li>\n</ul>\n<blockquote>\n<p>&lt;x<video>Plugh</video></p>\n</blockquote>\n</li>\n</ul>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- Zqa\n\nZqp\n\n  <div>\n> <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqa",
+    "Zqp",
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<ul>\n<li>Zqa</li>\n</ul>\n<p>Zqp</p>\n  <div>\n&gt; <source>Plugh\n<p>Xyzzy</p></div>",
+   "the cleaning takes out": [
+    "Plugh",
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- Zqa\n\n  <div>\n  <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqa",
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<ul>\n<li>\n<p>Zqa</p>\n<div>\nPlugh\n</div></li>\n</ul>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "- Zqa\n\n  <div>\n> Zqb <x<svg><source>Plugh</svg> Zqz\n\nXyzzy",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqz",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul>\n<li>\n<p>Zqa</p>\n<div>\n</div></li>\n</ul>\n<blockquote>\n<p>Zqb &lt;x<source> Zqz</p>\n</blockquote>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "- <div>\n| Zqb | Zqc |\n| - | - |\n| <div<svg><source>Plugh | Zqe |",
+   "github shows": [
+    "Zqb",
+    "Zqc",
+    "Zqe"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul>\n<li>\n<div>\n</div></li>\n</ul>\n<markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th>Zqb</th>\n<th>Zqc</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>&lt;div<source></td>\n<td>Zqe</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>",
+   "the cleaning takes out": [
+    "Zqe"
+   ]
+  },
+  {
+   "text": "> </a>\n<a <video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n\n</blockquote>\n<p>&lt;a <video>Plugh</video></p>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "> <div>\n<a <video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<div>\n</div></blockquote>\n<p>&lt;a <video>Plugh</video></p>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "> <div>\nZqb <x<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<div>\n</div></blockquote>\n<p>Zqb &lt;x<source></p>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "> <div>\n# Zqb <x<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<div>\n</div></blockquote>\n<h1>Zqb &lt;x<source></h1>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "> </a>\n- Zqb <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n\n</blockquote>\n<ul>\n<li>Zqb &lt;x<video>Plugh</video></li>\n</ul>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "> > <div>\n> Zqb <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<blockquote>\n<div>\n</div></blockquote>\n<p>Zqb &lt;x<video>Plugh</video></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n\t<div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<ul>\n<li>\n<div>\n  <source>Plugh\n</div></li>\n</ul>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "- <div>\n\tZqb <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<ul>\n<li>\n<div>\n  Zqb Plugh\n</div></li>\n</ul>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "- <div>\n \t<div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<ul>\n<li>\n<div>\n  <source>Plugh\n</div></li>\n</ul>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "- <div>\n \tZqb <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<ul>\n<li>\n<div>\n  Zqb Plugh\n</div></li>\n</ul>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "1. <div>\n\t<div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<ol>\n<li>\n<div>\n <source>Plugh\n</div></li>\n</ol>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "1. <div>\n\tZqb <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<ol>\n<li>\n<div>\n Zqb Plugh\n</div></li>\n</ol>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "10. <div>\n\t<div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<ol start=\"10\">\n<li>\n<div>\n<source>Plugh\n</div></li>\n</ol>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "10. <div>\n\tZqb <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<ol start=\"10\">\n<li>\n<div>\nZqb Plugh\n</div></li>\n</ol>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "   - <div>\n\t> <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<ul>\n<li>\n<div>\n</div></li>\n</ul>\n<pre class=\"notranslate\"><code class=\"notranslate\">&gt; &lt;div&lt;svg&gt;&lt;source&gt;Plugh\n</code></pre>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Plugh",
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "   - <div>\n\t> Zqb <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<ul>\n<li>\n<div>\n</div></li>\n</ul>\n<pre class=\"notranslate\"><code class=\"notranslate\">&gt; Zqb &lt;x&lt;video&gt;Plugh\n</code></pre>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Plugh",
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- > <div>\n\t> <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<ul>\n<li>\n<blockquote>\n<div>\n<source>Plugh\n</div></blockquote>\n</li>\n</ul>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Plugh",
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- > <div>\n\t> Zqb <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<ul>\n<li>\n<blockquote>\n<div>\nZqb Plugh\n</div></blockquote>\n</li>\n</ul>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Plugh",
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- - <div>\n\t> <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<ul>\n<li>\n<ul>\n<li>\n<div>\n&gt; <source>Plugh\n</div></li>\n</ul>\n</li>\n</ul>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "- - <div>\n\t> Zqb <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<ul>\n<li>\n<ul>\n<li>\n<div>\n&gt; Zqb Plugh\n</div></li>\n</ul>\n</li>\n</ul>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "> - <div>\n>\t<div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<blockquote>\n<ul>\n<li>\n<div>\n<source>Plugh\n</div></li>\n</ul>\n</blockquote>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "> - <div>\n>\tZqb <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<blockquote>\n<ul>\n<li>\n<div>\nZqb Plugh\n</div></li>\n</ul>\n</blockquote>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "- Zqa\n\n  <div>\n\t> <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqa",
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<ul>\n<li>\n<p>Zqa</p>\n<div>\n  &gt; <source>Plugh\n</div></li>\n</ul>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "- Zqa\n\n  <div>\n\t> Zqb <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<ul>\n<li>\n<p>Zqa</p>\n<div>\n  &gt; Zqb Plugh\n</div></li>\n</ul>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "-\t<div>\n  > <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul>\n<li>\n<div>\n</div></li>\n</ul>\n<blockquote>\n<p>&lt;div<source></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "-\t<div>\n  > Zqb <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul>\n<li>\n<div>\n</div></li>\n</ul>\n<blockquote>\n<p>Zqb &lt;x<video>Plugh</video></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "-\t<div>\n\t<div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<ul>\n<li>\n<div>\n<source>Plugh\n</div></li>\n</ul>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Plugh",
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "-\t<div>\n\tZqb <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<ul>\n<li>\n<div>\nZqb Plugh\n</div></li>\n</ul>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Plugh",
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "> <div>\n>\t<div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<blockquote>\n<div>\n  <source>Plugh\n</div></blockquote>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "> <div>\n>\tZqb <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<blockquote>\n<div>\n  Zqb Plugh\n</div></blockquote>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "> </a>\n<div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n\n</blockquote>\n<p>&lt;div<source></p>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "> </a>\nZqb <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n\n</blockquote>\n<p>Zqb &lt;x<video>Plugh</video></p>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "> <div>\nZqb <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<div>\n</div></blockquote>\n<p>Zqb &lt;x<video>Plugh</video></p>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "> <div>\n# <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<div>\n</div></blockquote>\n<h1>&lt;div<source></h1>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "> <div>\n# Zqb <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<div>\n</div></blockquote>\n<h1>Zqb &lt;x<video>Plugh</video></h1>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "> <div>\n- <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<div>\n</div></blockquote>\n<ul>\n<li>&lt;div<source></li>\n</ul>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "> <div>\n- Zqb <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<div>\n</div></blockquote>\n<ul>\n<li>Zqb &lt;x<video>Plugh</video></li>\n</ul>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "> > <div>\n> <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<blockquote>\n<div>\n</div></blockquote>\n<p>&lt;div<source></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "> <details>\n<div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<details><summary>Details</summary>\n</details></blockquote>\n<p>&lt;div<source></p>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "> <details>\nZqb <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<details><summary>Details</summary>\n</details></blockquote>\n<p>Zqb &lt;x<video>Plugh</video></p>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "> <div>\n>\n> <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<div>\n<p>&lt;div<source></p>\n</div></blockquote>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "> <div>\n>\n> Zqb <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<div>\n<p>Zqb &lt;x<video>Plugh</video></p>\n</div></blockquote>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "> - Zqa\n>\n>   <div>\n<div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqa",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<ul>\n<li>\n<p>Zqa</p>\n<div>\n</div></li>\n</ul>\n</blockquote>\n<p>&lt;div<source></p>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "> - Zqa\n>\n>   <div>\nZqb <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<ul>\n<li>\n<p>Zqa</p>\n<div>\n</div></li>\n</ul>\n</blockquote>\n<p>Zqb &lt;x<video>Plugh</video></p>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "> <div>\n    <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<blockquote>\n<div>\n</div></blockquote>\n<pre class=\"notranslate\"><code class=\"notranslate\">&lt;div&lt;svg&gt;&lt;source&gt;Plugh\n</code></pre>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Plugh",
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "> <div>\n    Zqb <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<blockquote>\n<div>\n</div></blockquote>\n<pre class=\"notranslate\"><code class=\"notranslate\">Zqb &lt;x&lt;video&gt;Plugh\n</code></pre>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Plugh",
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- - <div>\n> <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul>\n<li>\n<ul>\n<li>\n<div>\n</div></li>\n</ul>\n</li>\n</ul>\n<blockquote>\n<p>&lt;div<source></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- - <div>\n> Zqb <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul>\n<li>\n<ul>\n<li>\n<div>\n</div></li>\n</ul>\n</li>\n</ul>\n<blockquote>\n<p>Zqb &lt;x<video>Plugh</video></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "+ <div>\n> <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul>\n<li>\n<div>\n</div></li>\n</ul>\n<blockquote>\n<p>&lt;div<source></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "+ <div>\n> Zqb <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul>\n<li>\n<div>\n</div></li>\n</ul>\n<blockquote>\n<p>Zqb &lt;x<video>Plugh</video></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "1) <div>\n> <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ol>\n<li>\n<div>\n</div></li>\n</ol>\n<blockquote>\n<p>&lt;div<source></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "1) <div>\n> Zqb <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ol>\n<li>\n<div>\n</div></li>\n</ol>\n<blockquote>\n<p>Zqb &lt;x<video>Plugh</video></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "> > - <div>\n> > > <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<blockquote>\n<ul>\n<li>\n<div>\n</div></li>\n</ul>\n<blockquote>\n<p>&lt;div<source></p>\n</blockquote>\n</blockquote>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "> > - <div>\n> > > Zqb <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<blockquote>\n<ul>\n<li>\n<div>\n</div></li>\n</ul>\n<blockquote>\n<p>Zqb &lt;x<video>Plugh</video></p>\n</blockquote>\n</blockquote>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- > > <div>\n  > <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul>\n<li>\n<blockquote>\n<blockquote>\n<div>\n</div></blockquote>\n<p>&lt;div<source></p>\n</blockquote>\n</li>\n</ul>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- > > <div>\n  > Zqb <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul>\n<li>\n<blockquote>\n<blockquote>\n<div>\n</div></blockquote>\n<p>Zqb &lt;x<video>Plugh</video></p>\n</blockquote>\n</li>\n</ul>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "* <p>\n> <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul>\n<li>\n<p>\n</p></li>\n</ul>\n<blockquote>\n<p>&lt;div<source></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "* <p>\n> Zqb <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul>\n<li>\n<p>\n</p></li>\n</ul>\n<blockquote>\n<p>Zqb &lt;x<video>Plugh</video></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <?x\n> <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul>\n<li>\n\n</li></ul>\n<blockquote>\n<p>&lt;div<source></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <?x\n> Zqb <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul>\n<li>\n\n</li></ul>\n<blockquote>\n<p>Zqb &lt;x<video>Plugh</video></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <!X y\n> <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul>\n<li>\n\n</li></ul>\n<blockquote>\n<p>&lt;div<source></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <!X y\n> Zqb <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul>\n<li>\n\n</li></ul>\n<blockquote>\n<p>Zqb &lt;x<video>Plugh</video></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <![CDATA[\n> <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul>\n<li>\n\n</li></ul>\n<blockquote>\n<p>&lt;div<source></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <![CDATA[\n> Zqb <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul>\n<li>\n\n</li></ul>\n<blockquote>\n<p>Zqb &lt;x<video>Plugh</video></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <!-- a\n> <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [],
+   "github hides": [
+    "Plugh",
+    "Xyzzy"
+   ],
+   "html": "<ul>\n<li>\n</li></ul>"
+  },
+  {
+   "text": "- <!-- a\n> Zqb <x<video>Plugh\n\nXyzzy",
+   "github shows": [],
+   "github hides": [
+    "Zqb",
+    "Plugh",
+    "Xyzzy"
+   ],
+   "html": "<ul>\n<li>\n</li></ul>"
+  },
+  {
+   "text": "- <script>\n> <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul>\n<li>\n&lt;script&gt;\n</li>\n</ul>\n<blockquote>\n<p>&lt;div<source></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <script>\n> Zqb <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul>\n<li>\n&lt;script&gt;\n</li>\n</ul>\n<blockquote>\n<p>Zqb &lt;x<video>Plugh</video></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <textarea>\n> <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul>\n<li>\n&lt;textarea&gt;\n</li>\n</ul>\n<blockquote>\n<p>&lt;div<source></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <textarea>\n> Zqb <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul>\n<li>\n&lt;textarea&gt;\n</li>\n</ul>\n<blockquote>\n<p>Zqb &lt;x<video>Plugh</video></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n  <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<ul>\n<li>\n<div>\n<source>Plugh\n</div></li>\n</ul>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "- <div>\n  Zqb <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<ul>\n<li>\n<div>\nZqb Plugh\n</div></li>\n</ul>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "1. <div>\n   > <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<ol>\n<li>\n<div>\n&gt; <source>Plugh\n</div></li>\n</ol>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "1. <div>\n   > Zqb <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<ol>\n<li>\n<div>\n&gt; Zqb Plugh\n</div></li>\n</ol>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "> <div>\n> <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<blockquote>\n<div>\n<source>Plugh\n</div></blockquote>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "> <div>\n> Zqb <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<blockquote>\n<div>\nZqb Plugh\n</div></blockquote>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "- Zqa\n\n  <div>\n  <div<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqa",
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<ul>\n<li>\n<p>Zqa</p>\n<div>\n<source>Plugh\n</div></li>\n</ul>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "- Zqa\n\n  <div>\n  Zqb <x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<ul>\n<li>\n<p>Zqa</p>\n<div>\nZqb Plugh\n</div></li>\n</ul>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "> <div>\nZqb <!<svg><br>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<div>\n</div></blockquote>\n<p>Zqb &lt;!<br></p>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "> <div>\nZqb </<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<div>\n</div></blockquote>\n<p>Zqb &lt;/<source></p>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "> <div>\nZqb <?x<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<div>\n</div></blockquote>\n<p>Zqb &lt;?x<source></p>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "> <div>\nZqb <![CDATA[<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<div>\n</div></blockquote>\n<p>Zqb &lt;![CDATA[<source></p>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "> <div>\nZqb <x<math><hr>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<div>\n</div></blockquote>\n<p>Zqb &lt;x</p><hr><p></p>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "> <div>\nZqb <x<rp>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<div>\n</div></blockquote>\n<p>Zqb &lt;x<rp>Plugh</rp></p>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "> <div>\nZqb <a href=x<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<div>\n</div></blockquote>\n<p>Zqb &lt;a href=x<source></p>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "> <div>\nZqb <x<svg><source>Plugh</svg> Zqz\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Zqz",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<div>\n</div></blockquote>\n<p>Zqb &lt;x<source> Zqz</p>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "> <div>\nZqb <x<video>Plugh</video>Zqz\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Zqz",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<div>\n</div></blockquote>\n<p>Zqb &lt;x<video>Plugh</video>Zqz</p>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "> <div>\n`<x<svg><source>`Plugh\n\nXyzzy",
+   "github shows": [
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<blockquote>\n<div>\n</div></blockquote>\n<p><code class=\"notranslate\">&lt;x&lt;svg&gt;&lt;source&gt;</code>Plugh</p>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "> </a>\nZqb <!<svg><br>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n\n</blockquote>\n<p>Zqb &lt;!<br></p>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "> </a>\nZqb </<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n\n</blockquote>\n<p>Zqb &lt;/<source></p>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "> </a>\nZqb <?x<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n\n</blockquote>\n<p>Zqb &lt;?x<source></p>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "> </a>\nZqb <![CDATA[<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n\n</blockquote>\n<p>Zqb &lt;![CDATA[<source></p>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "> </a>\nZqb <x<math><hr>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n\n</blockquote>\n<p>Zqb &lt;x</p><hr><p></p>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "> </a>\nZqb <x<rp>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n\n</blockquote>\n<p>Zqb &lt;x<rp>Plugh</rp></p>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "> </a>\nZqb <a href=x<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n\n</blockquote>\n<p>Zqb &lt;a href=x<source></p>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "> </a>\nZqb <x<svg><source>Plugh</svg> Zqz\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Zqz",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n\n</blockquote>\n<p>Zqb &lt;x<source> Zqz</p>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "> </a>\nZqb <x<video>Plugh</video>Zqz\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Zqz",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n\n</blockquote>\n<p>Zqb &lt;x<video>Plugh</video>Zqz</p>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "> </a>\n`<x<svg><source>`Plugh\n\nXyzzy",
+   "github shows": [
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<blockquote>\n\n</blockquote>\n<p><code class=\"notranslate\">&lt;x&lt;svg&gt;&lt;source&gt;</code>Plugh</p>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "> > <div>\n> Zqb <!<svg><br>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<blockquote>\n<div>\n</div></blockquote>\n<p>Zqb &lt;!<br></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "> > <div>\n> Zqb </<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<blockquote>\n<div>\n</div></blockquote>\n<p>Zqb &lt;/<source></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "> > <div>\n> Zqb <?x<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<blockquote>\n<div>\n</div></blockquote>\n<p>Zqb &lt;?x<source></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "> > <div>\n> Zqb <![CDATA[<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<blockquote>\n<div>\n</div></blockquote>\n<p>Zqb &lt;![CDATA[<source></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "> > <div>\n> Zqb <x<math><hr>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<blockquote>\n<div>\n</div></blockquote>\n<p>Zqb &lt;x</p><hr><p></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "> > <div>\n> Zqb <x<rp>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<blockquote>\n<div>\n</div></blockquote>\n<p>Zqb &lt;x<rp>Plugh</rp></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "> > <div>\n> Zqb <a href=x<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<blockquote>\n<div>\n</div></blockquote>\n<p>Zqb &lt;a href=x<source></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "> > <div>\n> Zqb <x<svg><source>Plugh</svg> Zqz\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Zqz",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<blockquote>\n<div>\n</div></blockquote>\n<p>Zqb &lt;x<source> Zqz</p>\n</blockquote>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "> > <div>\n> Zqb <x<video>Plugh</video>Zqz\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Zqz",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<blockquote>\n<div>\n</div></blockquote>\n<p>Zqb &lt;x<video>Plugh</video>Zqz</p>\n</blockquote>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "> > <div>\n> `<x<svg><source>`Plugh\n\nXyzzy",
+   "github shows": [
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<blockquote>\n<blockquote>\n<div>\n</div></blockquote>\n<p><code class=\"notranslate\">&lt;x&lt;svg&gt;&lt;source&gt;</code>Plugh</p>\n</blockquote>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "[^1]: <div>\nZqb <!<svg><br>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<p>Zqb &lt;!<br></p>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Zqb",
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "[^1]: <div>\nZqb </<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<p>Zqb &lt;/<source></p>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Zqb",
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "[^1]: <div>\nZqb <?x<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<p>Zqb &lt;?x<source></p>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Zqb",
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "[^1]: <div>\nZqb <![CDATA[<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<p>Zqb &lt;![CDATA[<source></p>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Zqb",
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "[^1]: <div>\nZqb <x<math><hr>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<p>Zqb &lt;x</p><hr><p></p>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Zqb",
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "[^1]: <div>\nZqb <x<rp>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<p>Zqb &lt;x<rp>Plugh</rp></p>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Zqb",
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "[^1]: <div>\nZqb <a href=x<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<p>Zqb &lt;a href=x<source></p>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Zqb",
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "[^1]: <div>\nZqb <x<svg><source>Plugh</svg> Zqz\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Zqz",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<p>Zqb &lt;x<source> Zqz</p>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqz"
+   ]
+  },
+  {
+   "text": "[^1]: <div>\nZqb <x<video>Plugh</video>Zqz\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Zqz",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<p>Zqb &lt;x<video>Plugh</video>Zqz</p>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Zqb",
+    "Zqz"
+   ]
+  },
+  {
+   "text": "[^1]: <div>\n`<x<svg><source>`Plugh\n\nXyzzy",
+   "github shows": [
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [],
+   "html": "<p><code class=\"notranslate\">&lt;x&lt;svg&gt;&lt;source&gt;</code>Plugh</p>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Plugh"
+   ]
+  },
+  {
+   "text": "[^1]: Zqa\n\n    <div>\nZqb <!<svg><br>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Zqa",
+    "Plugh"
+   ],
+   "html": "<p>Zqb &lt;!<br></p>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "[^1]: Zqa\n\n    <div>\nZqb </<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Zqa",
+    "Plugh"
+   ],
+   "html": "<p>Zqb &lt;/<source></p>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "[^1]: Zqa\n\n    <div>\nZqb <?x<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Zqa",
+    "Plugh"
+   ],
+   "html": "<p>Zqb &lt;?x<source></p>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "[^1]: Zqa\n\n    <div>\nZqb <![CDATA[<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Zqa",
+    "Plugh"
+   ],
+   "html": "<p>Zqb &lt;![CDATA[<source></p>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "[^1]: Zqa\n\n    <div>\nZqb <x<math><hr>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Zqa",
+    "Plugh"
+   ],
+   "html": "<p>Zqb &lt;x</p><hr><p></p>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "[^1]: Zqa\n\n    <div>\nZqb <x<rp>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Zqa",
+    "Plugh"
+   ],
+   "html": "<p>Zqb &lt;x<rp>Plugh</rp></p>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "[^1]: Zqa\n\n    <div>\nZqb <a href=x<svg><source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Zqa",
+    "Plugh"
+   ],
+   "html": "<p>Zqb &lt;a href=x<source></p>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "[^1]: Zqa\n\n    <div>\nZqb <x<svg><source>Plugh</svg> Zqz\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Zqz",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Zqa",
+    "Plugh"
+   ],
+   "html": "<p>Zqb &lt;x<source> Zqz</p>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "[^1]: Zqa\n\n    <div>\nZqb <x<video>Plugh</video>Zqz\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Zqz",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Zqa",
+    "Plugh"
+   ],
+   "html": "<p>Zqb &lt;x<video>Plugh</video>Zqz</p>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "[^1]: Zqa\n\n    <div>\n`<x<svg><source>`Plugh\n\nXyzzy",
+   "github shows": [
+    "Plugh",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Zqa"
+   ],
+   "html": "<p><code class=\"notranslate\">&lt;x&lt;svg&gt;&lt;source&gt;</code>Plugh</p>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "> <div>\nZqb <x<svg><source>Plugh\nZqy\n\nXyzzy",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh",
+    "Zqy"
+   ],
+   "html": "<blockquote>\n<div>\n</div></blockquote>\n<p>Zqb &lt;x<source></p>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "> <div>\n| Zqb | Zqc |\n| - | - |\n| <x<svg><source>Plugh | Zqe |",
+   "github shows": [
+    "Zqb",
+    "Zqc",
+    "Zqe"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<div>\n</div></blockquote>\n<markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th>Zqb</th>\n<th>Zqc</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>&lt;x<source></td>\n<td>Zqe</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>",
+   "the cleaning takes out": [
+    "Zqe"
+   ]
+  },
+  {
+   "text": "<details open>\n\n> <div>\nZqb <x<video>Plugh\n\nXyzzy\n</details>",
+   "github shows": [
+    "Zqb",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<details open=\"open\"><summary>Details</summary>\n<blockquote>\n<div>\n</div></blockquote>\n<p>Zqb &lt;x<video>Plugh</video></p>\n<p>Xyzzy</p>\n</details>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ],
+   "the converter takes out": [
+    "Zqb",
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "> <div>\n\n<x<video>Plugh\n\nXyzzy",
+   "github shows": [
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<div>\n</div></blockquote>\n<p>&lt;x<video>Plugh</video></p>\n<p>Xyzzy</p>"
+  },
+  {
+   "text": "- <div>\n> <svg> Zqm <x<source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqm",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul>\n<li>\n<div>\n</div></li>\n</ul>\n<blockquote>\n<p> Zqm &lt;x<source></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n> <a b> <svg> Zqm <x<source>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqm",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul>\n<li>\n<div>\n</div></li>\n</ul>\n<blockquote>\n<p>  Zqm &lt;x<source></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "- <div>\n> Zqa <svg></svg> <a b> <svg> Zqm <x<br>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqa",
+    "Zqm",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<ul>\n<li>\n<div>\n</div></li>\n</ul>\n<blockquote>\n<p>Zqa    Zqm &lt;x<br></p>\n</blockquote>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
+  },
+  {
+   "text": "> <div>\nZqa <svg> Zqm <x<hr>Plugh\n\nXyzzy",
+   "github shows": [
+    "Zqa",
+    "Zqm",
+    "Xyzzy"
+   ],
+   "github hides": [
+    "Plugh"
+   ],
+   "html": "<blockquote>\n<div>\n</div></blockquote>\n<p>Zqa  Zqm &lt;x</p><hr><p></p>\n<p>Xyzzy</p>",
+   "the cleaning takes out": [
+    "Xyzzy"
+   ]
   }
  ]
 }
