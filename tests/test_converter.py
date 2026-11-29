@@ -971,6 +971,20 @@ CONVERTER_TEXTS = {
             1_000,
         )
     ],
+    "code spans with addresses": [
+        (
+            '<p dir="auto"><code class="notranslate">'
+            "https://github.com/user-attachments/files/1/b.log</code> x</p>\n",
+            1_000,
+        )
+    ],
+    "links with other text": [
+        (
+            '<p dir="auto"><a href="https://example.com/a" rel="nofollow">'
+            "https://github.com/user-attachments/files/1/c.log</a></p>\n",
+            1_000,
+        )
+    ],
 }
 
 
@@ -1228,6 +1242,16 @@ def test_what_the_page_shows_of_addresses_comes_in_its_order():
         (SHOWN_LOG, False),
         (SHOWN_LOG, False),
     )
+
+
+def test_a_fence_in_a_link_shows_no_address():
+    """A fence that a link holds shows an address that leads elsewhere, as code in a
+    link does. GitHub's renderer closes the link before a `<pre>`, so only HTML of
+    another kind gets here."""
+    html = f'<a href="https://example.com/b"><pre><code>{SHOWN_LOG}\n</code></pre></a>'
+    result = converted(html, "[x](https://example.com/b)")
+    assert SHOWN_LOG in result.text
+    assert not [code for code, link in result.shown if not link]
 
 
 def test_past_the_cut_no_address_is_shown_for_the_attachments():
