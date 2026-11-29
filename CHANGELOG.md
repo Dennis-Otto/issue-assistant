@@ -4,6 +4,13 @@ All notable changes of the issue assistant. The complete notes of every version,
 
 ## Unreleased
 
+## [1.19.0](https://github.com/Dennis-Otto/issue-assistant/compare/v1.18.1...v1.19.0) (2026-11-29)
+
+
+### Features
+
+* **reading:** the AI reads GitHub's renderings by default ([#603](https://github.com/Dennis-Otto/issue-assistant/issues/603)) ([07c9e27](https://github.com/Dennis-Otto/issue-assistant/commit/07c9e2728b86beed0510e2c0684ea2584998205f))
+
 ## [1.18.1](https://github.com/Dennis-Otto/issue-assistant/compare/v1.18.0...v1.18.1) (2026-11-29)
 
 ### Bug fixes
