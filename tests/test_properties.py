@@ -1365,6 +1365,12 @@ HTML_BLOCKS = st.lists(
 @hypothesis.example("</pre><div><svg><br>")
 @hypothesis.example("<video><details><svg><hr>")
 @hypothesis.example("<svg></p><svg><hr>")
+# A `</p>` in what a void tag holds closes the `<p>` as well, and an `<svg>` or a
+# `<video>` after it stays open past the paragraph (2026-11-29).
+@hypothesis.example("<svg><br></p><svg><hr>")
+@hypothesis.example("<svg><hr></p><svg><source>")
+@hypothesis.example("<svg><br></p><video>")
+@hypothesis.example("<div>\n\nx <svg><br></div><svg><hr>")
 @hypothesis.example("x <svg></p><br>\n> <math>")
 @hypothesis.example("<svg></e><source>\n><math")
 @hypothesis.example("</pre><div><svg>\n\n<br>Plugh")

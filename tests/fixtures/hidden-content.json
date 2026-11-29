@@ -1,5 +1,5 @@
 {
- "about": "Texts with an element whose content GitHub keeps and no browser shows, `video`, `rp` and `relative-time`, in a paragraph, a heading, a cell of a table, an HTML block, a quote and a list item, closed, open, closed on a row of its own, self-closed and nested; and with a tag whose quoted value holds a `>`, or which GitHub reads over rows past markup, in each place; made of pieces, with the marker words of each that GitHub's renderer shows and hides (gh api -X POST markdown with mode gfm, as Chrome shows the HTML, 2026-11-21). The content of a <details> counts as shown, as GitHub shows it on a click. Where it is hard to tell, the cleaning takes out a marker that GitHub shows: those are listed. The texts with a `relative-time`, in whose place GitHub's script for the element draws a date from its `datetime` (2026-11-22), count its content as hidden where the date parses, as the element of GitHub draws it; without a `datetime`, with one that doesn't parse, and with a start tag in another case, which the sanitizer drops, the page shows the words, and the cleaning takes them out, on the safe side. Until GitHub's ends of an open element in a list item, a quote or a cell are read, the cleaning takes out the rest of such a text, as for a `video`. A `relative-time` in the alt text of an image has no text of its own here: the page shows no alt text. Each text's `html` is GitHub's rendering of it for the converter of way D (#520), by gh api -X POST markdown with mode gfm and the context Dennis-Otto/issue-assistant, 2026-11-22; `the converter takes out` and `the converter keeps` name the rule of #520 by which the converter differs from what GitHub shows. The texts with `<svg>` and `<math>` (2026-11-22 and 23) are those of a search of their own: GitHub's parser makes no element void inside them, so that a `<br>`, `<hr>`, `<img>` or `<source>` there holds what follows it, of which GitHub writes nothing; the cleaning takes out what any void tag holds there, to the end of the outermost `<svg>` or `<math>`, of its paragraph or heading, or in an HTML block or a list item of the text, and the markers that GitHub shows of it are listed. Their `html` is GitHub's rendering without the context of a repository, but for those of a second search (2026-11-23), with the context: an `<svg>` or `<math>` of a paragraph whose `<p>` a tag before it closes, such as `<div>`, `<hr>`, `</p>` or the end tag of an element around the paragraph, stays open past the paragraph, and a void tag in it hides the rest of the text; with each name of the list of the cleaning, whose tags leave the `<p>` open, the start tags and the end tags that close it, stray end tags, start tags inside the element, the void tag in a later paragraph, the containers, code, escapes, the autolink form and the ends of the element. Where the cleaning can't tell whether a tag closes the `<p>`, as for an end tag that closes nothing, or after the end of an element around it, it takes out the rest: those markers are listed. The texts of a third search (2026-11-23 and 24, with the context, the content of every <details> open) have a tag, an instruction, a declaration, a section of CDATA or `</` without a name that its HTML block ends without its `>`: GitHub's HTML parser reads the start tag of the next block into it, so that a paragraph, a heading or a table there has no element of its own, and an `<svg>`, a `video`, an `rp` or a `relative-time` in it stays open past its end; with the open tags, the markup, the next blocks, the places, the ends and what keeps its element; and a `video`, an `rp` or a `relative-time` after a tag that closes the `<p>` of its paragraph, also in the content of another. Where the cleaning can't tell whether an end closes the element, as an enclosing `</div>` or the end of a quote, it takes out the rest: those markers are listed.",
+ "about": "Texts with an element whose content GitHub keeps and no browser shows, `video`, `rp` and `relative-time`, in a paragraph, a heading, a cell of a table, an HTML block, a quote and a list item, closed, open, closed on a row of its own, self-closed and nested; and with a tag whose quoted value holds a `>`, or which GitHub reads over rows past markup, in each place; made of pieces, with the marker words of each that GitHub's renderer shows and hides (gh api -X POST markdown with mode gfm, as Chrome shows the HTML, 2026-11-21). The content of a <details> counts as shown, as GitHub shows it on a click. Where it is hard to tell, the cleaning takes out a marker that GitHub shows: those are listed. The texts with a `relative-time`, in whose place GitHub's script for the element draws a date from its `datetime` (2026-11-22), count its content as hidden where the date parses, as the element of GitHub draws it; without a `datetime`, with one that doesn't parse, and with a start tag in another case, which the sanitizer drops, the page shows the words, and the cleaning takes them out, on the safe side. Until GitHub's ends of an open element in a list item, a quote or a cell are read, the cleaning takes out the rest of such a text, as for a `video`. A `relative-time` in the alt text of an image has no text of its own here: the page shows no alt text. Each text's `html` is GitHub's rendering of it for the converter of way D (#520), by gh api -X POST markdown with mode gfm and the context Dennis-Otto/issue-assistant, 2026-11-22; `the converter takes out` and `the converter keeps` name the rule of #520 by which the converter differs from what GitHub shows. The texts with `<svg>` and `<math>` (2026-11-22 and 23) are those of a search of their own: GitHub's parser makes no element void inside them, so that a `<br>`, `<hr>`, `<img>` or `<source>` there holds what follows it, of which GitHub writes nothing; the cleaning takes out what any void tag holds there, to the end of the outermost `<svg>` or `<math>`, of its paragraph or heading, or in an HTML block or a list item of the text, and the markers that GitHub shows of it are listed. Their `html` is GitHub's rendering without the context of a repository, but for those of a second search (2026-11-23), with the context: an `<svg>` or `<math>` of a paragraph whose `<p>` a tag before it closes, such as `<div>`, `<hr>`, `</p>` or the end tag of an element around the paragraph, stays open past the paragraph, and a void tag in it hides the rest of the text; with each name of the list of the cleaning, whose tags leave the `<p>` open, the start tags and the end tags that close it, stray end tags, start tags inside the element, the void tag in a later paragraph, the containers, code, escapes, the autolink form and the ends of the element. Where the cleaning can't tell whether a tag closes the `<p>`, as for an end tag that closes nothing, or after the end of an element around it, it takes out the rest: those markers are listed. The texts of a third search (2026-11-23 and 24, with the context, the content of every <details> open) have a tag, an instruction, a declaration, a section of CDATA or `</` without a name that its HTML block ends without its `>`: GitHub's HTML parser reads the start tag of the next block into it, so that a paragraph, a heading or a table there has no element of its own, and an `<svg>`, a `video`, an `rp` or a `relative-time` in it stays open past its end; with the open tags, the markup, the next blocks, the places, the ends and what keeps its element; and a `video`, an `rp` or a `relative-time` after a tag that closes the `<p>` of its paragraph, also in the content of another. Where the cleaning can't tell whether an end closes the element, as an enclosing `</div>` or the end of a quote, it takes out the rest: those markers are listed. The texts of a fourth search (2026-11-29, with the context, the content of every <details> open) have a `</p>` or another end tag of a name outside PHRASING in what a void tag inside `<svg>` or `<math>` holds, followed by an `<svg>`, a `<math>`, a `video`, an `rp` or a `relative-time` in the same paragraph: the end tag closes the `<p>` on GitHub, and what opens after it stays open past the end of the paragraph. Where the cleaning can't tell whether the end tag closed the `<p>`, as in a heading, a cell or a quote, or before a `</svg>`, it takes out the rest: those markers are listed. The heading's own `</h1>` or `</h2>`, also of a setext heading, and a `</table>` in a cell close the element as a `</p>` does; a `</td>` or a `</tr>` in a cell, which GitHub's parser moves out of the table with what follows, and an `<svg>` in a code span after the end tag, count as well.",
  "texts": [
   {
    "text": "<ruby>x<rp>zqa</rp><rt>y</rt></ruby>",
@@ -9723,6 +9723,1209 @@
     "zqb"
    ],
    "html": "<div dir=\"auto\">zqa\n<p dir=\"auto\"></p>\n<p dir=\"auto\">zqd</p></div>"
+  },
+  {
+   "text": "<svg><br>zqb</p>zqc<svg><hr>zqd\n\nzqe",
+   "github shows": [
+    "zqc"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd",
+    "zqe"
+   ],
+   "the cleaning takes out": [
+    "zqc"
+   ],
+   "html": "<p dir=\"auto\"><br></p>zqc<hr>"
+  },
+  {
+   "text": "zqa <svg><br>zqb</p>zqc<svg><hr>zqd\n\nzqe",
+   "github shows": [
+    "zqa",
+    "zqc"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd",
+    "zqe"
+   ],
+   "the cleaning takes out": [
+    "zqc"
+   ],
+   "html": "<p dir=\"auto\">zqa <br></p>zqc<hr>"
+  },
+  {
+   "text": "> zqa <svg><br>zqb</p>zqc<svg><hr>zqd\n\nzqe",
+   "github shows": [
+    "zqa",
+    "zqc",
+    "zqe"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd"
+   ],
+   "the cleaning takes out": [
+    "zqc",
+    "zqe"
+   ],
+   "html": "<blockquote>\n<p dir=\"auto\">zqa <br></p>zqc<hr></blockquote>\n<p dir=\"auto\">zqe</p>"
+  },
+  {
+   "text": "> zqa <svg><br>zqb</p>zqc<svg><hr>zqd\n>\n> zqq\n\nzqe",
+   "github shows": [
+    "zqa",
+    "zqc",
+    "zqe"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd",
+    "zqq"
+   ],
+   "the cleaning takes out": [
+    "zqc",
+    "zqe"
+   ],
+   "html": "<blockquote>\n<p dir=\"auto\">zqa <br></p>zqc<hr></blockquote>\n<p dir=\"auto\">zqe</p>"
+  },
+  {
+   "text": "- zqa <svg><br>zqb</p>zqc<svg><hr>zqd\n\nzqe",
+   "github shows": [
+    "zqa",
+    "zqe"
+   ],
+   "github hides": [
+    "zqb",
+    "zqc",
+    "zqd"
+   ],
+   "the cleaning takes out": [
+    "zqe"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>zqa <br></li>\n</ul>\n<p dir=\"auto\">zqe</p>"
+  },
+  {
+   "text": "- zqa <svg><br>zqb</p>zqc<svg><hr>zqd\n\n  zqi\n\nzqe",
+   "github shows": [
+    "zqa",
+    "zqc",
+    "zqe"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd",
+    "zqi"
+   ],
+   "the cleaning takes out": [
+    "zqc",
+    "zqe"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<p dir=\"auto\">zqa <br></p>zqc<hr></li>\n</ul>\n<p dir=\"auto\">zqe</p>"
+  },
+  {
+   "text": "# zqa <svg><br>zqb</p>zqc<svg><hr>zqd\n\nzqe",
+   "github shows": [
+    "zqa",
+    "zqe"
+   ],
+   "github hides": [
+    "zqb",
+    "zqc",
+    "zqd"
+   ],
+   "the cleaning takes out": [
+    "zqe"
+   ],
+   "html": "<h1 dir=\"auto\">zqa <br></h1>\n<p dir=\"auto\">zqe</p>"
+  },
+  {
+   "text": "| zqh |\n| - |\n| zqa <svg><br>zqb</p>zqc<svg><hr>zqd |\n\nzqe",
+   "github shows": [
+    "zqh",
+    "zqa",
+    "zqe"
+   ],
+   "github hides": [
+    "zqb",
+    "zqc",
+    "zqd"
+   ],
+   "the cleaning takes out": [
+    "zqe"
+   ],
+   "html": "<markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th>zqh</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>zqa <br></td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>\n<p dir=\"auto\">zqe</p>"
+  },
+  {
+   "text": "<div>\n\nzqa <svg><br>zqb</p>zqc<svg><hr>zqd\n\nzqe\n\n</div>\n\nzqf",
+   "github shows": [
+    "zqa",
+    "zqc",
+    "zqf"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd",
+    "zqe"
+   ],
+   "the cleaning takes out": [
+    "zqc",
+    "zqf"
+   ],
+   "html": "<div dir=\"auto\">\n<p dir=\"auto\">zqa <br></p>zqc<hr></div>\n<p dir=\"auto\">zqf</p>"
+  },
+  {
+   "text": "<details><summary>zqs</summary>\n\nzqa <svg><br>zqb</p>zqc<svg><hr>zqd\n\nzqe\n\n</details>\n\nzqf",
+   "github shows": [
+    "zqs",
+    "zqa",
+    "zqc",
+    "zqf"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd",
+    "zqe"
+   ],
+   "the cleaning takes out": [
+    "zqc",
+    "zqf"
+   ],
+   "html": "<details><summary>zqs</summary>\n<p dir=\"auto\">zqa <br></p>zqc<hr></details>\n<p dir=\"auto\">zqf</p>"
+  },
+  {
+   "text": "zqa <svg><br>zqb\n</p>zqc\n<svg><hr>zqd\n\nzqe",
+   "github shows": [
+    "zqa",
+    "zqc"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd",
+    "zqe"
+   ],
+   "the cleaning takes out": [
+    "zqc"
+   ],
+   "html": "<p dir=\"auto\">zqa <br></p>\n<p dir=\"auto\"></p>zqc\n<hr>"
+  },
+  {
+   "text": "<svg><br>zqb</p>zqc<math><hr>zqd\n\nzqe",
+   "github shows": [
+    "zqc"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd",
+    "zqe"
+   ],
+   "the cleaning takes out": [
+    "zqc"
+   ],
+   "html": "<p dir=\"auto\"><br></p>zqc<hr>"
+  },
+  {
+   "text": "<math><hr>zqb</p>zqc<math><hr>zqd\n\nzqe",
+   "github shows": [
+    "zqc"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd",
+    "zqe"
+   ],
+   "the cleaning takes out": [
+    "zqc"
+   ],
+   "html": "<p dir=\"auto\"></p><hr><p></p>zqc<hr>"
+  },
+  {
+   "text": "<svg><source>zqb</p>zqc<svg><source>zqd\n\nzqe",
+   "github shows": [
+    "zqc"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd",
+    "zqe"
+   ],
+   "the cleaning takes out": [
+    "zqc"
+   ],
+   "html": "<p dir=\"auto\"><source></p>zqc<source>"
+  },
+  {
+   "text": "<svg><img>zqb</p>zqc<svg><img>zqd\n\nzqe",
+   "github shows": [
+    "zqc"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd",
+    "zqe"
+   ],
+   "the cleaning takes out": [
+    "zqc"
+   ],
+   "html": "<p dir=\"auto\"><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"\"><img style=\"max-width: 100%;\"></a></p>zqc<p dir=\"auto\"><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"\"><img style=\"max-width: 100%;\"></a></p>"
+  },
+  {
+   "text": "<svg><wbr>zqb</p>zqc<svg><wbr>zqd\n\nzqe",
+   "github shows": [
+    "zqb",
+    "zqc",
+    "zqd",
+    "zqe"
+   ],
+   "github hides": [],
+   "the cleaning takes out": [
+    "zqb",
+    "zqc",
+    "zqd",
+    "zqe"
+   ],
+   "html": "<p dir=\"auto\">zqb</p>zqczqd<p dir=\"auto\"></p>\n<p dir=\"auto\">zqe</p>"
+  },
+  {
+   "text": "<SVG><BR>zqb</P>zqc<SVG><HR>zqd\n\nzqe",
+   "github shows": [
+    "zqc"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd",
+    "zqe"
+   ],
+   "the cleaning takes out": [
+    "zqc"
+   ],
+   "html": "<p dir=\"auto\"><br></p>zqc<hr>"
+  },
+  {
+   "text": "<svg><br>zqb</p >zqc<svg><hr>zqd\n\nzqe",
+   "github shows": [
+    "zqc"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd",
+    "zqe"
+   ],
+   "the cleaning takes out": [
+    "zqc"
+   ],
+   "html": "<p dir=\"auto\"><br></p>zqc<hr>"
+  },
+  {
+   "text": "<svg><g><br>zqb</p>zqc<svg><hr>zqd\n\nzqe",
+   "github shows": [
+    "zqc"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd",
+    "zqe"
+   ],
+   "the cleaning takes out": [
+    "zqc"
+   ],
+   "html": "<p dir=\"auto\"><br></p>zqc<hr>"
+  },
+  {
+   "text": "<svg><br>zqb</p>zqc<svg><g><hr>zqd\n\nzqe",
+   "github shows": [
+    "zqc"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd",
+    "zqe"
+   ],
+   "the cleaning takes out": [
+    "zqc"
+   ],
+   "html": "<p dir=\"auto\"><br></p>zqc<hr>"
+  },
+  {
+   "text": "<svg><br>zqb</p>zqc<video>zqd\n\nzqe",
+   "github shows": [
+    "zqc"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd",
+    "zqe"
+   ],
+   "the cleaning takes out": [
+    "zqc"
+   ],
+   "html": "<p dir=\"auto\"><br></p>zqc"
+  },
+  {
+   "text": "<svg><br>zqb</p>zqc<rp>zqd\n\nzqe",
+   "github shows": [
+    "zqc"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd",
+    "zqe"
+   ],
+   "the cleaning takes out": [
+    "zqc"
+   ],
+   "html": "<p dir=\"auto\"><br></p>zqc<rp>zqd<p dir=\"auto\"></p>\n<p dir=\"auto\">zqe</p></rp>"
+  },
+  {
+   "text": "<svg><br>zqb</p>zqc<relative-time datetime=\"2024-01-01T00:00:00Z\">zqd\n\nzqe",
+   "github shows": [
+    "zqc"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd",
+    "zqe"
+   ],
+   "the cleaning takes out": [
+    "zqc"
+   ],
+   "html": "<p dir=\"auto\"><br></p>zqc<relative-time datetime=\"2024-01-01T00:00:00Z\">zqd<p dir=\"auto\"></p>\n<p dir=\"auto\">zqe</p></relative-time>"
+  },
+  {
+   "text": "zqa <svg><br>zqb</p>zqc <video>zqd\n\nzqe",
+   "github shows": [
+    "zqa",
+    "zqc"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd",
+    "zqe"
+   ],
+   "the cleaning takes out": [
+    "zqc"
+   ],
+   "html": "<p dir=\"auto\">zqa <br></p>zqc "
+  },
+  {
+   "text": "<svg><br>zqb</div>zqc<svg><hr>zqd\n\nzqe",
+   "github shows": [
+    "zqe"
+   ],
+   "github hides": [
+    "zqb",
+    "zqc",
+    "zqd"
+   ],
+   "the cleaning takes out": [
+    "zqe"
+   ],
+   "html": "<p dir=\"auto\"><br></p>\n<p dir=\"auto\">zqe</p>"
+  },
+  {
+   "text": "<div>\n\nzqa <svg><br>zqb</div>zqc<svg><hr>zqd\n\nzqe",
+   "github shows": [
+    "zqa",
+    "zqc"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd",
+    "zqe"
+   ],
+   "the cleaning takes out": [
+    "zqc"
+   ],
+   "html": "<div dir=\"auto\">\n<p dir=\"auto\">zqa <br></p></div>zqc<hr>"
+  },
+  {
+   "text": "<svg><br>zqb</h1>zqc<svg><hr>zqd\n\nzqe",
+   "github shows": [
+    "zqe"
+   ],
+   "github hides": [
+    "zqb",
+    "zqc",
+    "zqd"
+   ],
+   "the cleaning takes out": [
+    "zqe"
+   ],
+   "html": "<p dir=\"auto\"><br></p>\n<p dir=\"auto\">zqe</p>"
+  },
+  {
+   "text": "- zqa <svg><br>zqb</li>zqc<svg><hr>zqd\n\nzqe",
+   "github shows": [
+    "zqa",
+    "zqc",
+    "zqe"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd"
+   ],
+   "the cleaning takes out": [
+    "zqc",
+    "zqe"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>zqa <br></li>zqc<hr></ul>\n<p dir=\"auto\">zqe</p>"
+  },
+  {
+   "text": "<svg><br>zqb</b>zqc<svg><hr>zqd\n\nzqe",
+   "github shows": [
+    "zqe"
+   ],
+   "github hides": [
+    "zqb",
+    "zqc",
+    "zqd"
+   ],
+   "html": "<p dir=\"auto\"><br></p>\n<p dir=\"auto\">zqe</p>"
+  },
+  {
+   "text": "<svg><br>zqb</br>zqc<svg><hr>zqd\n\nzqe",
+   "github shows": [
+    "zqc",
+    "zqe"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd"
+   ],
+   "the cleaning takes out": [
+    "zqc"
+   ],
+   "html": "<p dir=\"auto\"><br>zqc</p><hr><p></p>\n<p dir=\"auto\">zqe</p>"
+  },
+  {
+   "text": "<svg><br>zqb`</p>`zqc<svg><hr>zqd\n\nzqe",
+   "github shows": [
+    "zqe"
+   ],
+   "github hides": [
+    "zqb",
+    "zqc",
+    "zqd"
+   ],
+   "html": "<p dir=\"auto\"><br></p>\n<p dir=\"auto\">zqe</p>"
+  },
+  {
+   "text": "<svg><br>zqb\\</p>zqc<svg><hr>zqd\n\nzqe",
+   "github shows": [
+    "zqe"
+   ],
+   "github hides": [
+    "zqb",
+    "zqc",
+    "zqd"
+   ],
+   "html": "<p dir=\"auto\"><br></p>\n<p dir=\"auto\">zqe</p>"
+  },
+  {
+   "text": "<svg><br>zqb</p>zqc<svg><hr>zqd</svg>zqg\n\nzqe",
+   "github shows": [
+    "zqc",
+    "zqg",
+    "zqe"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd"
+   ],
+   "the cleaning takes out": [
+    "zqc",
+    "zqg",
+    "zqe"
+   ],
+   "html": "<p dir=\"auto\"><br></p>zqc<hr>zqg<p dir=\"auto\"></p>\n<p dir=\"auto\">zqe</p>"
+  },
+  {
+   "text": "<svg><br>zqb</p>zqc<svg/><hr>zqd\n\nzqe",
+   "github shows": [
+    "zqc",
+    "zqd",
+    "zqe"
+   ],
+   "github hides": [
+    "zqb"
+   ],
+   "the cleaning takes out": [
+    "zqc",
+    "zqd"
+   ],
+   "html": "<p dir=\"auto\"><br></p>zqc<hr>zqd<p dir=\"auto\"></p>\n<p dir=\"auto\">zqe</p>"
+  },
+  {
+   "text": "<svg><br>zqb</p>zqc\n\nzqe",
+   "github shows": [
+    "zqc",
+    "zqe"
+   ],
+   "github hides": [
+    "zqb"
+   ],
+   "the cleaning takes out": [
+    "zqc"
+   ],
+   "html": "<p dir=\"auto\"><br></p>zqc<p dir=\"auto\"></p>\n<p dir=\"auto\">zqe</p>"
+  },
+  {
+   "text": "<svg><br>zqb</p>zqc<br>zqd\n\nzqe",
+   "github shows": [
+    "zqc",
+    "zqd",
+    "zqe"
+   ],
+   "github hides": [
+    "zqb"
+   ],
+   "the cleaning takes out": [
+    "zqc",
+    "zqd"
+   ],
+   "html": "<p dir=\"auto\"><br></p>zqc<br>zqd<p dir=\"auto\"></p>\n<p dir=\"auto\">zqe</p>"
+  },
+  {
+   "text": "<svg><br>zqb</p>zqc\n\nzqe <svg><hr>zqd\n\nzqf",
+   "github shows": [
+    "zqc",
+    "zqe",
+    "zqf"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd"
+   ],
+   "the cleaning takes out": [
+    "zqc"
+   ],
+   "html": "<p dir=\"auto\"><br></p>zqc<p dir=\"auto\"></p>\n<p dir=\"auto\">zqe </p><hr><p></p>\n<p dir=\"auto\">zqf</p>"
+  },
+  {
+   "text": "<svg></p>zqc<br>zqb<svg><hr>zqd\n\nzqe",
+   "github shows": [
+    "zqc",
+    "zqb"
+   ],
+   "github hides": [
+    "zqd",
+    "zqe"
+   ],
+   "the cleaning takes out": [
+    "zqb"
+   ],
+   "html": "<p dir=\"auto\"></p>zqc<br>zqb<hr>"
+  },
+  {
+   "text": "<svg><br>zqb</svg>zqc</p>zqg<svg><hr>zqd\n\nzqe",
+   "github shows": [
+    "zqc",
+    "zqg"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd",
+    "zqe"
+   ],
+   "html": "<p dir=\"auto\"><br>zqc</p>zqg<hr>"
+  },
+  {
+   "text": "<svg><br></p><svg><br>\n\nzqe",
+   "github shows": [],
+   "github hides": [
+    "zqe"
+   ],
+   "html": "<p dir=\"auto\"><br></p><br>"
+  },
+  {
+   "text": "<svg><br></p><video>\n\nzqe",
+   "github shows": [],
+   "github hides": [
+    "zqe"
+   ],
+   "html": "<p dir=\"auto\"><br></p>"
+  },
+  {
+   "text": "<math><br></p><math><br>\n\nzqe",
+   "github shows": [],
+   "github hides": [
+    "zqe"
+   ],
+   "html": "<p dir=\"auto\"><br></p><br>"
+  },
+  {
+   "text": "<svg><br></p><rp>\n\nzqe",
+   "github shows": [],
+   "github hides": [
+    "zqe"
+   ],
+   "html": "<p dir=\"auto\"><br></p><rp><p dir=\"auto\"></p>\n<p dir=\"auto\">zqe</p></rp>"
+  },
+  {
+   "text": "zqa <svg><br></p><svg><br>zqd\n\nzqe",
+   "github shows": [
+    "zqa"
+   ],
+   "github hides": [
+    "zqd",
+    "zqe"
+   ],
+   "html": "<p dir=\"auto\">zqa <br></p><br>"
+  },
+  {
+   "text": "> zqa <svg><br>zqb</p>zqc<video>zqd\n>\n> zqq\n\nzqe",
+   "github shows": [
+    "zqa",
+    "zqc",
+    "zqe"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd",
+    "zqq"
+   ],
+   "the cleaning takes out": [
+    "zqc",
+    "zqe"
+   ],
+   "html": "<blockquote>\n<p dir=\"auto\">zqa <br></p>zqc</blockquote>\n<p dir=\"auto\">zqe</p>"
+  },
+  {
+   "text": "- zqa <svg><br>zqb</p>zqc<video>zqd\n\n  zqi\n\nzqe",
+   "github shows": [
+    "zqa",
+    "zqc",
+    "zqe"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd",
+    "zqi"
+   ],
+   "the cleaning takes out": [
+    "zqc",
+    "zqe"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<p dir=\"auto\">zqa <br></p>zqc</li>\n</ul>\n<p dir=\"auto\">zqe</p>"
+  },
+  {
+   "text": "# zqa <svg><br>zqb</p>zqc<video>zqd\n\nzqe",
+   "github shows": [
+    "zqa",
+    "zqe"
+   ],
+   "github hides": [
+    "zqb",
+    "zqc",
+    "zqd"
+   ],
+   "the cleaning takes out": [
+    "zqe"
+   ],
+   "html": "<h1 dir=\"auto\">zqa <br></h1>\n<p dir=\"auto\">zqe</p>"
+  },
+  {
+   "text": "| zqh |\n| - |\n| zqa <svg><br>zqb</p>zqc<video>zqd |\n\nzqe",
+   "github shows": [
+    "zqh",
+    "zqa",
+    "zqe"
+   ],
+   "github hides": [
+    "zqb",
+    "zqc",
+    "zqd"
+   ],
+   "the cleaning takes out": [
+    "zqe"
+   ],
+   "html": "<markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th>zqh</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>zqa <br></td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>\n<p dir=\"auto\">zqe</p>"
+  },
+  {
+   "text": "<div>\n\nzqa <svg><br>zqb</p>zqc<video>zqd\n\nzqe\n\n</div>\n\nzqf",
+   "github shows": [
+    "zqa",
+    "zqc",
+    "zqf"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd",
+    "zqe"
+   ],
+   "the cleaning takes out": [
+    "zqc",
+    "zqf"
+   ],
+   "html": "<div dir=\"auto\">\n<p dir=\"auto\">zqa <br></p>zqc</div>\n<p dir=\"auto\">zqf</p>"
+  },
+  {
+   "text": "<details><summary>zqs</summary>\n\nzqa <svg><br>zqb</p>zqc<video>zqd\n\nzqe\n\n</details>\n\nzqf",
+   "github shows": [
+    "zqs",
+    "zqa",
+    "zqc",
+    "zqf"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd",
+    "zqe"
+   ],
+   "the cleaning takes out": [
+    "zqc",
+    "zqf"
+   ],
+   "html": "<details><summary>zqs</summary>\n<p dir=\"auto\">zqa <br></p>zqc</details>\n<p dir=\"auto\">zqf</p>"
+  },
+  {
+   "text": "- zqa <svg><br>zqb</p>zqc<svg><hr>zqd\n- zqi\n\nzqe",
+   "github shows": [
+    "zqa",
+    "zqi",
+    "zqe"
+   ],
+   "github hides": [
+    "zqb",
+    "zqc",
+    "zqd"
+   ],
+   "the cleaning takes out": [
+    "zqi",
+    "zqe"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>zqa <br></li>\n<li>zqi</li>\n</ul>\n<p dir=\"auto\">zqe</p>"
+  },
+  {
+   "text": "1. zqa <svg><br>zqb</p>zqc<svg><hr>zqd\n\nzqe",
+   "github shows": [
+    "zqa",
+    "zqe"
+   ],
+   "github hides": [
+    "zqb",
+    "zqc",
+    "zqd"
+   ],
+   "the cleaning takes out": [
+    "zqe"
+   ],
+   "html": "<ol dir=\"auto\">\n<li>zqa <br></li>\n</ol>\n<p dir=\"auto\">zqe</p>"
+  },
+  {
+   "text": "- > zqa <svg><br>zqb</p>zqc<svg><hr>zqd\n  >\n  > zqq\n\nzqe",
+   "github shows": [
+    "zqa",
+    "zqc",
+    "zqe"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd",
+    "zqq"
+   ],
+   "the cleaning takes out": [
+    "zqc",
+    "zqe"
+   ],
+   "html": "<ul dir=\"auto\">\n<li>\n<blockquote>\n<p dir=\"auto\">zqa <br></p>zqc<hr></blockquote>\n</li>\n</ul>\n<p dir=\"auto\">zqe</p>"
+  },
+  {
+   "text": "| zqa <svg><br>zqb</p>zqc<svg><hr>zqd |\n| - |\n| zqi |\n\nzqe",
+   "github shows": [
+    "zqa",
+    "zqi",
+    "zqe"
+   ],
+   "github hides": [
+    "zqb",
+    "zqc",
+    "zqd"
+   ],
+   "the cleaning takes out": [
+    "zqi",
+    "zqe"
+   ],
+   "html": "<markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th>zqa <br></th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>zqi</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>\n<p dir=\"auto\">zqe</p>"
+  },
+  {
+   "text": "zqa <svg><br>zqb</p>zqc<svg><hr>zqd\n===\n\nzqe",
+   "github shows": [
+    "zqa",
+    "zqe"
+   ],
+   "github hides": [
+    "zqb",
+    "zqc",
+    "zqd"
+   ],
+   "the cleaning takes out": [
+    "zqe"
+   ],
+   "html": "<h1 dir=\"auto\">zqa <br></h1>\n<p dir=\"auto\">zqe</p>"
+  },
+  {
+   "text": "<svg><br>zqb</p>zqc<VIDEO>zqd\n\nzqe",
+   "github shows": [
+    "zqc"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd",
+    "zqe"
+   ],
+   "the cleaning takes out": [
+    "zqc"
+   ],
+   "html": "<p dir=\"auto\"><br></p>zqc"
+  },
+  {
+   "text": "<svg><br>zqb</p>zqc<video/>zqd\n\nzqe",
+   "github shows": [
+    "zqc"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd",
+    "zqe"
+   ],
+   "the cleaning takes out": [
+    "zqc"
+   ],
+   "html": "<p dir=\"auto\"><br></p>zqc"
+  },
+  {
+   "text": "<svg><br>zqb</p>zqc<relative-time>zqd\n\nzqe",
+   "github shows": [
+    "zqc",
+    "zqd",
+    "zqe"
+   ],
+   "github hides": [
+    "zqb"
+   ],
+   "the cleaning takes out": [
+    "zqc",
+    "zqd",
+    "zqe"
+   ],
+   "the converter takes out": {
+    "zqd": "the content of a relative-time, in whose place the page may draw a date",
+    "zqe": "the content of a relative-time, in whose place the page may draw a date"
+   },
+   "html": "<p dir=\"auto\"><br></p>zqc<relative-time>zqd<p dir=\"auto\"></p>\n<p dir=\"auto\">zqe</p></relative-time>"
+  },
+  {
+   "text": "<ruby>zqr<svg><br>zqb</p>zqc<rp>zqd\n\nzqe",
+   "github shows": [
+    "zqr",
+    "zqc"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd",
+    "zqe"
+   ],
+   "the cleaning takes out": [
+    "zqc"
+   ],
+   "html": "<p dir=\"auto\"><ruby>zqr<br></ruby></p>zqc<rp>zqd<p dir=\"auto\"></p>\n<p dir=\"auto\">zqe</p></rp>"
+  },
+  {
+   "text": "zqa <rp><svg><br>zqb</p>zqc<svg><hr>zqd\n\nzqe",
+   "github shows": [
+    "zqa",
+    "zqc"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd",
+    "zqe"
+   ],
+   "the cleaning takes out": [
+    "zqc"
+   ],
+   "html": "<p dir=\"auto\">zqa <rp><br></rp></p>zqc<hr>"
+  },
+  {
+   "text": "<svg><br>zqb</p>zqc<svg>zqd\n\nzqe",
+   "github shows": [
+    "zqc",
+    "zqd",
+    "zqe"
+   ],
+   "github hides": [
+    "zqb"
+   ],
+   "the cleaning takes out": [
+    "zqc",
+    "zqd",
+    "zqe"
+   ],
+   "html": "<p dir=\"auto\"><br></p>zqczqd<p dir=\"auto\"></p>\n<p dir=\"auto\">zqe</p>"
+  },
+  {
+   "text": "<svg><br>zqb</p>zqc<svg><input>zqd\n\nzqe",
+   "github shows": [
+    "zqc",
+    "zqd",
+    "zqe"
+   ],
+   "github hides": [
+    "zqb"
+   ],
+   "the cleaning takes out": [
+    "zqc",
+    "zqd",
+    "zqe"
+   ],
+   "html": "<p dir=\"auto\"><br></p>zqczqd<p dir=\"auto\"></p>\n<p dir=\"auto\">zqe</p>"
+  },
+  {
+   "text": "<math><mi><br>zqb</p>zqc<math><hr>zqd\n\nzqe",
+   "github shows": [
+    "zqb",
+    "zqc"
+   ],
+   "github hides": [
+    "zqd",
+    "zqe"
+   ],
+   "the cleaning takes out": [
+    "zqb",
+    "zqc"
+   ],
+   "html": "<p dir=\"auto\"><br>zqb</p><p dir=\"auto\"></p>zqc<hr><p></p>"
+  },
+  {
+   "text": "<svg><br><g>zqb</p>zqc<svg><hr>zqd\n\nzqe",
+   "github shows": [
+    "zqc"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd",
+    "zqe"
+   ],
+   "the cleaning takes out": [
+    "zqc"
+   ],
+   "html": "<p dir=\"auto\"><br></p>zqc<hr>"
+  },
+  {
+   "text": "> zqa <svg><br>zqb</blockquote>zqc<svg><hr>zqd\n>\n> zqq\n\nzqe",
+   "github shows": [
+    "zqa",
+    "zqc"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd",
+    "zqq",
+    "zqe"
+   ],
+   "the cleaning takes out": [
+    "zqc"
+   ],
+   "html": "<blockquote>\n<p dir=\"auto\">zqa <br></p></blockquote>zqc<hr>"
+  },
+  {
+   "text": "zqa <svg><br>zqb\nzqg </p>\nzqc <svg><hr>zqd\n\nzqe",
+   "github shows": [
+    "zqa",
+    "zqc"
+   ],
+   "github hides": [
+    "zqb",
+    "zqg",
+    "zqd",
+    "zqe"
+   ],
+   "the cleaning takes out": [
+    "zqc"
+   ],
+   "html": "<p dir=\"auto\">zqa <br></p><br>\nzqc <hr>"
+  },
+  {
+   "text": "<svg><br>zqb<br>zqg</p>zqc<svg><hr>zqd\n\nzqe",
+   "github shows": [
+    "zqc"
+   ],
+   "github hides": [
+    "zqb",
+    "zqg",
+    "zqd",
+    "zqe"
+   ],
+   "the cleaning takes out": [
+    "zqc"
+   ],
+   "html": "<p dir=\"auto\"><br></p>zqc<hr>"
+  },
+  {
+   "text": "zqa\n<svg><br>zqb</p>zqc<svg><hr>zqd\n\nzqe",
+   "github shows": [
+    "zqa",
+    "zqc"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd",
+    "zqe"
+   ],
+   "the cleaning takes out": [
+    "zqc"
+   ],
+   "html": "<p dir=\"auto\">zqa<br>\n<br></p>zqc<hr>"
+  },
+  {
+   "text": "<svg></svg><svg><br>zqb</p>zqc<svg><hr>zqd\n\nzqe",
+   "github shows": [
+    "zqc"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd",
+    "zqe"
+   ],
+   "the cleaning takes out": [
+    "zqc"
+   ],
+   "html": "<p dir=\"auto\"><br></p>zqc<hr>"
+  },
+  {
+   "text": "# zqa <svg><br>zqb</h1>zqc<svg><hr>zqd\n\nzqe",
+   "github shows": [
+    "zqa",
+    "zqc"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd",
+    "zqe"
+   ],
+   "the cleaning takes out": [
+    "zqc"
+   ],
+   "html": "<h1 dir=\"auto\">zqa <br></h1>zqc<hr>"
+  },
+  {
+   "text": "## zqa <svg><br>zqb</h2>zqc<video>zqd\n\nzqe",
+   "github shows": [
+    "zqa",
+    "zqc"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd",
+    "zqe"
+   ],
+   "the cleaning takes out": [
+    "zqc"
+   ],
+   "html": "<h2 dir=\"auto\">zqa <br></h2>zqc"
+  },
+  {
+   "text": "zqa <svg><br>zqb</h2>zqc<svg><hr>zqd\n---\n\nzqe",
+   "github shows": [
+    "zqa",
+    "zqc"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd",
+    "zqe"
+   ],
+   "the cleaning takes out": [
+    "zqc"
+   ],
+   "html": "<h2 dir=\"auto\">zqa <br></h2>zqc<hr>"
+  },
+  {
+   "text": "| zqh |\n|---|\n| zqa <svg><br>zqb</table>zqc<svg><hr>zqd |\n\nzqe",
+   "github shows": [
+    "zqh",
+    "zqa",
+    "zqc"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd",
+    "zqe"
+   ],
+   "the cleaning takes out": [
+    "zqc"
+   ],
+   "html": "<markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th>zqh</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>zqa <br></td></tr></tbody></table></markdown-accessiblity-table>zqc<hr>"
+  },
+  {
+   "text": "| zqh |\n|---|\n| zqa <svg><br>zqb</td>zqc<svg><hr>zqd |\n\nzqe",
+   "github shows": [
+    "zqh",
+    "zqa",
+    "zqc",
+    "zqe"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd"
+   ],
+   "the cleaning takes out": [
+    "zqc",
+    "zqe"
+   ],
+   "html": "zqc<hr><markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th>zqh</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>zqa <br></td></tr>\n</tbody>\n</table></markdown-accessiblity-table>\n<p dir=\"auto\">zqe</p>"
+  },
+  {
+   "text": "| zqh |\n|---|\n| zqa <svg><br>zqb</tr>zqc<svg><hr>zqd |\n\nzqe",
+   "github shows": [
+    "zqh",
+    "zqa",
+    "zqc",
+    "zqe"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd"
+   ],
+   "the cleaning takes out": [
+    "zqc",
+    "zqe"
+   ],
+   "html": "zqc<hr><markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th>zqh</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>zqa <br></td></tr></tbody>\n</table></markdown-accessiblity-table>\n<p dir=\"auto\">zqe</p>"
+  },
+  {
+   "text": "<svg><br>zqb</p>zqc`<svg><hr>`zqd\n\nzqe",
+   "github shows": [
+    "zqc",
+    "zqd",
+    "zqe"
+   ],
+   "github hides": [
+    "zqb"
+   ],
+   "the cleaning takes out": [
+    "zqc",
+    "zqd",
+    "zqe"
+   ],
+   "html": "<p dir=\"auto\"><br></p>zqc<code class=\"notranslate\">&lt;svg&gt;&lt;hr&gt;</code>zqd<p dir=\"auto\"></p>\n<p dir=\"auto\">zqe</p>"
+  },
+  {
+   "text": "<svg><br><svg><hr>zqb</p>zqc<svg><img>zqd\n\nzqe",
+   "github shows": [
+    "zqc"
+   ],
+   "github hides": [
+    "zqb",
+    "zqd",
+    "zqe"
+   ],
+   "the cleaning takes out": [
+    "zqc"
+   ],
+   "html": "<p dir=\"auto\"><br></p>zqc<p dir=\"auto\"><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"\"><img style=\"max-width: 100%;\"></a></p>"
   }
  ]
 }

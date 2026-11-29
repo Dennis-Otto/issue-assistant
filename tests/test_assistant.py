@@ -396,6 +396,13 @@ SLOW_TEXTS = {
     # which then has no `<p>` of its own.
     "unclosed tags before svg": [("<div\n\nx <svg><br></br> y</svg> z\n\n", 2_400)],
     "markup before svg": [("<div><?\n\nx <svg><br></br> y</svg> z\n\n", 2_400)],
+    # An `<svg>` and a `<video>` in what a void tag holds, where Closings is asked
+    # in each paragraph: after a `</div>` of the paragraph before, and after a
+    # `</p>` of their own, which lets the rest of the text go (2026-11-29).
+    "svg and video in what void tags hold": [
+        ("x <svg><br><svg><video></div> y\n\n", 2_400)
+    ],
+    "end tags of p in what void tags hold": [("x <svg><br></p><svg><hr> y\n\n", 2_400)],
     "rows of a table in a footnote": [
         "[^1]\n\n[^1]: | a |\n    |---|\n",
         ("    | b | x |\n", 4_600),
@@ -2222,7 +2229,7 @@ def test_issue_md_holds_no_word_that_a_void_element_holds_inside_svg():
     # Where a tag before the `<svg>` closes the `<p>` of its paragraph, or a tag that
     # its HTML block ends without its `>` takes it, the void tag holds the rest of
     # the text, of the issue and of each comment, and so does a `<video>`.
-    for closed in (CLOSED_P, *TAKEN_P, QUOTED_TAKEN_P):
+    for closed in (CLOSED_P, *TAKEN_P, QUOTED_TAKEN_P, *VOID_P):
         body = f"Card is empty today.\n\n{closed}Xyzzy, a hidden word"
         rendered = assistant.render_issue(
             make_issue(body=body), [make_comment(1, "reporter", body, 0)]
@@ -2246,6 +2253,11 @@ CLOSED_P = "</pre><div><svg><br>\n\n"
 # for the answer of a form, which the quote ends.
 TAKEN_P = ("<div\n\n<svg><br>\n\n", "<div\n\n<video>x\n\n")
 QUOTED_TAKEN_P = "> <div\n>\n> <svg><br>\n>\n> "
+# The smallest texts in which a `</p>` in what a void tag inside `<svg>` holds closes
+# the `<p>` of its paragraph, so that an `<svg>` with a void tag in it, or a
+# `<video>`, after it stays open past its end (2026-11-29); the page shows a line
+# break.
+VOID_P = ("<svg><br></p><svg><hr>\n\n", "<svg><br></p><video>\n\n")
 
 
 def test_what_the_assistant_decides_reads_no_word_that_svg_hides(config):
@@ -2262,7 +2274,7 @@ def test_what_the_assistant_decides_reads_no_word_that_svg_hides(config):
         f"Fails with TypeError\n\n{CLOSED_P}ValueError ZeroDivisionError",
         *(
             f"Fails with TypeError\n\n{taken}ValueError ZeroDivisionError"
-            for taken in (*TAKEN_P, QUOTED_TAKEN_P)
+            for taken in (*TAKEN_P, QUOTED_TAKEN_P, *VOID_P)
         ),
     ):
         terms = assistant.search_terms(make_issue(body=body))
@@ -2275,20 +2287,23 @@ def test_what_the_assistant_decides_reads_no_word_that_svg_hides(config):
         f"{SHORT_GERMAN} <div><svg><br>\n\n{english}",
         *(
             f"{SHORT_GERMAN}\n\n{taken}{english}"
-            for taken in (*TAKEN_P, QUOTED_TAKEN_P)
+            for taken in (*TAKEN_P, QUOTED_TAKEN_P, *VOID_P)
         ),
     ):
         assert assistant.issue_language(make_issue(body=german), []) == "de"
     for area in (
         "### Area\n\n<svg><br> Live card</svg>\n",
         f"### Area\n\n{CLOSED_P}Live card\n",
-        *(f"### Area\n\n{taken}Live card\n" for taken in TAKEN_P),
+        *(f"### Area\n\n{taken}Live card\n" for taken in (*TAKEN_P, *VOID_P)),
     ):
         assert assistant.form_labels(make_issue(body=area), config) == []
     for denial in (
         "<svg><br>This doesn't</svg> close #12",
         f"{CLOSED_P}This doesn't close #12",
-        *(f"{taken}This doesn't close #12" for taken in (*TAKEN_P, QUOTED_TAKEN_P)),
+        *(
+            f"{taken}This doesn't close #12"
+            for taken in (*TAKEN_P, QUOTED_TAKEN_P, *VOID_P)
+        ),
     ):
         assert not assistant.denies_closing(denial, "owner/project", 12)
     for box in (
@@ -2296,7 +2311,7 @@ def test_what_the_assistant_decides_reads_no_word_that_svg_hides(config):
         f"{CLOSED_P}- [X] Don't let the AI assistant read this issue.\n",
         *(
             f"{taken}- [X] Don't let the AI assistant read this issue.\n"
-            for taken in TAKEN_P
+            for taken in (*TAKEN_P, *VOID_P)
         ),
     ):
         body = f"{BUG_BODY}\n### Automated analysis\n\n{box}"
