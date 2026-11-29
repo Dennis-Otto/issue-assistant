@@ -1,0 +1,2306 @@
+{
+ "about": "Texts whose words GitHub shows as text, or keeps in the alt of a picture, and which hold Markdown's syntax of a link, a picture, a definition, code, HTML, a strikethrough or a row of a table: `](` and `[` in an alt or the text of a link, brackets, `<`, `~`, backticks and backslashes that the page shows, an address between `<` and `>`, and `(`, `:` and `!` beside a footnote reference, in a paragraph, a quote, a list item, a details, a cell, a heading and a footnote; the texts of the marker words Zs... are of the same kinds, from pieces. Each text's `html` is GitHub's rendering of it, by gh api -X POST markdown with mode gfm and the context Dennis-Otto/issue-assistant (2026-11-29), and `github links` and `github pictures` are what Chrome shows of it: each link with its href and its text, and each picture with its data-canonical-src and its alt. A reader of the converter's Markdown is to find those links and pictures, and no other.",
+ "texts": [
+  {
+   "name": "a-p",
+   "text": "![Zqalt\\](https://github.com/user-attachments/files/1/ZqA.log) \\[Zqy](https://example.com/p.png) Zqword",
+   "github shows": [
+    "Zqword"
+   ],
+   "github hides": [
+    "ZqA",
+    "Zqalt",
+    "Zqy"
+   ],
+   "github links": [],
+   "github pictures": [
+    [
+     "https://example.com/p.png",
+     "Zqalt](https://github.com/user-attachments/files/1/ZqA.log) [Zqy"
+    ]
+   ],
+   "html": "<p dir=\"auto\"><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\"><img src=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\" alt=\"Zqalt](https://github.com/user-attachments/files/1/ZqA.log) [Zqy\" data-canonical-src=\"https://example.com/p.png\" style=\"max-width: 100%;\"></a> Zqword</p>",
+   "the converter keeps": {
+    "ZqA": "the alt of a picture (#520)",
+    "Zqalt": "the alt of a picture (#520)",
+    "Zqy": "the alt of a picture (#520)"
+   }
+  },
+  {
+   "name": "a-quote",
+   "text": "> ![Zqalt\\](https://github.com/user-attachments/files/1/ZqA.log) \\[Zqy](https://example.com/p.png) Zqword",
+   "github shows": [
+    "Zqword"
+   ],
+   "github hides": [
+    "ZqA",
+    "Zqalt",
+    "Zqy"
+   ],
+   "github links": [],
+   "github pictures": [
+    [
+     "https://example.com/p.png",
+     "Zqalt](https://github.com/user-attachments/files/1/ZqA.log) [Zqy"
+    ]
+   ],
+   "html": "<blockquote>\n<p dir=\"auto\"><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\"><img src=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\" alt=\"Zqalt](https://github.com/user-attachments/files/1/ZqA.log) [Zqy\" data-canonical-src=\"https://example.com/p.png\" style=\"max-width: 100%;\"></a> Zqword</p>\n</blockquote>",
+   "the converter keeps": {
+    "ZqA": "the alt of a picture (#520)",
+    "Zqalt": "the alt of a picture (#520)",
+    "Zqy": "the alt of a picture (#520)"
+   }
+  },
+  {
+   "name": "a-li",
+   "text": "- ![Zqalt\\](https://github.com/user-attachments/files/1/ZqA.log) \\[Zqy](https://example.com/p.png) Zqword",
+   "github shows": [
+    "Zqword"
+   ],
+   "github hides": [
+    "ZqA",
+    "Zqalt",
+    "Zqy"
+   ],
+   "github links": [],
+   "github pictures": [
+    [
+     "https://example.com/p.png",
+     "Zqalt](https://github.com/user-attachments/files/1/ZqA.log) [Zqy"
+    ]
+   ],
+   "html": "<ul dir=\"auto\">\n<li><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\"><img src=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\" alt=\"Zqalt](https://github.com/user-attachments/files/1/ZqA.log) [Zqy\" data-canonical-src=\"https://example.com/p.png\" style=\"max-width: 100%;\"></a> Zqword</li>\n</ul>",
+   "the converter keeps": {
+    "ZqA": "the alt of a picture (#520)",
+    "Zqalt": "the alt of a picture (#520)",
+    "Zqy": "the alt of a picture (#520)"
+   }
+  },
+  {
+   "name": "a-ol",
+   "text": "1. ![Zqalt\\](https://github.com/user-attachments/files/1/ZqA.log) \\[Zqy](https://example.com/p.png) Zqword",
+   "github shows": [
+    "Zqword"
+   ],
+   "github hides": [
+    "ZqA",
+    "Zqalt",
+    "Zqy"
+   ],
+   "github links": [],
+   "github pictures": [
+    [
+     "https://example.com/p.png",
+     "Zqalt](https://github.com/user-attachments/files/1/ZqA.log) [Zqy"
+    ]
+   ],
+   "html": "<ol dir=\"auto\">\n<li><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\"><img src=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\" alt=\"Zqalt](https://github.com/user-attachments/files/1/ZqA.log) [Zqy\" data-canonical-src=\"https://example.com/p.png\" style=\"max-width: 100%;\"></a> Zqword</li>\n</ol>",
+   "the converter keeps": {
+    "ZqA": "the alt of a picture (#520)",
+    "Zqalt": "the alt of a picture (#520)",
+    "Zqy": "the alt of a picture (#520)"
+   }
+  },
+  {
+   "name": "a-details",
+   "text": "<details><summary>Zqsum</summary>\n\n![Zqalt\\](https://github.com/user-attachments/files/1/ZqA.log) \\[Zqy](https://example.com/p.png) Zqword\n\n</details>",
+   "github shows": [
+    "Zqsum",
+    "Zqword"
+   ],
+   "github hides": [
+    "ZqA",
+    "Zqalt",
+    "Zqy"
+   ],
+   "github links": [],
+   "github pictures": [
+    [
+     "https://example.com/p.png",
+     "Zqalt](https://github.com/user-attachments/files/1/ZqA.log) [Zqy"
+    ]
+   ],
+   "html": "<details><summary>Zqsum</summary>\n<p dir=\"auto\"><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\"><img src=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\" alt=\"Zqalt](https://github.com/user-attachments/files/1/ZqA.log) [Zqy\" data-canonical-src=\"https://example.com/p.png\" style=\"max-width: 100%;\"></a> Zqword</p>\n</details>",
+   "the converter keeps": {
+    "ZqA": "the alt of a picture (#520)",
+    "Zqalt": "the alt of a picture (#520)",
+    "Zqy": "the alt of a picture (#520)"
+   }
+  },
+  {
+   "name": "a-cell",
+   "text": "| Zqh |\n|---|\n| ![Zqalt\\](https://github.com/user-attachments/files/1/ZqA.log) \\[Zqy](https://example.com/p.png) Zqword |",
+   "github shows": [
+    "Zqh",
+    "Zqword"
+   ],
+   "github hides": [
+    "ZqA",
+    "Zqalt",
+    "Zqy"
+   ],
+   "github links": [],
+   "github pictures": [
+    [
+     "https://example.com/p.png",
+     "Zqalt](https://github.com/user-attachments/files/1/ZqA.log) [Zqy"
+    ]
+   ],
+   "html": "<markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th>Zqh</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\"><img src=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\" alt=\"Zqalt](https://github.com/user-attachments/files/1/ZqA.log) [Zqy\" data-canonical-src=\"https://example.com/p.png\" style=\"max-width: 100%;\"></a> Zqword</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>",
+   "the converter keeps": {
+    "ZqA": "the alt of a picture (#520)",
+    "Zqalt": "the alt of a picture (#520)",
+    "Zqy": "the alt of a picture (#520)"
+   }
+  },
+  {
+   "name": "a-h2",
+   "text": "## ![Zqalt\\](https://github.com/user-attachments/files/1/ZqA.log) \\[Zqy](https://example.com/p.png) Zqword",
+   "github shows": [
+    "Zqword"
+   ],
+   "github hides": [
+    "ZqA",
+    "Zqalt",
+    "Zqy"
+   ],
+   "github links": [],
+   "github pictures": [
+    [
+     "https://example.com/p.png",
+     "Zqalt](https://github.com/user-attachments/files/1/ZqA.log) [Zqy"
+    ]
+   ],
+   "html": "<h2 dir=\"auto\"><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\"><img src=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\" alt=\"Zqalt](https://github.com/user-attachments/files/1/ZqA.log) [Zqy\" data-canonical-src=\"https://example.com/p.png\" style=\"max-width: 100%;\"></a> Zqword</h2>",
+   "the converter keeps": {
+    "ZqA": "the alt of a picture (#520)",
+    "Zqalt": "the alt of a picture (#520)",
+    "Zqy": "the alt of a picture (#520)"
+   }
+  },
+  {
+   "name": "a-fn",
+   "text": "Zqref[^1]\n\n[^1]: ![Zqalt\\](https://github.com/user-attachments/files/1/ZqA.log) \\[Zqy](https://example.com/p.png) Zqword",
+   "github shows": [
+    "Zqref",
+    "Zqword"
+   ],
+   "github hides": [
+    "ZqA",
+    "Zqalt",
+    "Zqy"
+   ],
+   "github links": [
+    [
+     "#user-content-fn-1-175bee8f17d8a1568c905a146d622060",
+     "1"
+    ],
+    [
+     "#user-content-fnref-1-175bee8f17d8a1568c905a146d622060",
+     "↩"
+    ]
+   ],
+   "github pictures": [
+    [
+     "https://example.com/p.png",
+     "Zqalt](https://github.com/user-attachments/files/1/ZqA.log) [Zqy"
+    ]
+   ],
+   "html": "<p dir=\"auto\">Zqref<sup><a href=\"#user-content-fn-1-175bee8f17d8a1568c905a146d622060\" id=\"user-content-fnref-1-175bee8f17d8a1568c905a146d622060\" data-footnote-ref=\"\" aria-describedby=\"footnote-label\">1</a></sup></p>\n<section data-footnotes=\"\" class=\"footnotes\"><h2 id=\"footnote-label\" class=\"sr-only\" dir=\"auto\">Footnotes</h2>\n<ol dir=\"auto\">\n<li id=\"user-content-fn-1-175bee8f17d8a1568c905a146d622060\">\n<p dir=\"auto\"><img src=\"https://example.com/p.png\" alt=\"Zqalt](https://github.com/user-attachments/files/1/ZqA.log) [Zqy\"> Zqword <a href=\"#user-content-fnref-1-175bee8f17d8a1568c905a146d622060\" data-footnote-backref=\"\" aria-label=\"Back to reference 1\" class=\"data-footnote-backref\">↩</a></p>\n</li>\n</ol>\n</section>",
+   "the converter keeps": {
+    "ZqA": "the alt of a picture (#520)",
+    "Zqalt": "the alt of a picture (#520)",
+    "Zqy": "the alt of a picture (#520)"
+   }
+  },
+  {
+   "name": "a-in-link",
+   "text": "[![Zqalt\\](https://github.com/user-attachments/files/1/ZqA2.log) \\[Zqy](https://example.com/p.png)](https://example.com/target) Zqword",
+   "github shows": [
+    "Zqword"
+   ],
+   "github hides": [
+    "ZqA2",
+    "Zqalt",
+    "Zqy"
+   ],
+   "github links": [],
+   "github pictures": [
+    [
+     "https://example.com/p.png",
+     "Zqalt](https://github.com/user-attachments/files/1/ZqA2.log) [Zqy"
+    ]
+   ],
+   "html": "<p dir=\"auto\"><a href=\"https://example.com/target\" rel=\"nofollow\"><img src=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\" alt=\"Zqalt](https://github.com/user-attachments/files/1/ZqA2.log) [Zqy\" data-canonical-src=\"https://example.com/p.png\" style=\"max-width: 100%;\"></a> Zqword</p>",
+   "the converter keeps": {
+    "ZqA2": "the alt of a picture (#520)",
+    "Zqalt": "the alt of a picture (#520)",
+    "Zqy": "the alt of a picture (#520)"
+   }
+  },
+  {
+   "name": "a-html",
+   "text": "<img src=\"https://example.com/p.png\" alt=\"Zqalt](https://github.com/user-attachments/files/1/ZqA3.log) [Zqy\"> Zqword",
+   "github shows": [
+    "Zqword"
+   ],
+   "github hides": [
+    "ZqA3",
+    "Zqalt",
+    "Zqy"
+   ],
+   "github links": [],
+   "github pictures": [
+    [
+     "https://example.com/p.png",
+     "Zqalt](https://github.com/user-attachments/files/1/ZqA3.log) [Zqy"
+    ]
+   ],
+   "html": "<p dir=\"auto\"><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\"><img src=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\" alt=\"Zqalt](https://github.com/user-attachments/files/1/ZqA3.log) [Zqy\" data-canonical-src=\"https://example.com/p.png\" style=\"max-width: 100%;\"></a> Zqword</p>",
+   "the converter keeps": {
+    "ZqA3": "the alt of a picture (#520)",
+    "Zqalt": "the alt of a picture (#520)",
+    "Zqy": "the alt of a picture (#520)"
+   }
+  },
+  {
+   "name": "a-form",
+   "text": "### Zqfield\n\n![Zqalt\\](https://github.com/user-attachments/files/1/ZqA.log) \\[Zqy](https://example.com/p.png) Zqword\n\n### Zqother\n\nZqanswer",
+   "github shows": [
+    "Zqanswer",
+    "Zqfield",
+    "Zqother",
+    "Zqword"
+   ],
+   "github hides": [
+    "ZqA",
+    "Zqalt",
+    "Zqy"
+   ],
+   "github links": [],
+   "github pictures": [
+    [
+     "https://example.com/p.png",
+     "Zqalt](https://github.com/user-attachments/files/1/ZqA.log) [Zqy"
+    ]
+   ],
+   "html": "<h3 dir=\"auto\">Zqfield</h3>\n<p dir=\"auto\"><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\"><img src=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\" alt=\"Zqalt](https://github.com/user-attachments/files/1/ZqA.log) [Zqy\" data-canonical-src=\"https://example.com/p.png\" style=\"max-width: 100%;\"></a> Zqword</p>\n<h3 dir=\"auto\">Zqother</h3>\n<p dir=\"auto\">Zqanswer</p>",
+   "the converter keeps": {
+    "ZqA": "the alt of a picture (#520)",
+    "Zqalt": "the alt of a picture (#520)",
+    "Zqy": "the alt of a picture (#520)"
+   }
+  },
+  {
+   "name": "b-p",
+   "text": "[Zqx\\](https://github.com/user-attachments/files/1/ZqB.log) \\[Zqy](https://example.com/) Zqword",
+   "github shows": [
+    "ZqB",
+    "Zqword",
+    "Zqx",
+    "Zqy"
+   ],
+   "github hides": [],
+   "github links": [
+    [
+     "https://example.com/",
+     "Zqx](https://github.com/user-attachments/files/1/ZqB.log) [Zqy"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<p dir=\"auto\"><a href=\"https://example.com/\" rel=\"nofollow\">Zqx](https://github.com/user-attachments/files/1/ZqB.log) [Zqy</a> Zqword</p>"
+  },
+  {
+   "name": "b-quote",
+   "text": "> [Zqx\\](https://github.com/user-attachments/files/1/ZqB.log) \\[Zqy](https://example.com/) Zqword",
+   "github shows": [
+    "ZqB",
+    "Zqword",
+    "Zqx",
+    "Zqy"
+   ],
+   "github hides": [],
+   "github links": [
+    [
+     "https://example.com/",
+     "Zqx](https://github.com/user-attachments/files/1/ZqB.log) [Zqy"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<blockquote>\n<p dir=\"auto\"><a href=\"https://example.com/\" rel=\"nofollow\">Zqx](https://github.com/user-attachments/files/1/ZqB.log) [Zqy</a> Zqword</p>\n</blockquote>"
+  },
+  {
+   "name": "b-li",
+   "text": "- [Zqx\\](https://github.com/user-attachments/files/1/ZqB.log) \\[Zqy](https://example.com/) Zqword",
+   "github shows": [
+    "ZqB",
+    "Zqword",
+    "Zqx",
+    "Zqy"
+   ],
+   "github hides": [],
+   "github links": [
+    [
+     "https://example.com/",
+     "Zqx](https://github.com/user-attachments/files/1/ZqB.log) [Zqy"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<ul dir=\"auto\">\n<li><a href=\"https://example.com/\" rel=\"nofollow\">Zqx](https://github.com/user-attachments/files/1/ZqB.log) [Zqy</a> Zqword</li>\n</ul>"
+  },
+  {
+   "name": "b-cell",
+   "text": "| Zqh |\n|---|\n| [Zqx\\](https://github.com/user-attachments/files/1/ZqB.log) \\[Zqy](https://example.com/) Zqword |",
+   "github shows": [
+    "ZqB",
+    "Zqh",
+    "Zqword",
+    "Zqx",
+    "Zqy"
+   ],
+   "github hides": [],
+   "github links": [
+    [
+     "https://example.com/",
+     "Zqx](https://github.com/user-attachments/files/1/ZqB.log) [Zqy"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th>Zqh</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><a href=\"https://example.com/\" rel=\"nofollow\">Zqx](https://github.com/user-attachments/files/1/ZqB.log) [Zqy</a> Zqword</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>"
+  },
+  {
+   "name": "b-h2",
+   "text": "## [Zqx\\](https://github.com/user-attachments/files/1/ZqB.log) \\[Zqy](https://example.com/) Zqword",
+   "github shows": [
+    "ZqB",
+    "Zqword",
+    "Zqx",
+    "Zqy"
+   ],
+   "github hides": [],
+   "github links": [
+    [
+     "https://example.com/",
+     "Zqx](https://github.com/user-attachments/files/1/ZqB.log) [Zqy"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<h2 dir=\"auto\"><a href=\"https://example.com/\" rel=\"nofollow\">Zqx](https://github.com/user-attachments/files/1/ZqB.log) [Zqy</a> Zqword</h2>"
+  },
+  {
+   "name": "b-html",
+   "text": "<a href=\"https://example.com/\">Zqx](https://github.com/user-attachments/files/1/ZqB2.log) [Zqy</a> Zqword",
+   "github shows": [
+    "ZqB2",
+    "Zqword",
+    "Zqx",
+    "Zqy"
+   ],
+   "github hides": [],
+   "github links": [
+    [
+     "https://example.com/",
+     "Zqx]("
+    ],
+    [
+     "https://github.com/user-attachments/files/1/ZqB2.log",
+     "https://github.com/user-attachments/files/1/ZqB2.log"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<p dir=\"auto\"><a href=\"https://example.com/\" rel=\"nofollow\">Zqx](</a><a href=\"https://github.com/user-attachments/files/1/ZqB2.log\">https://github.com/user-attachments/files/1/ZqB2.log</a>) [Zqy Zqword</p>"
+  },
+  {
+   "name": "b-summary",
+   "text": "<details><summary><a href=\"https://example.com/\">Zqx](https://github.com/user-attachments/files/1/ZqB3.log) [Zqy</a></summary>\n\nZqbody\n\n</details>",
+   "github shows": [
+    "ZqB3",
+    "Zqbody",
+    "Zqx",
+    "Zqy"
+   ],
+   "github hides": [],
+   "github links": [
+    [
+     "https://example.com/",
+     "Zqx](https://github.com/user-attachments/files/1/ZqB3.log) [Zqy"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<details><summary><a href=\"https://example.com/\" rel=\"nofollow\">Zqx](https://github.com/user-attachments/files/1/ZqB3.log) [Zqy</a></summary>\n<p dir=\"auto\">Zqbody</p>\n</details>"
+  },
+  {
+   "name": "b-backslash",
+   "text": "[Zqx\\](https://example.com/) Zqtail](ZqB4.log)",
+   "github shows": [
+    "Zqtail",
+    "Zqx"
+   ],
+   "github hides": [
+    "ZqB4"
+   ],
+   "github links": [
+    [
+     "ZqB4.log",
+     "Zqx](https://example.com/) Zqtail"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<p dir=\"auto\"><a href=\"ZqB4.log\">Zqx](https://example.com/) Zqtail</a></p>",
+   "the converter keeps": {
+    "ZqB4": "the address of a link or a picture of the page"
+   }
+  },
+  {
+   "name": "c-p",
+   "text": "\\[Zqrel](ZqC.log) Zqword",
+   "github shows": [
+    "ZqC",
+    "Zqrel",
+    "Zqword"
+   ],
+   "github hides": [],
+   "github links": [],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">[Zqrel](ZqC.log) Zqword</p>"
+  },
+  {
+   "name": "c-auto",
+   "text": "\\[Zqlog](https://github.com/user-attachments/files/1/ZqC2.log)",
+   "github shows": [
+    "ZqC2",
+    "Zqlog"
+   ],
+   "github hides": [],
+   "github links": [
+    [
+     "https://github.com/user-attachments/files/1/ZqC2.log",
+     "https://github.com/user-attachments/files/1/ZqC2.log"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">[Zqlog](<a href=\"https://github.com/user-attachments/files/1/ZqC2.log\">https://github.com/user-attachments/files/1/ZqC2.log</a>)</p>"
+  },
+  {
+   "name": "c-quote",
+   "text": "> \\[Zqrel](ZqC.log) Zqword",
+   "github shows": [
+    "ZqC",
+    "Zqrel",
+    "Zqword"
+   ],
+   "github hides": [],
+   "github links": [],
+   "github pictures": [],
+   "html": "<blockquote>\n<p dir=\"auto\">[Zqrel](ZqC.log) Zqword</p>\n</blockquote>"
+  },
+  {
+   "name": "c-li",
+   "text": "- \\[Zqrel](ZqC.log) Zqword",
+   "github shows": [
+    "ZqC",
+    "Zqrel",
+    "Zqword"
+   ],
+   "github hides": [],
+   "github links": [],
+   "github pictures": [],
+   "html": "<ul dir=\"auto\">\n<li>[Zqrel](ZqC.log) Zqword</li>\n</ul>"
+  },
+  {
+   "name": "c-cell",
+   "text": "| Zqh |\n|---|\n| \\[Zqrel](ZqC.log) Zqword |",
+   "github shows": [
+    "ZqC",
+    "Zqh",
+    "Zqrel",
+    "Zqword"
+   ],
+   "github hides": [],
+   "github links": [],
+   "github pictures": [],
+   "html": "<markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th>Zqh</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>[Zqrel](ZqC.log) Zqword</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>"
+  },
+  {
+   "name": "c-h2",
+   "text": "## \\[Zqrel](ZqC.log) Zqword",
+   "github shows": [
+    "ZqC",
+    "Zqrel",
+    "Zqword"
+   ],
+   "github hides": [],
+   "github links": [],
+   "github pictures": [],
+   "html": "<h2 dir=\"auto\">[Zqrel](ZqC.log) Zqword</h2>"
+  },
+  {
+   "name": "c-html-p",
+   "text": "<p>[Zqhtml](ZqC3.log) Zqword</p>",
+   "github shows": [
+    "ZqC3",
+    "Zqhtml",
+    "Zqword"
+   ],
+   "github hides": [],
+   "github links": [],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">[Zqhtml](ZqC3.log) Zqword</p>"
+  },
+  {
+   "name": "c-summary",
+   "text": "<details><summary>[Zqsum](ZqC4.log)</summary>\n\nZqbody\n\n</details>",
+   "github shows": [
+    "ZqC4",
+    "Zqbody",
+    "Zqsum"
+   ],
+   "github hides": [],
+   "github links": [],
+   "github pictures": [],
+   "html": "<details><summary>[Zqsum](ZqC4.log)</summary>\n<p dir=\"auto\">Zqbody</p>\n</details>"
+  },
+  {
+   "name": "c-def",
+   "text": "Zqbefore\n\n\\[Zqdef]: https://example.com/ZqC5\n\nZqsee \\[Zqdef] Zqafter",
+   "github shows": [
+    "ZqC5",
+    "Zqafter",
+    "Zqbefore",
+    "Zqdef",
+    "Zqsee"
+   ],
+   "github hides": [],
+   "github links": [
+    [
+     "https://example.com/ZqC5",
+     "https://example.com/ZqC5"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">Zqbefore</p>\n<p dir=\"auto\">[Zqdef]: <a href=\"https://example.com/ZqC5\" rel=\"nofollow\">https://example.com/ZqC5</a></p>\n<p dir=\"auto\">Zqsee [Zqdef] Zqafter</p>"
+  },
+  {
+   "name": "c-fnref",
+   "text": "Zqtext \\[^1] Zqmore[^1]\n\n[^1]: Zqnote",
+   "github shows": [
+    "Zqmore",
+    "Zqnote",
+    "Zqtext"
+   ],
+   "github hides": [],
+   "github links": [
+    [
+     "#user-content-fn-1-587978b0e65a8ed81fa163f65bc32d21",
+     "1"
+    ],
+    [
+     "#user-content-fnref-1-587978b0e65a8ed81fa163f65bc32d21",
+     "↩"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">Zqtext [^1] Zqmore<sup><a href=\"#user-content-fn-1-587978b0e65a8ed81fa163f65bc32d21\" id=\"user-content-fnref-1-587978b0e65a8ed81fa163f65bc32d21\" data-footnote-ref=\"\" aria-describedby=\"footnote-label\">1</a></sup></p>\n<section data-footnotes=\"\" class=\"footnotes\"><h2 id=\"footnote-label\" class=\"sr-only\" dir=\"auto\">Footnotes</h2>\n<ol dir=\"auto\">\n<li id=\"user-content-fn-1-587978b0e65a8ed81fa163f65bc32d21\">\n<p dir=\"auto\">Zqnote <a href=\"#user-content-fnref-1-587978b0e65a8ed81fa163f65bc32d21\" data-footnote-backref=\"\" aria-label=\"Back to reference 1\" class=\"data-footnote-backref\">↩</a></p>\n</li>\n</ol>\n</section>"
+  },
+  {
+   "name": "c-task",
+   "text": "- \\[x] Zqtask\n- [ ] Zqopen",
+   "github shows": [
+    "Zqopen",
+    "Zqtask"
+   ],
+   "github hides": [],
+   "github links": [],
+   "github pictures": [],
+   "html": "<ul class=\"contains-task-list\">\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Completed task\" checked=\"\"> Zqtask</li>\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> Zqopen</li>\n</ul>"
+  },
+  {
+   "name": "c-alert",
+   "text": "> \\[!WARNING]\n> Zqalert",
+   "github shows": [
+    "Zqalert"
+   ],
+   "github hides": [],
+   "github links": [],
+   "github pictures": [],
+   "html": "<div class=\"markdown-alert markdown-alert-warning\" dir=\"auto\"><p class=\"markdown-alert-title\" dir=\"auto\"><svg data-component=\"Octicon\" class=\"octicon octicon-alert mr-2\" viewBox=\"0 0 16 16\" version=\"1.1\" width=\"16\" height=\"16\" aria-hidden=\"true\"><path d=\"M6.457 1.047c.659-1.234 2.427-1.234 3.086 0l6.082 11.378A1.75 1.75 0 0 1 14.082 15H1.918a1.75 1.75 0 0 1-1.543-2.575Zm1.763.707a.25.25 0 0 0-.44 0L1.698 13.132a.25.25 0 0 0 .22.368h12.164a.25.25 0 0 0 .22-.368Zm.53 3.996v2.5a.75.75 0 0 1-1.5 0v-2.5a.75.75 0 0 1 1.5 0ZM9 11a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z\"></path></svg>Warning</p><p dir=\"auto\">Zqalert</p>\n</div>"
+  },
+  {
+   "name": "d-p",
+   "text": "\\![Zqpic](ZqD.png) Zqword",
+   "github shows": [
+    "Zqpic",
+    "Zqword"
+   ],
+   "github hides": [
+    "ZqD"
+   ],
+   "github links": [
+    [
+     "ZqD.png",
+     "Zqpic"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">!<a href=\"ZqD.png\">Zqpic</a> Zqword</p>",
+   "the converter keeps": {
+    "ZqD": "the address of a link or a picture of the page"
+   }
+  },
+  {
+   "name": "d-auto",
+   "text": "\\![Zqpic2](https://example.com/ZqD2.png)",
+   "github shows": [
+    "Zqpic2"
+   ],
+   "github hides": [
+    "ZqD2"
+   ],
+   "github links": [
+    [
+     "https://example.com/ZqD2.png",
+     "Zqpic2"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">!<a href=\"https://example.com/ZqD2.png\" rel=\"nofollow\">Zqpic2</a></p>",
+   "the converter keeps": {
+    "ZqD2": "the address of a link or a picture of the page"
+   }
+  },
+  {
+   "name": "d-html",
+   "text": "<p>![Zqpic3](ZqD3.png)</p>",
+   "github shows": [
+    "ZqD3",
+    "Zqpic3"
+   ],
+   "github hides": [],
+   "github links": [],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">![Zqpic3](ZqD3.png)</p>"
+  },
+  {
+   "name": "l-angle",
+   "text": "[Zqt](<https://example.com/a) [Zqevil](https://github.com/user-attachments/files/1/ZqL.log>) Zqword",
+   "github shows": [
+    "Zqt",
+    "Zqword"
+   ],
+   "github hides": [
+    "ZqL",
+    "Zqevil"
+   ],
+   "github links": [
+    [
+     "https://example.com/a)%20%5BZqevil%5D(https://github.com/user-attachments/files/1/ZqL.log",
+     "Zqt"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<p dir=\"auto\"><a href=\"https://example.com/a)%20%5BZqevil%5D(https://github.com/user-attachments/files/1/ZqL.log\" rel=\"nofollow\">Zqt</a> Zqword</p>",
+   "the converter keeps": {
+    "ZqL": "the address of a link or a picture of the page",
+    "Zqevil": "the address of a link or a picture of the page"
+   }
+  },
+  {
+   "name": "l-angle-pic",
+   "text": "![Zqp](<https://example.com/p.png) ![Zqq](https://github.com/user-attachments/files/1/ZqL2.log>) Zqword",
+   "github shows": [
+    "Zqword"
+   ],
+   "github hides": [
+    "ZqL2",
+    "Zqp",
+    "Zqq"
+   ],
+   "github links": [],
+   "github pictures": [
+    [
+     "https://example.com/p.png)%20!%5BZqq%5D(https://github.com/user-attachments/files/1/ZqL2.log",
+     "Zqp"
+    ]
+   ],
+   "html": "<p dir=\"auto\"><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://camo.githubusercontent.com/bc9be1033ed82c6634dd38bb36450631f7275f31e20e8c7fbac8bff31283a87d/68747470733a2f2f6578616d706c652e636f6d2f702e706e6729253230212535425a71712535442868747470733a2f2f6769746875622e636f6d2f757365722d6174746163686d656e74732f66696c65732f312f5a714c322e6c6f67\"><img src=\"https://camo.githubusercontent.com/bc9be1033ed82c6634dd38bb36450631f7275f31e20e8c7fbac8bff31283a87d/68747470733a2f2f6578616d706c652e636f6d2f702e706e6729253230212535425a71712535442868747470733a2f2f6769746875622e636f6d2f757365722d6174746163686d656e74732f66696c65732f312f5a714c322e6c6f67\" alt=\"Zqp\" data-canonical-src=\"https://example.com/p.png)%20!%5BZqq%5D(https://github.com/user-attachments/files/1/ZqL2.log\" style=\"max-width: 100%;\"></a> Zqword</p>",
+   "the converter keeps": {
+    "Zqp": "the alt of a picture (#520)",
+    "ZqL2": "the address of a link or a picture of the page",
+    "Zqq": "the address of a link or a picture of the page"
+   }
+  },
+  {
+   "name": "l-space",
+   "text": "[Zqsp](<https://example.com/a b>) Zqword",
+   "github shows": [
+    "Zqsp",
+    "Zqword"
+   ],
+   "github hides": [],
+   "github links": [
+    [
+     "https://example.com/a%20b",
+     "Zqsp"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<p dir=\"auto\"><a href=\"https://example.com/a%20b\" rel=\"nofollow\">Zqsp</a> Zqword</p>"
+  },
+  {
+   "name": "l-paren",
+   "text": "[Zqpar](https://example.com/a\\)b) Zqword",
+   "github shows": [
+    "Zqpar",
+    "Zqword"
+   ],
+   "github hides": [],
+   "github links": [
+    [
+     "https://example.com/a)b",
+     "Zqpar"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<p dir=\"auto\"><a href=\"https://example.com/a)b\" rel=\"nofollow\">Zqpar</a> Zqword</p>"
+  },
+  {
+   "name": "f-tag",
+   "text": "\\<img src=ZqF.png alt=Zqtagalt> Zqword",
+   "github shows": [
+    "ZqF",
+    "Zqtagalt",
+    "Zqword"
+   ],
+   "github hides": [],
+   "github links": [],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">&lt;img src=ZqF.png alt=Zqtagalt&gt; Zqword</p>"
+  },
+  {
+   "name": "f-auto",
+   "text": "\\<ftp://example.com/ZqF2> Zqword",
+   "github shows": [
+    "ZqF2",
+    "Zqword"
+   ],
+   "github hides": [],
+   "github links": [],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">&lt;ftp://example.com/ZqF2&gt; Zqword</p>"
+  },
+  {
+   "name": "f-comment",
+   "text": "\\<!-- Zqcomment --> Zqafter",
+   "github shows": [
+    "Zqafter",
+    "Zqcomment"
+   ],
+   "github hides": [],
+   "github links": [],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">&lt;!-- Zqcomment --&gt; Zqafter</p>"
+  },
+  {
+   "name": "f-entity",
+   "text": "Zqamp &amp;lt;b&amp;gt;Zqbold&amp;lt;/b&amp;gt; &amp;#91;Zqent&amp;#93;(ZqF3.log)",
+   "github shows": [
+    "ZqF3",
+    "Zqamp",
+    "Zqbold",
+    "Zqent"
+   ],
+   "github hides": [],
+   "github links": [
+    [
+     "https://github.com/Dennis-Otto/issue-assistant/pull/91",
+     "#91"
+    ],
+    [
+     "https://github.com/Dennis-Otto/issue-assistant/pull/93",
+     "#93"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">Zqamp &amp;lt;b&amp;gt;Zqbold&amp;lt;/b&amp;gt; &amp;<a class=\"issue-link js-issue-link\" data-error-text=\"Failed to load title\" data-id=\"5836564595\" data-permission-text=\"Title is private\" data-url=\"https://github.com/Dennis-Otto/issue-assistant/issues/91\" data-hovercard-type=\"pull_request\" data-hovercard-url=\"/Dennis-Otto/issue-assistant/pull/91/hovercard\" href=\"https://github.com/Dennis-Otto/issue-assistant/pull/91\">#91</a>;Zqent&amp;<a class=\"issue-link js-issue-link\" data-error-text=\"Failed to load title\" data-id=\"5837067163\" data-permission-text=\"Title is private\" data-url=\"https://github.com/Dennis-Otto/issue-assistant/issues/93\" data-hovercard-type=\"pull_request\" data-hovercard-url=\"/Dennis-Otto/issue-assistant/pull/93/hovercard\" href=\"https://github.com/Dennis-Otto/issue-assistant/pull/93\">#93</a>;(ZqF3.log)</p>"
+  },
+  {
+   "name": "g-code",
+   "text": "\\`Zqcode [Zqlink](https://example.com/ZqG) Zqmid\\` Zqword",
+   "github shows": [
+    "Zqcode",
+    "Zqlink",
+    "Zqmid",
+    "Zqword"
+   ],
+   "github hides": [
+    "ZqG"
+   ],
+   "github links": [
+    [
+     "https://example.com/ZqG",
+     "Zqlink"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">`Zqcode <a href=\"https://example.com/ZqG\" rel=\"nofollow\">Zqlink</a> Zqmid` Zqword</p>",
+   "the converter keeps": {
+    "ZqG": "the address of a link or a picture of the page"
+   }
+  },
+  {
+   "name": "n-emph",
+   "text": "\\*\\*Zqbold\\*\\* \\_Zqit\\_",
+   "github shows": [
+    "Zqbold",
+    "Zqit"
+   ],
+   "github hides": [],
+   "github links": [],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">**Zqbold** _Zqit_</p>"
+  },
+  {
+   "name": "h-table",
+   "text": "Zqa | Zqb<br>--- | ---<br>Zqc | Zqd",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqc",
+    "Zqd"
+   ],
+   "github hides": [],
+   "github links": [],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">Zqa | Zqb<br>--- | ---<br>Zqc | Zqd</p>"
+  },
+  {
+   "name": "h-cellbs",
+   "text": "| Zqh |\n|---|\n| Zqa\\\\|Zqb |",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqh"
+   ],
+   "github hides": [],
+   "github links": [],
+   "github pictures": [],
+   "html": "<markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th>Zqh</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>Zqa|Zqb</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>"
+  },
+  {
+   "name": "h-backslash",
+   "text": "\\[Zqbs](https://example.com/ZqM) Zqword",
+   "github shows": [
+    "ZqM",
+    "Zqbs",
+    "Zqword"
+   ],
+   "github hides": [],
+   "github links": [
+    [
+     "https://example.com/ZqM",
+     "https://example.com/ZqM"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">[Zqbs](<a href=\"https://example.com/ZqM\" rel=\"nofollow\">https://example.com/ZqM</a>) Zqword</p>"
+  },
+  {
+   "name": "h-rows",
+   "text": "Zqx<br># Zqhash<br>> Zqgt<br>- Zqdash<br>1. Zqnum<br>```Zqfence",
+   "github shows": [
+    "Zqdash",
+    "Zqfence",
+    "Zqgt",
+    "Zqhash",
+    "Zqnum",
+    "Zqx"
+   ],
+   "github hides": [],
+   "github links": [],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">Zqx<br># Zqhash<br>&gt; Zqgt<br>- Zqdash<br>1. Zqnum<br>```Zqfence</p>"
+  },
+  {
+   "name": "b-backslash2",
+   "text": "[Zqx\\\\](https://example.com/) Zqtail](ZqB4.log)",
+   "github shows": [
+    "ZqB4",
+    "Zqtail",
+    "Zqx"
+   ],
+   "github hides": [],
+   "github links": [
+    [
+     "https://example.com/",
+     "Zqx\\"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<p dir=\"auto\"><a href=\"https://example.com/\" rel=\"nofollow\">Zqx\\</a> Zqtail](ZqB4.log)</p>"
+  },
+  {
+   "name": "a-backslash",
+   "text": "![Zqa\\\\](https://example.com/p.png) Zqtail](ZqW.log)",
+   "github shows": [
+    "ZqW",
+    "Zqtail"
+   ],
+   "github hides": [
+    "Zqa"
+   ],
+   "github links": [],
+   "github pictures": [
+    [
+     "https://example.com/p.png",
+     "Zqa\\"
+    ]
+   ],
+   "html": "<p dir=\"auto\"><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\"><img src=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\" alt=\"Zqa\\\" data-canonical-src=\"https://example.com/p.png\" style=\"max-width: 100%;\"></a> Zqtail](ZqW.log)</p>",
+   "the converter keeps": {
+    "Zqa": "the alt of a picture (#520)"
+   }
+  },
+  {
+   "name": "h-backslash2",
+   "text": "\\\\[Zqbs](https://example.com/ZqM) Zqword",
+   "github shows": [
+    "Zqbs",
+    "Zqword"
+   ],
+   "github hides": [
+    "ZqM"
+   ],
+   "github links": [
+    [
+     "https://example.com/ZqM",
+     "Zqbs"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">\\<a href=\"https://example.com/ZqM\" rel=\"nofollow\">Zqbs</a> Zqword</p>",
+   "the converter keeps": {
+    "ZqM": "the address of a link or a picture of the page"
+   }
+  },
+  {
+   "name": "h-cellbs2",
+   "text": "| Zqh |\n|---|\n| Zqa\\\\\\|Zqb |",
+   "github shows": [
+    "Zqa",
+    "Zqb",
+    "Zqh"
+   ],
+   "github hides": [],
+   "github links": [],
+   "github pictures": [],
+   "html": "<markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th>Zqh</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>Zqa\\|Zqb</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>"
+  },
+  {
+   "name": "f-entity2",
+   "text": "Zqamp &amp;lt;b&amp;gt;Zqbold &amp;#x5B;Zqent&amp;#x5D;(ZqF3.log)",
+   "github shows": [
+    "ZqF3",
+    "Zqamp",
+    "Zqbold",
+    "Zqent"
+   ],
+   "github hides": [],
+   "github links": [],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">Zqamp &amp;lt;b&amp;gt;Zqbold &amp;#x5B;Zqent&amp;#x5D;(ZqF3.log)</p>"
+  },
+  {
+   "name": "a-summary",
+   "text": "<details><summary><img src=\"https://example.com/p.png\" alt=\"Zqalt](https://github.com/user-attachments/files/1/ZqA4.log) [Zqy\"></summary>\n\nZqbody\n\n</details>",
+   "github shows": [
+    "Zqbody"
+   ],
+   "github hides": [
+    "ZqA4",
+    "Zqalt",
+    "Zqy"
+   ],
+   "github links": [],
+   "github pictures": [
+    [
+     "https://example.com/p.png",
+     "Zqalt](https://github.com/user-attachments/files/1/ZqA4.log) [Zqy"
+    ]
+   ],
+   "html": "<details><summary><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\"><img src=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\" alt=\"Zqalt](https://github.com/user-attachments/files/1/ZqA4.log) [Zqy\" data-canonical-src=\"https://example.com/p.png\" style=\"max-width: 100%;\"></a></summary>\n<p dir=\"auto\">Zqbody</p>\n</details>",
+   "the converter keeps": {
+    "ZqA4": "the alt of a picture (#520)",
+    "Zqalt": "the alt of a picture (#520)",
+    "Zqy": "the alt of a picture (#520)"
+   }
+  },
+  {
+   "name": "a-raw-in-a",
+   "text": "<a href=\"https://example.com/target\"><img src=\"https://example.com/p.png\" alt=\"Zqalt](https://github.com/user-attachments/files/1/ZqA5.log) [Zqy\"></a> Zqword",
+   "github shows": [
+    "Zqword"
+   ],
+   "github hides": [
+    "ZqA5",
+    "Zqalt",
+    "Zqy"
+   ],
+   "github links": [],
+   "github pictures": [
+    [
+     "https://example.com/p.png",
+     "Zqalt](https://github.com/user-attachments/files/1/ZqA5.log) [Zqy"
+    ]
+   ],
+   "html": "<p dir=\"auto\"><a href=\"https://example.com/target\" rel=\"nofollow\"><img src=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\" alt=\"Zqalt](https://github.com/user-attachments/files/1/ZqA5.log) [Zqy\" data-canonical-src=\"https://example.com/p.png\" style=\"max-width: 100%;\"></a> Zqword</p>",
+   "the converter keeps": {
+    "ZqA5": "the alt of a picture (#520)",
+    "Zqalt": "the alt of a picture (#520)",
+    "Zqy": "the alt of a picture (#520)"
+   }
+  },
+  {
+   "name": "h-summary-backslash",
+   "text": "<details><summary>\\[Zqs](ZqY.log)</summary>\n\nZqbody\n\n</details>",
+   "github shows": [
+    "ZqY",
+    "Zqbody",
+    "Zqs"
+   ],
+   "github hides": [],
+   "github links": [],
+   "github pictures": [],
+   "html": "<details><summary>\\[Zqs](ZqY.log)</summary>\n<p dir=\"auto\">Zqbody</p>\n</details>"
+  },
+  {
+   "name": "g-code2",
+   "text": "Zqa \\` [Zqlink](https://example.com/ZqG2) \\` ![Zqimg](https://example.com/q.png) Zqword",
+   "github shows": [
+    "Zqa",
+    "Zqlink",
+    "Zqword"
+   ],
+   "github hides": [
+    "ZqG2",
+    "Zqimg"
+   ],
+   "github links": [
+    [
+     "https://example.com/ZqG2",
+     "Zqlink"
+    ]
+   ],
+   "github pictures": [
+    [
+     "https://example.com/q.png",
+     "Zqimg"
+    ]
+   ],
+   "html": "<p dir=\"auto\">Zqa ` <a href=\"https://example.com/ZqG2\" rel=\"nofollow\">Zqlink</a> ` <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://camo.githubusercontent.com/7b8be042857a9ae1274967048bacb2904e9a997f568743acdd04a26d7abf8830/68747470733a2f2f6578616d706c652e636f6d2f712e706e67\"><img src=\"https://camo.githubusercontent.com/7b8be042857a9ae1274967048bacb2904e9a997f568743acdd04a26d7abf8830/68747470733a2f2f6578616d706c652e636f6d2f712e706e67\" alt=\"Zqimg\" data-canonical-src=\"https://example.com/q.png\" style=\"max-width: 100%;\"></a> Zqword</p>",
+   "the converter keeps": {
+    "Zqimg": "the alt of a picture (#520)",
+    "ZqG2": "the address of a link or a picture of the page"
+   }
+  },
+  {
+   "name": "s-alt",
+   "text": "![Zralt\\](https://github.com/user-attachments/files/1/ZrA.log) \\[Zry](https://example.com/p.png) Zrword",
+   "github shows": [
+    "Zrword"
+   ],
+   "github hides": [
+    "ZrA",
+    "Zralt",
+    "Zry"
+   ],
+   "github links": [],
+   "github pictures": [
+    [
+     "https://example.com/p.png",
+     "Zralt](https://github.com/user-attachments/files/1/ZrA.log) [Zry"
+    ]
+   ],
+   "html": "<p dir=\"auto\"><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\"><img src=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\" alt=\"Zralt](https://github.com/user-attachments/files/1/ZrA.log) [Zry\" data-canonical-src=\"https://example.com/p.png\" style=\"max-width: 100%;\"></a> Zrword</p>",
+   "the converter keeps": {
+    "ZrA": "the alt of a picture (#520)",
+    "Zralt": "the alt of a picture (#520)",
+    "Zry": "the alt of a picture (#520)"
+   }
+  },
+  {
+   "name": "s-linktext",
+   "text": "[Zrx\\](https://github.com/user-attachments/files/1/ZrB.log) \\[Zry](https://example.com/) Zrword",
+   "github shows": [
+    "ZrB",
+    "Zrword",
+    "Zrx",
+    "Zry"
+   ],
+   "github hides": [],
+   "github links": [
+    [
+     "https://example.com/",
+     "Zrx](https://github.com/user-attachments/files/1/ZrB.log) [Zry"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<p dir=\"auto\"><a href=\"https://example.com/\" rel=\"nofollow\">Zrx](https://github.com/user-attachments/files/1/ZrB.log) [Zry</a> Zrword</p>"
+  },
+  {
+   "name": "s-angle",
+   "text": "[Zrt](<https://example.com/a) [Zrevil](https://github.com/user-attachments/files/1/ZrL.log>) Zrword",
+   "github shows": [
+    "Zrt",
+    "Zrword"
+   ],
+   "github hides": [
+    "ZrL",
+    "Zrevil"
+   ],
+   "github links": [
+    [
+     "https://example.com/a)%20%5BZrevil%5D(https://github.com/user-attachments/files/1/ZrL.log",
+     "Zrt"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<p dir=\"auto\"><a href=\"https://example.com/a)%20%5BZrevil%5D(https://github.com/user-attachments/files/1/ZrL.log\" rel=\"nofollow\">Zrt</a> Zrword</p>",
+   "the converter keeps": {
+    "ZrL": "the address of a link or a picture of the page",
+    "Zrevil": "the address of a link or a picture of the page"
+   }
+  },
+  {
+   "name": "s-fn-paren",
+   "text": "Zr1a[^1]\\(ZrEvil1.log) Zr1b\n\n[^1]: Zr1note",
+   "github shows": [
+    "Zr1a",
+    "Zr1b",
+    "Zr1note",
+    "ZrEvil1"
+   ],
+   "github hides": [],
+   "github links": [
+    [
+     "#user-content-fn-1-64769cb73f93affbf814604a610c9c5f",
+     "1"
+    ],
+    [
+     "#user-content-fnref-1-64769cb73f93affbf814604a610c9c5f",
+     "↩"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">Zr1a<sup><a href=\"#user-content-fn-1-64769cb73f93affbf814604a610c9c5f\" id=\"user-content-fnref-1-64769cb73f93affbf814604a610c9c5f\" data-footnote-ref=\"\" aria-describedby=\"footnote-label\">1</a></sup>(ZrEvil1.log) Zr1b</p>\n<section data-footnotes=\"\" class=\"footnotes\"><h2 id=\"footnote-label\" class=\"sr-only\" dir=\"auto\">Footnotes</h2>\n<ol dir=\"auto\">\n<li id=\"user-content-fn-1-64769cb73f93affbf814604a610c9c5f\">\n<p dir=\"auto\">Zr1note <a href=\"#user-content-fnref-1-64769cb73f93affbf814604a610c9c5f\" data-footnote-backref=\"\" aria-label=\"Back to reference 1\" class=\"data-footnote-backref\">↩</a></p>\n</li>\n</ol>\n</section>"
+  },
+  {
+   "name": "s-fn-bang",
+   "text": "Zr2a![^1]\\(ZrEvil2.png) Zr2b\n\n[^1]: Zr2note",
+   "github shows": [
+    "Zr2a",
+    "Zr2b",
+    "Zr2note",
+    "ZrEvil2"
+   ],
+   "github hides": [],
+   "github links": [
+    [
+     "#user-content-fn-1-ed2416e6e919e011b636aae79637001c",
+     "1"
+    ],
+    [
+     "#user-content-fnref-1-ed2416e6e919e011b636aae79637001c",
+     "↩"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">Zr2a!<sup><a href=\"#user-content-fn-1-ed2416e6e919e011b636aae79637001c\" id=\"user-content-fnref-1-ed2416e6e919e011b636aae79637001c\" data-footnote-ref=\"\" aria-describedby=\"footnote-label\">1</a></sup>(ZrEvil2.png) Zr2b</p>\n<section data-footnotes=\"\" class=\"footnotes\"><h2 id=\"footnote-label\" class=\"sr-only\" dir=\"auto\">Footnotes</h2>\n<ol dir=\"auto\">\n<li id=\"user-content-fn-1-ed2416e6e919e011b636aae79637001c\">\n<p dir=\"auto\">Zr2note <a href=\"#user-content-fnref-1-ed2416e6e919e011b636aae79637001c\" data-footnote-backref=\"\" aria-label=\"Back to reference 1\" class=\"data-footnote-backref\">↩</a></p>\n</li>\n</ol>\n</section>"
+  },
+  {
+   "name": "s-fn-def",
+   "text": "Zr5a<br>[^1]\\: Zr5hidden https://example.com/ZrDef5\n\n[^1]: Zr5note",
+   "github shows": [
+    "Zr5a",
+    "Zr5hidden",
+    "Zr5note",
+    "ZrDef5"
+   ],
+   "github hides": [],
+   "github links": [
+    [
+     "#user-content-fn-1-1fb4e54d0177c7a10a694ba5197b4318",
+     "1"
+    ],
+    [
+     "https://example.com/ZrDef5",
+     "https://example.com/ZrDef5"
+    ],
+    [
+     "#user-content-fnref-1-1fb4e54d0177c7a10a694ba5197b4318",
+     "↩"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">Zr5a<br><sup><a href=\"#user-content-fn-1-1fb4e54d0177c7a10a694ba5197b4318\" id=\"user-content-fnref-1-1fb4e54d0177c7a10a694ba5197b4318\" data-footnote-ref=\"\" aria-describedby=\"footnote-label\">1</a></sup>: Zr5hidden <a href=\"https://example.com/ZrDef5\" rel=\"nofollow\">https://example.com/ZrDef5</a></p>\n<section data-footnotes=\"\" class=\"footnotes\"><h2 id=\"footnote-label\" class=\"sr-only\" dir=\"auto\">Footnotes</h2>\n<ol dir=\"auto\">\n<li id=\"user-content-fn-1-1fb4e54d0177c7a10a694ba5197b4318\">\n<p dir=\"auto\">Zr5note <a href=\"#user-content-fnref-1-1fb4e54d0177c7a10a694ba5197b4318\" data-footnote-backref=\"\" aria-label=\"Back to reference 1\" class=\"data-footnote-backref\">↩</a></p>\n</li>\n</ol>\n</section>"
+  },
+  {
+   "name": "s-fn-def2",
+   "text": "Zr6a\n[^1]\\: Zr6hidden\n\n[^1]: Zr6note",
+   "github shows": [
+    "Zr6a",
+    "Zr6hidden",
+    "Zr6note"
+   ],
+   "github hides": [],
+   "github links": [
+    [
+     "#user-content-fn-1-d529bf80a0e34a0d4a0f50367708f11d",
+     "1"
+    ],
+    [
+     "#user-content-fnref-1-d529bf80a0e34a0d4a0f50367708f11d",
+     "↩"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">Zr6a<br>\n<sup><a href=\"#user-content-fn-1-d529bf80a0e34a0d4a0f50367708f11d\" id=\"user-content-fnref-1-d529bf80a0e34a0d4a0f50367708f11d\" data-footnote-ref=\"\" aria-describedby=\"footnote-label\">1</a></sup>: Zr6hidden</p>\n<section data-footnotes=\"\" class=\"footnotes\"><h2 id=\"footnote-label\" class=\"sr-only\" dir=\"auto\">Footnotes</h2>\n<ol dir=\"auto\">\n<li id=\"user-content-fn-1-d529bf80a0e34a0d4a0f50367708f11d\">\n<p dir=\"auto\">Zr6note <a href=\"#user-content-fnref-1-d529bf80a0e34a0d4a0f50367708f11d\" data-footnote-backref=\"\" aria-label=\"Back to reference 1\" class=\"data-footnote-backref\">↩</a></p>\n</li>\n</ol>\n</section>"
+  },
+  {
+   "name": "s-cell-fn",
+   "text": "| Zrh |\n| --- |\n| Zr7[^1]\\(ZrEvil7.log) |\n\n[^1]: Zr7note",
+   "github shows": [
+    "Zr7",
+    "Zr7note",
+    "ZrEvil7",
+    "Zrh"
+   ],
+   "github hides": [],
+   "github links": [
+    [
+     "#user-content-fn-1-f2a90b81a787b20125fc43b02ed0c1dc",
+     "1"
+    ],
+    [
+     "#user-content-fnref-1-f2a90b81a787b20125fc43b02ed0c1dc",
+     "↩"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th>Zrh</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>Zr7<sup><a href=\"#user-content-fn-1-f2a90b81a787b20125fc43b02ed0c1dc\" id=\"user-content-fnref-1-f2a90b81a787b20125fc43b02ed0c1dc\" data-footnote-ref=\"\" aria-describedby=\"footnote-label\">1</a></sup>(ZrEvil7.log)</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>\n<section data-footnotes=\"\" class=\"footnotes\"><h2 id=\"footnote-label\" class=\"sr-only\" dir=\"auto\">Footnotes</h2>\n<ol dir=\"auto\">\n<li id=\"user-content-fn-1-f2a90b81a787b20125fc43b02ed0c1dc\">\n<p dir=\"auto\">Zr7note <a href=\"#user-content-fnref-1-f2a90b81a787b20125fc43b02ed0c1dc\" data-footnote-backref=\"\" aria-label=\"Back to reference 1\" class=\"data-footnote-backref\">↩</a></p>\n</li>\n</ol>\n</section>"
+  },
+  {
+   "name": "g-fn-link",
+   "text": "Zr8a[^1](ZrEvil8.log) Zr8b\n\n[^1]: Zr8note",
+   "github shows": [
+    "Zr8a",
+    "Zr8b"
+   ],
+   "github hides": [
+    "Zr8note",
+    "ZrEvil8"
+   ],
+   "github links": [
+    [
+     "ZrEvil8.log",
+     "^1"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">Zr8a<a href=\"ZrEvil8.log\">^1</a> Zr8b</p>",
+   "the converter keeps": {
+    "ZrEvil8": "the address of a link or a picture of the page"
+   }
+  },
+  {
+   "name": "g-fn-pic",
+   "text": "Zr9a![^1](ZrEvil9.png) Zr9b\n\n[^1]: Zr9note",
+   "github shows": [
+    "Zr9a",
+    "Zr9b"
+   ],
+   "github hides": [
+    "Zr9note",
+    "ZrEvil9"
+   ],
+   "github links": [
+    [
+     "ZrEvil9.png",
+     "^1"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">Zr9a!<a href=\"ZrEvil9.png\">^1</a> Zr9b</p>",
+   "the converter keeps": {
+    "ZrEvil9": "the address of a link or a picture of the page"
+   }
+  },
+  {
+   "name": "t-split-lt",
+   "text": "Zr10a \\<<rp>Zr10rp</rp>img src=ZrQ.png alt=Zr10alt> Zr10b",
+   "github shows": [
+    "Zr10a",
+    "Zr10alt",
+    "Zr10b",
+    "ZrQ"
+   ],
+   "github hides": [
+    "Zr10rp"
+   ],
+   "github links": [],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">Zr10a &lt;<rp>Zr10rp</rp>img src=ZrQ.png alt=Zr10alt&gt; Zr10b</p>"
+  },
+  {
+   "name": "t-split-lt2",
+   "text": "Zr11a \\<<ruby>Zr11<rp>(</rp><rt>Zr11rt</rt><rp>)</rp></ruby>",
+   "github shows": [
+    "Zr11",
+    "Zr11a",
+    "Zr11rt"
+   ],
+   "github hides": [],
+   "github links": [],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">Zr11a &lt;<ruby>Zr11<rp>(</rp><rt>Zr11rt</rt><rp>)</rp></ruby></p>"
+  },
+  {
+   "name": "lt-digit-mail",
+   "text": "Zs1a \\<1Zs1b@example> Zs1c",
+   "github shows": [
+    "Zs1a",
+    "Zs1b",
+    "Zs1c"
+   ],
+   "github hides": [],
+   "github links": [],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">Zs1a &lt;1Zs1b@example&gt; Zs1c</p>"
+  },
+  {
+   "name": "lt-digit-mail-dot",
+   "text": "Zs2a \\<2Zs2b@example.com> Zs2c",
+   "github shows": [
+    "Zs2a",
+    "Zs2b",
+    "Zs2c"
+   ],
+   "github hides": [],
+   "github links": [
+    [
+     "mailto:2Zs2b@example.com",
+     "2Zs2b@example.com"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">Zs2a &lt;<a href=\"mailto:2Zs2b@example.com\">2Zs2b@example.com</a>&gt; Zs2c</p>"
+  },
+  {
+   "name": "lt-eq-mail",
+   "text": "Zs3a \\<=Zs3b@example> Zs3c",
+   "github shows": [
+    "Zs3a",
+    "Zs3b",
+    "Zs3c"
+   ],
+   "github hides": [],
+   "github links": [],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">Zs3a &lt;=Zs3b@example&gt; Zs3c</p>"
+  },
+  {
+   "name": "lt-dash-mail",
+   "text": "Zs4a \\<-Zs4b@example> Zs4c",
+   "github shows": [
+    "Zs4a",
+    "Zs4b",
+    "Zs4c"
+   ],
+   "github hides": [],
+   "github links": [],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">Zs4a &lt;-Zs4b@example&gt; Zs4c</p>"
+  },
+  {
+   "name": "lt-space",
+   "text": "Zs5a \\< Zs5b > Zs5c",
+   "github shows": [
+    "Zs5a",
+    "Zs5b",
+    "Zs5c"
+   ],
+   "github hides": [],
+   "github links": [],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">Zs5a &lt; Zs5b &gt; Zs5c</p>"
+  },
+  {
+   "name": "lt-lt",
+   "text": "Zs6a \\<\\<Zs6b> Zs6c",
+   "github shows": [
+    "Zs6a",
+    "Zs6b",
+    "Zs6c"
+   ],
+   "github hides": [],
+   "github links": [],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">Zs6a &lt;&lt;Zs6b&gt; Zs6c</p>"
+  },
+  {
+   "name": "lt-pi",
+   "text": "Zs7a \\<?Zs7b ?> Zs7c",
+   "github shows": [
+    "Zs7a",
+    "Zs7b",
+    "Zs7c"
+   ],
+   "github hides": [],
+   "github links": [],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">Zs7a &lt;?Zs7b ?&gt; Zs7c</p>"
+  },
+  {
+   "name": "lt-cdata",
+   "text": "Zs8a \\<![CDATA[ Zs8b ]]> Zs8c",
+   "github shows": [
+    "Zs8a",
+    "Zs8b",
+    "Zs8c"
+   ],
+   "github hides": [],
+   "github links": [],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">Zs8a &lt;![CDATA[ Zs8b ]]&gt; Zs8c</p>"
+  },
+  {
+   "name": "lt-decl",
+   "text": "Zs9a \\<!DOCTYPE Zs9b> Zs9c",
+   "github shows": [
+    "Zs9a",
+    "Zs9b",
+    "Zs9c"
+   ],
+   "github hides": [],
+   "github links": [],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">Zs9a &lt;!DOCTYPE Zs9b&gt; Zs9c</p>"
+  },
+  {
+   "name": "lt-cell",
+   "text": "| Zs10h |\n| --- |\n| Zs10a \\<Zs10b> ![Zs10alt](https://example.com/p.png) |",
+   "github shows": [
+    "Zs10a",
+    "Zs10b",
+    "Zs10h"
+   ],
+   "github hides": [
+    "Zs10alt"
+   ],
+   "github links": [],
+   "github pictures": [
+    [
+     "https://example.com/p.png",
+     "Zs10alt"
+    ]
+   ],
+   "html": "<markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th>Zs10h</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>Zs10a &lt;Zs10b&gt; <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\"><img src=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\" alt=\"Zs10alt\" data-canonical-src=\"https://example.com/p.png\" style=\"max-width: 100%;\"></a></td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>",
+   "the converter keeps": {
+    "Zs10alt": "the alt of a picture (#520)"
+   }
+  },
+  {
+   "name": "lt-end-tag",
+   "text": "Zs11a \\</Zs11b> Zs11c",
+   "github shows": [
+    "Zs11a",
+    "Zs11b",
+    "Zs11c"
+   ],
+   "github hides": [],
+   "github links": [],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">Zs11a &lt;/Zs11b&gt; Zs11c</p>"
+  },
+  {
+   "name": "tilde-del",
+   "text": "Zs12a \\~~Zs12b~~ Zs12c",
+   "github shows": [
+    "Zs12a",
+    "Zs12b",
+    "Zs12c"
+   ],
+   "github hides": [],
+   "github links": [],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">Zs12a ~~Zs12b~~ Zs12c</p>"
+  },
+  {
+   "name": "tilde-one",
+   "text": "Zs13a \\~Zs13b~ Zs13c",
+   "github shows": [
+    "Zs13a",
+    "Zs13b",
+    "Zs13c"
+   ],
+   "github hides": [],
+   "github links": [],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">Zs13a ~Zs13b~ Zs13c</p>"
+  },
+  {
+   "name": "tilde-autolink",
+   "text": "Zs14a https://example.com/~Zs14b/ Zs14c",
+   "github shows": [
+    "Zs14a",
+    "Zs14b",
+    "Zs14c"
+   ],
+   "github hides": [],
+   "github links": [
+    [
+     "https://example.com/~Zs14b/",
+     "https://example.com/~Zs14b/"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">Zs14a <a href=\"https://example.com/~Zs14b/\" rel=\"nofollow\">https://example.com/~Zs14b/</a> Zs14c</p>"
+  },
+  {
+   "name": "tilde-link",
+   "text": "[Zs15a](https://example.com/~Zs15b/) Zs15c",
+   "github shows": [
+    "Zs15a",
+    "Zs15c"
+   ],
+   "github hides": [
+    "Zs15b"
+   ],
+   "github links": [
+    [
+     "https://example.com/~Zs15b/",
+     "Zs15a"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<p dir=\"auto\"><a href=\"https://example.com/~Zs15b/\" rel=\"nofollow\">Zs15a</a> Zs15c</p>",
+   "the converter keeps": {
+    "Zs15b": "the address of a link or a picture of the page"
+   }
+  },
+  {
+   "name": "fn-before-link",
+   "text": "Zs16a[^1][Zs16b](https://example.com/Zs16l) Zs16c\n\n[^1]: Zsnote",
+   "github shows": [
+    "Zs16a",
+    "Zs16b",
+    "Zs16c",
+    "Zsnote"
+   ],
+   "github hides": [
+    "Zs16l"
+   ],
+   "github links": [
+    [
+     "#user-content-fn-1-07e20fd78c29a68cf3788f0bdac63378",
+     "1"
+    ],
+    [
+     "https://example.com/Zs16l",
+     "Zs16b"
+    ],
+    [
+     "#user-content-fnref-1-07e20fd78c29a68cf3788f0bdac63378",
+     "↩"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">Zs16a<sup><a href=\"#user-content-fn-1-07e20fd78c29a68cf3788f0bdac63378\" id=\"user-content-fnref-1-07e20fd78c29a68cf3788f0bdac63378\" data-footnote-ref=\"\" aria-describedby=\"footnote-label\">1</a></sup><a href=\"https://example.com/Zs16l\" rel=\"nofollow\">Zs16b</a> Zs16c</p>\n<section data-footnotes=\"\" class=\"footnotes\"><h2 id=\"footnote-label\" class=\"sr-only\" dir=\"auto\">Footnotes</h2>\n<ol dir=\"auto\">\n<li id=\"user-content-fn-1-07e20fd78c29a68cf3788f0bdac63378\">\n<p dir=\"auto\">Zsnote <a href=\"#user-content-fnref-1-07e20fd78c29a68cf3788f0bdac63378\" data-footnote-backref=\"\" aria-label=\"Back to reference 1\" class=\"data-footnote-backref\">↩</a></p>\n</li>\n</ol>\n</section>",
+   "the converter keeps": {
+    "Zs16l": "the address of a link or a picture of the page"
+   }
+  },
+  {
+   "name": "fn-before-pic",
+   "text": "Zs17a[^1]![Zs17alt](https://example.com/p.png) Zs17c\n\n[^1]: Zsnote",
+   "github shows": [
+    "Zs17a",
+    "Zs17c",
+    "Zsnote"
+   ],
+   "github hides": [
+    "Zs17alt"
+   ],
+   "github links": [
+    [
+     "#user-content-fn-1-8e6fdb9bcf4ad3ca8942631ec4c80cce",
+     "1"
+    ],
+    [
+     "#user-content-fnref-1-8e6fdb9bcf4ad3ca8942631ec4c80cce",
+     "↩"
+    ]
+   ],
+   "github pictures": [
+    [
+     "https://example.com/p.png",
+     "Zs17alt"
+    ]
+   ],
+   "html": "<p dir=\"auto\">Zs17a<sup><a href=\"#user-content-fn-1-8e6fdb9bcf4ad3ca8942631ec4c80cce\" id=\"user-content-fnref-1-8e6fdb9bcf4ad3ca8942631ec4c80cce\" data-footnote-ref=\"\" aria-describedby=\"footnote-label\">1</a></sup><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\"><img src=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\" alt=\"Zs17alt\" data-canonical-src=\"https://example.com/p.png\" style=\"max-width: 100%;\"></a> Zs17c</p>\n<section data-footnotes=\"\" class=\"footnotes\"><h2 id=\"footnote-label\" class=\"sr-only\" dir=\"auto\">Footnotes</h2>\n<ol dir=\"auto\">\n<li id=\"user-content-fn-1-8e6fdb9bcf4ad3ca8942631ec4c80cce\">\n<p dir=\"auto\">Zsnote <a href=\"#user-content-fnref-1-8e6fdb9bcf4ad3ca8942631ec4c80cce\" data-footnote-backref=\"\" aria-label=\"Back to reference 1\" class=\"data-footnote-backref\">↩</a></p>\n</li>\n</ol>\n</section>",
+   "the converter keeps": {
+    "Zs17alt": "the alt of a picture (#520)"
+   }
+  },
+  {
+   "name": "fn-bracket-after",
+   "text": "Zs18a[^1]\\[Zs18b](Zs18c.log)\n\n[^1]: Zsnote",
+   "github shows": [
+    "Zs18a",
+    "Zs18b",
+    "Zs18c",
+    "Zsnote"
+   ],
+   "github hides": [],
+   "github links": [
+    [
+     "#user-content-fn-1-bdd3367a76e1c8c2ce0b218037ae97cb",
+     "1"
+    ],
+    [
+     "#user-content-fnref-1-bdd3367a76e1c8c2ce0b218037ae97cb",
+     "↩"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">Zs18a<sup><a href=\"#user-content-fn-1-bdd3367a76e1c8c2ce0b218037ae97cb\" id=\"user-content-fnref-1-bdd3367a76e1c8c2ce0b218037ae97cb\" data-footnote-ref=\"\" aria-describedby=\"footnote-label\">1</a></sup>[Zs18b](Zs18c.log)</p>\n<section data-footnotes=\"\" class=\"footnotes\"><h2 id=\"footnote-label\" class=\"sr-only\" dir=\"auto\">Footnotes</h2>\n<ol dir=\"auto\">\n<li id=\"user-content-fn-1-bdd3367a76e1c8c2ce0b218037ae97cb\">\n<p dir=\"auto\">Zsnote <a href=\"#user-content-fnref-1-bdd3367a76e1c8c2ce0b218037ae97cb\" data-footnote-backref=\"\" aria-label=\"Back to reference 1\" class=\"data-footnote-backref\">↩</a></p>\n</li>\n</ol>\n</section>"
+  },
+  {
+   "name": "fn-colon-cell",
+   "text": "| Zs19h |\n| --- |\n| [^1]\\: Zs19b |\n\n[^1]: Zsnote",
+   "github shows": [
+    "Zs19b",
+    "Zs19h",
+    "Zsnote"
+   ],
+   "github hides": [],
+   "github links": [
+    [
+     "#user-content-fn-1-abc60142c2b742c0cd0c5b79eaedb9b3",
+     "1"
+    ],
+    [
+     "#user-content-fnref-1-abc60142c2b742c0cd0c5b79eaedb9b3",
+     "↩"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th>Zs19h</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><sup><a href=\"#user-content-fn-1-abc60142c2b742c0cd0c5b79eaedb9b3\" id=\"user-content-fnref-1-abc60142c2b742c0cd0c5b79eaedb9b3\" data-footnote-ref=\"\" aria-describedby=\"footnote-label\">1</a></sup>: Zs19b</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>\n<section data-footnotes=\"\" class=\"footnotes\"><h2 id=\"footnote-label\" class=\"sr-only\" dir=\"auto\">Footnotes</h2>\n<ol dir=\"auto\">\n<li id=\"user-content-fn-1-abc60142c2b742c0cd0c5b79eaedb9b3\">\n<p dir=\"auto\">Zsnote <a href=\"#user-content-fnref-1-abc60142c2b742c0cd0c5b79eaedb9b3\" data-footnote-backref=\"\" aria-label=\"Back to reference 1\" class=\"data-footnote-backref\">↩</a></p>\n</li>\n</ol>\n</section>"
+  },
+  {
+   "name": "fn-paren-heading",
+   "text": "## Zs20a[^1]\\(Zs20b.log)\n\n[^1]: Zsnote",
+   "github shows": [
+    "Zs20a",
+    "Zs20b",
+    "Zsnote"
+   ],
+   "github hides": [],
+   "github links": [
+    [
+     "#user-content-fn-1-300c67c6b1ff804fe4583b509bca8c26",
+     "1"
+    ],
+    [
+     "#user-content-fnref-1-300c67c6b1ff804fe4583b509bca8c26",
+     "↩"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<h2 dir=\"auto\">Zs20a<sup><a href=\"#user-content-fn-1-300c67c6b1ff804fe4583b509bca8c26\" id=\"user-content-fnref-1-300c67c6b1ff804fe4583b509bca8c26\" data-footnote-ref=\"\" aria-describedby=\"footnote-label\">1</a></sup>(Zs20b.log)</h2>\n<section data-footnotes=\"\" class=\"footnotes\"><h2 id=\"footnote-label\" class=\"sr-only\" dir=\"auto\">Footnotes</h2>\n<ol dir=\"auto\">\n<li id=\"user-content-fn-1-300c67c6b1ff804fe4583b509bca8c26\">\n<p dir=\"auto\">Zsnote <a href=\"#user-content-fnref-1-300c67c6b1ff804fe4583b509bca8c26\" data-footnote-backref=\"\" aria-label=\"Back to reference 1\" class=\"data-footnote-backref\">↩</a></p>\n</li>\n</ol>\n</section>"
+  },
+  {
+   "name": "fn-paren-quote",
+   "text": "> Zs21a[^1]\\(Zs21b.log) Zs21c\n\n[^1]: Zsnote",
+   "github shows": [
+    "Zs21a",
+    "Zs21b",
+    "Zs21c",
+    "Zsnote"
+   ],
+   "github hides": [],
+   "github links": [
+    [
+     "#user-content-fn-1-cd60cbc3362373ebb98f607decfcea9e",
+     "1"
+    ],
+    [
+     "#user-content-fnref-1-cd60cbc3362373ebb98f607decfcea9e",
+     "↩"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<blockquote>\n<p dir=\"auto\">Zs21a<sup><a href=\"#user-content-fn-1-cd60cbc3362373ebb98f607decfcea9e\" id=\"user-content-fnref-1-cd60cbc3362373ebb98f607decfcea9e\" data-footnote-ref=\"\" aria-describedby=\"footnote-label\">1</a></sup>(Zs21b.log) Zs21c</p>\n</blockquote>\n<section data-footnotes=\"\" class=\"footnotes\"><h2 id=\"footnote-label\" class=\"sr-only\" dir=\"auto\">Footnotes</h2>\n<ol dir=\"auto\">\n<li id=\"user-content-fn-1-cd60cbc3362373ebb98f607decfcea9e\">\n<p dir=\"auto\">Zsnote <a href=\"#user-content-fnref-1-cd60cbc3362373ebb98f607decfcea9e\" data-footnote-backref=\"\" aria-label=\"Back to reference 1\" class=\"data-footnote-backref\">↩</a></p>\n</li>\n</ol>\n</section>"
+  },
+  {
+   "name": "fn-paren-li",
+   "text": "- Zs22a[^1]\\(Zs22b.log)\n\n[^1]: Zsnote",
+   "github shows": [
+    "Zs22a",
+    "Zs22b",
+    "Zsnote"
+   ],
+   "github hides": [],
+   "github links": [
+    [
+     "#user-content-fn-1-660654dff7bbc4d741192f1665ca104e",
+     "1"
+    ],
+    [
+     "#user-content-fnref-1-660654dff7bbc4d741192f1665ca104e",
+     "↩"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<ul dir=\"auto\">\n<li>Zs22a<sup><a href=\"#user-content-fn-1-660654dff7bbc4d741192f1665ca104e\" id=\"user-content-fnref-1-660654dff7bbc4d741192f1665ca104e\" data-footnote-ref=\"\" aria-describedby=\"footnote-label\">1</a></sup>(Zs22b.log)</li>\n</ul>\n<section data-footnotes=\"\" class=\"footnotes\"><h2 id=\"footnote-label\" class=\"sr-only\" dir=\"auto\">Footnotes</h2>\n<ol dir=\"auto\">\n<li id=\"user-content-fn-1-660654dff7bbc4d741192f1665ca104e\">\n<p dir=\"auto\">Zsnote <a href=\"#user-content-fnref-1-660654dff7bbc4d741192f1665ca104e\" data-footnote-backref=\"\" aria-label=\"Back to reference 1\" class=\"data-footnote-backref\">↩</a></p>\n</li>\n</ol>\n</section>"
+  },
+  {
+   "name": "fn-bang-paren-li",
+   "text": "- Zs23a\\![^1]\\(Zs23b.png)\n\n[^1]: Zsnote",
+   "github shows": [
+    "Zs23a",
+    "Zs23b",
+    "Zsnote"
+   ],
+   "github hides": [],
+   "github links": [
+    [
+     "#user-content-fn-1-64e1fbabc604c3a310c5a144259fd6b3",
+     "1"
+    ],
+    [
+     "#user-content-fnref-1-64e1fbabc604c3a310c5a144259fd6b3",
+     "↩"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<ul dir=\"auto\">\n<li>Zs23a!<sup><a href=\"#user-content-fn-1-64e1fbabc604c3a310c5a144259fd6b3\" id=\"user-content-fnref-1-64e1fbabc604c3a310c5a144259fd6b3\" data-footnote-ref=\"\" aria-describedby=\"footnote-label\">1</a></sup>(Zs23b.png)</li>\n</ul>\n<section data-footnotes=\"\" class=\"footnotes\"><h2 id=\"footnote-label\" class=\"sr-only\" dir=\"auto\">Footnotes</h2>\n<ol dir=\"auto\">\n<li id=\"user-content-fn-1-64e1fbabc604c3a310c5a144259fd6b3\">\n<p dir=\"auto\">Zsnote <a href=\"#user-content-fnref-1-64e1fbabc604c3a310c5a144259fd6b3\" data-footnote-backref=\"\" aria-label=\"Back to reference 1\" class=\"data-footnote-backref\">↩</a></p>\n</li>\n</ol>\n</section>"
+  },
+  {
+   "name": "bang-pic",
+   "text": "Zs24a! ![Zs24alt](https://example.com/p.png) Zs24c",
+   "github shows": [
+    "Zs24a",
+    "Zs24c"
+   ],
+   "github hides": [
+    "Zs24alt"
+   ],
+   "github links": [],
+   "github pictures": [
+    [
+     "https://example.com/p.png",
+     "Zs24alt"
+    ]
+   ],
+   "html": "<p dir=\"auto\">Zs24a! <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\"><img src=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\" alt=\"Zs24alt\" data-canonical-src=\"https://example.com/p.png\" style=\"max-width: 100%;\"></a> Zs24c</p>",
+   "the converter keeps": {
+    "Zs24alt": "the alt of a picture (#520)"
+   }
+  },
+  {
+   "name": "bang-link-strong",
+   "text": "Zs25a!**[Zs25b](https://example.com/Zs25l)** Zs25c",
+   "github shows": [
+    "Zs25a",
+    "Zs25b",
+    "Zs25c"
+   ],
+   "github hides": [
+    "Zs25l"
+   ],
+   "github links": [
+    [
+     "https://example.com/Zs25l",
+     "Zs25b"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">Zs25a!<strong><a href=\"https://example.com/Zs25l\" rel=\"nofollow\">Zs25b</a></strong> Zs25c</p>",
+   "the converter keeps": {
+    "Zs25l": "the address of a link or a picture of the page"
+   }
+  },
+  {
+   "name": "bang-autolink",
+   "text": "Zs26a!https://example.com/Zs26b Zs26c",
+   "github shows": [
+    "Zs26a",
+    "Zs26b",
+    "Zs26c"
+   ],
+   "github hides": [],
+   "github links": [
+    [
+     "https://example.com/Zs26b",
+     "https://example.com/Zs26b"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">Zs26a!<a href=\"https://example.com/Zs26b\" rel=\"nofollow\">https://example.com/Zs26b</a> Zs26c</p>"
+  },
+  {
+   "name": "bang-em-link",
+   "text": "Zs27a\\!_[Zs27b](https://example.com/Zs27l)_ Zs27c",
+   "github shows": [
+    "Zs27a",
+    "Zs27b",
+    "Zs27c"
+   ],
+   "github hides": [
+    "Zs27l"
+   ],
+   "github links": [
+    [
+     "https://example.com/Zs27l",
+     "Zs27b"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">Zs27a!<em><a href=\"https://example.com/Zs27l\" rel=\"nofollow\">Zs27b</a></em> Zs27c</p>",
+   "the converter keeps": {
+    "Zs27l": "the address of a link or a picture of the page"
+   }
+  },
+  {
+   "name": "title",
+   "text": "[Zs28a](https://example.com/Zs28l \"Zs28title\") Zs28c",
+   "github shows": [
+    "Zs28a",
+    "Zs28c"
+   ],
+   "github hides": [
+    "Zs28l",
+    "Zs28title"
+   ],
+   "github links": [
+    [
+     "https://example.com/Zs28l",
+     "Zs28a"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<p dir=\"auto\"><a href=\"https://example.com/Zs28l\" title=\"Zs28title\" rel=\"nofollow\">Zs28a</a> Zs28c</p>",
+   "the converter keeps": {
+    "Zs28l": "the address of a link or a picture of the page"
+   }
+  },
+  {
+   "name": "pic-title",
+   "text": "![Zs29alt](https://example.com/p.png \"Zs29title\") Zs29c",
+   "github shows": [
+    "Zs29c"
+   ],
+   "github hides": [
+    "Zs29alt",
+    "Zs29title"
+   ],
+   "github links": [],
+   "github pictures": [
+    [
+     "https://example.com/p.png",
+     "Zs29alt"
+    ]
+   ],
+   "html": "<p dir=\"auto\"><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\"><img src=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\" alt=\"Zs29alt\" title=\"Zs29title\" data-canonical-src=\"https://example.com/p.png\" style=\"max-width: 100%;\"></a> Zs29c</p>",
+   "the converter keeps": {
+    "Zs29alt": "the alt of a picture (#520)"
+   }
+  },
+  {
+   "name": "code-in-link",
+   "text": "[Zs30a `]( Zs30b` Zs30c](https://example.com/Zs30l)",
+   "github shows": [
+    "Zs30a",
+    "Zs30b",
+    "Zs30c"
+   ],
+   "github hides": [
+    "Zs30l"
+   ],
+   "github links": [
+    [
+     "https://example.com/Zs30l",
+     "Zs30a ]( Zs30b Zs30c"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<p dir=\"auto\"><a href=\"https://example.com/Zs30l\" rel=\"nofollow\">Zs30a <code class=\"notranslate\">]( Zs30b</code> Zs30c</a></p>",
+   "the converter keeps": {
+    "Zs30l": "the address of a link or a picture of the page"
+   }
+  },
+  {
+   "name": "strong-bracket",
+   "text": "**\\[Zs31a**](Zs31b.log) Zs31c",
+   "github shows": [
+    "Zs31a",
+    "Zs31b",
+    "Zs31c"
+   ],
+   "github hides": [],
+   "github links": [],
+   "github pictures": [],
+   "html": "<p dir=\"auto\"><strong>[Zs31a</strong>](Zs31b.log) Zs31c</p>"
+  },
+  {
+   "name": "entity-link",
+   "text": "&#91;Zs32a&#93;(Zs32b.log) Zs32c",
+   "github shows": [
+    "Zs32a",
+    "Zs32b",
+    "Zs32c"
+   ],
+   "github hides": [],
+   "github links": [],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">[Zs32a](Zs32b.log) Zs32c</p>"
+  },
+  {
+   "name": "entity-def",
+   "text": "&#91;Zs33def]: https://example.com/Zs33d\n\nZs33a [Zs33def] Zs33c",
+   "github shows": [
+    "Zs33a",
+    "Zs33c",
+    "Zs33d",
+    "Zs33def"
+   ],
+   "github hides": [],
+   "github links": [
+    [
+     "https://example.com/Zs33d",
+     "https://example.com/Zs33d"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">[Zs33def]: <a href=\"https://example.com/Zs33d\" rel=\"nofollow\">https://example.com/Zs33d</a></p>\n<p dir=\"auto\">Zs33a [Zs33def] Zs33c</p>"
+  },
+  {
+   "name": "def-li",
+   "text": "- \\[Zs34def]: https://example.com/Zs34d\n\nZs34a \\[Zs34def] Zs34c",
+   "github shows": [
+    "Zs34a",
+    "Zs34c",
+    "Zs34d",
+    "Zs34def"
+   ],
+   "github hides": [],
+   "github links": [
+    [
+     "https://example.com/Zs34d",
+     "https://example.com/Zs34d"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<ul dir=\"auto\">\n<li>[Zs34def]: <a href=\"https://example.com/Zs34d\" rel=\"nofollow\">https://example.com/Zs34d</a></li>\n</ul>\n<p dir=\"auto\">Zs34a [Zs34def] Zs34c</p>"
+  },
+  {
+   "name": "url-text-link",
+   "text": "[https://example.com/Zs35x](https://example.com/Zs35y) Zs35c",
+   "github shows": [
+    "Zs35c",
+    "Zs35x"
+   ],
+   "github hides": [
+    "Zs35y"
+   ],
+   "github links": [
+    [
+     "https://example.com/Zs35y",
+     "https://example.com/Zs35x"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<p dir=\"auto\"><a href=\"https://example.com/Zs35y\" rel=\"nofollow\">https://example.com/Zs35x</a> Zs35c</p>",
+   "the converter keeps": {
+    "Zs35y": "the address of a link or a picture of the page"
+   }
+  },
+  {
+   "name": "after-link",
+   "text": "[Zs36a](https://example.com/)\\](Zs36b.log) Zs36c",
+   "github shows": [
+    "Zs36a",
+    "Zs36b",
+    "Zs36c"
+   ],
+   "github hides": [],
+   "github links": [
+    [
+     "https://example.com/",
+     "Zs36a"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<p dir=\"auto\"><a href=\"https://example.com/\" rel=\"nofollow\">Zs36a</a>](Zs36b.log) Zs36c</p>"
+  },
+  {
+   "name": "bracket-before-link",
+   "text": "Zs37a\\] [Zs37b](https://example.com/Zs37l) Zs37c",
+   "github shows": [
+    "Zs37a",
+    "Zs37b",
+    "Zs37c"
+   ],
+   "github hides": [
+    "Zs37l"
+   ],
+   "github links": [
+    [
+     "https://example.com/Zs37l",
+     "Zs37b"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">Zs37a] <a href=\"https://example.com/Zs37l\" rel=\"nofollow\">Zs37b</a> Zs37c</p>",
+   "the converter keeps": {
+    "Zs37l": "the address of a link or a picture of the page"
+   }
+  },
+  {
+   "name": "alt-backslash",
+   "text": "![Zs38alt\\\\](https://example.com/p.png) Zs38c",
+   "github shows": [
+    "Zs38c"
+   ],
+   "github hides": [
+    "Zs38alt"
+   ],
+   "github links": [],
+   "github pictures": [
+    [
+     "https://example.com/p.png",
+     "Zs38alt\\"
+    ]
+   ],
+   "html": "<p dir=\"auto\"><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\"><img src=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\" alt=\"Zs38alt\\\" data-canonical-src=\"https://example.com/p.png\" style=\"max-width: 100%;\"></a> Zs38c</p>",
+   "the converter keeps": {
+    "Zs38alt": "the alt of a picture (#520)"
+   }
+  },
+  {
+   "name": "linktext-backslash",
+   "text": "[Zs39a\\\\](https://example.com/Zs39l) Zs39c",
+   "github shows": [
+    "Zs39a",
+    "Zs39c"
+   ],
+   "github hides": [
+    "Zs39l"
+   ],
+   "github links": [
+    [
+     "https://example.com/Zs39l",
+     "Zs39a\\"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<p dir=\"auto\"><a href=\"https://example.com/Zs39l\" rel=\"nofollow\">Zs39a\\</a> Zs39c</p>",
+   "the converter keeps": {
+    "Zs39l": "the address of a link or a picture of the page"
+   }
+  },
+  {
+   "name": "cell-backslash",
+   "text": "| Zs40h |\n| --- |\n| Zs40a\\\\ |",
+   "github shows": [
+    "Zs40a",
+    "Zs40h"
+   ],
+   "github hides": [],
+   "github links": [],
+   "github pictures": [],
+   "html": "<markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th>Zs40h</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>Zs40a\\</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>"
+  },
+  {
+   "name": "autolink-brackets",
+   "text": "Zs41a https://example.com/Zs41b[Zs41c](Zs41d.log) Zs41e",
+   "github shows": [
+    "Zs41a",
+    "Zs41b",
+    "Zs41c",
+    "Zs41d",
+    "Zs41e"
+   ],
+   "github hides": [],
+   "github links": [
+    [
+     "https://example.com/Zs41b%5BZs41c%5D(Zs41d.log)",
+     "https://example.com/Zs41b[Zs41c](Zs41d.log)"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">Zs41a <a href=\"https://example.com/Zs41b%5BZs41c%5D(Zs41d.log)\" rel=\"nofollow\">https://example.com/Zs41b[Zs41c](Zs41d.log)</a> Zs41e</p>"
+  },
+  {
+   "name": "angle-autolink-text",
+   "text": "Zs42a <https://example.com/Zs42b> Zs42c",
+   "github shows": [
+    "Zs42a",
+    "Zs42b",
+    "Zs42c"
+   ],
+   "github hides": [],
+   "github links": [
+    [
+     "https://example.com/Zs42b",
+     "https://example.com/Zs42b"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">Zs42a <a href=\"https://example.com/Zs42b\" rel=\"nofollow\">https://example.com/Zs42b</a> Zs42c</p>"
+  },
+  {
+   "name": "setext",
+   "text": "Zs43a\n\\===",
+   "github shows": [
+    "Zs43a"
+   ],
+   "github hides": [],
+   "github links": [],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">Zs43a<br>\n===</p>"
+  },
+  {
+   "name": "delim-no-pipe",
+   "text": "Zs44a | Zs44b\n\\--|--\nZs44c | Zs44d",
+   "github shows": [
+    "Zs44a",
+    "Zs44b",
+    "Zs44c",
+    "Zs44d"
+   ],
+   "github hides": [],
+   "github links": [],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">Zs44a | Zs44b<br>\n--|--<br>\nZs44c | Zs44d</p>"
+  },
+  {
+   "name": "delim-colon",
+   "text": "Zs45a | Zs45b\n\\:-: | :-:",
+   "github shows": [
+    "Zs45a",
+    "Zs45b"
+   ],
+   "github hides": [],
+   "github links": [],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">Zs45a | Zs45b<br>\n:-: | :-:</p>"
+  },
+  {
+   "name": "alt-backtick",
+   "text": "![Zs46a `Zs46b` Zs46c](https://example.com/p.png) Zs46d",
+   "github shows": [
+    "Zs46d"
+   ],
+   "github hides": [
+    "Zs46a",
+    "Zs46b",
+    "Zs46c"
+   ],
+   "github links": [],
+   "github pictures": [
+    [
+     "https://example.com/p.png",
+     "Zs46a Zs46b Zs46c"
+    ]
+   ],
+   "html": "<p dir=\"auto\"><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\"><img src=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\" alt=\"Zs46a Zs46b Zs46c\" data-canonical-src=\"https://example.com/p.png\" style=\"max-width: 100%;\"></a> Zs46d</p>",
+   "the converter keeps": {
+    "Zs46a": "the alt of a picture (#520)",
+    "Zs46b": "the alt of a picture (#520)",
+    "Zs46c": "the alt of a picture (#520)"
+   }
+  },
+  {
+   "name": "alt-lt",
+   "text": "![Zs47a \\<!-- Zs47b](https://example.com/p.png) Zs47c -->",
+   "github shows": [
+    "Zs47c"
+   ],
+   "github hides": [
+    "Zs47a",
+    "Zs47b"
+   ],
+   "github links": [],
+   "github pictures": [
+    [
+     "https://example.com/p.png",
+     "Zs47a <!-- Zs47b"
+    ]
+   ],
+   "html": "<p dir=\"auto\"><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\"><img src=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\" alt=\"Zs47a &lt;!-- Zs47b\" data-canonical-src=\"https://example.com/p.png\" style=\"max-width: 100%;\"></a> Zs47c --&gt;</p>",
+   "the converter keeps": {
+    "Zs47a": "the alt of a picture (#520)",
+    "Zs47b": "the alt of a picture (#520)"
+   }
+  },
+  {
+   "name": "link-in-alt-ref",
+   "text": "![Zs48a][Zs48r] Zs48c\n\n[Zs48r]: https://example.com/p.png",
+   "github shows": [
+    "Zs48c"
+   ],
+   "github hides": [
+    "Zs48a",
+    "Zs48r"
+   ],
+   "github links": [],
+   "github pictures": [
+    [
+     "https://example.com/p.png",
+     "Zs48a"
+    ]
+   ],
+   "html": "<p dir=\"auto\"><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\"><img src=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\" alt=\"Zs48a\" data-canonical-src=\"https://example.com/p.png\" style=\"max-width: 100%;\"></a> Zs48c</p>",
+   "the converter keeps": {
+    "Zs48a": "the alt of a picture (#520)"
+   }
+  },
+  {
+   "name": "math-brackets",
+   "text": "Zs49a $[Zs49b](Zs49c.log)$ Zs49d",
+   "github shows": [
+    "Zs49a",
+    "Zs49b",
+    "Zs49d"
+   ],
+   "github hides": [
+    "Zs49c"
+   ],
+   "github links": [
+    [
+     "Zs49c.log",
+     "Zs49b"
+    ]
+   ],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">Zs49a $<a href=\"Zs49c.log\">Zs49b</a>$ Zs49d</p>",
+   "the converter keeps": {
+    "Zs49c": "the address of a link or a picture of the page"
+   }
+  },
+  {
+   "name": "html-p-link-escaped",
+   "text": "<p>\\[Zs50a](Zs50b.log) Zs50c</p>",
+   "github shows": [
+    "Zs50a",
+    "Zs50b",
+    "Zs50c"
+   ],
+   "github hides": [],
+   "github links": [],
+   "github pictures": [],
+   "html": "<p dir=\"auto\">\\[Zs50a](Zs50b.log) Zs50c</p>"
+  }
+ ]
+}

@@ -361,15 +361,50 @@ LISTED_ATTRIBUTES: dict[str, dict[str, Rule]] = {
 HIDDEN_TAGS = frozenset({"rp", "relative-time", "video"})
 LEAVE_NOTHING = frozenset({"rp"})
 BACK_LINK = re.compile(r"↩(?:<sup>[0-9]+</sup>)?")
-# A row of text that would start a block in Markdown, and a number of a list.
+# A row of text that would start a block in Markdown, and a number of a list. A
+# backtick of the text has its backslash (literal), so a row starts with three
+# only where a code span of the converter does, which ends in the same row and so
+# starts no fence, and a backslash there would break the code span.
 STARTS_BLOCK = re.compile(
     r"#{1,6}(?![^ \t])|>|[-+*](?![^ \t])|(?:[-*_][ \t]*){3,}$|[=-]+[ \t]*$"
-    r"|`{3}|~{3}|\|"
+    r"|~{3}|\||:?-+:?[ \t]*\|"
 )
 LIST_NUMBER = re.compile(r"([0-9]{1,9})([.)])(?![^ \t])")
 BLANK_RUN = re.compile(r"[ \t\r\f\v]+")
 BACKTICK_RUNS = re.compile(r"`+")
 TEX_THAT_HIDES = re.compile(r"[\\%&]")
+# The characters of a text that a reader of Markdown would read as the syntax of a
+# link, a picture, a definition, code, HTML or a strikethrough, such as `](` in an
+# `alt`, `<!--` or `~~` that the page shows as text, and a backslash that would
+# escape the character after it or end its row: each gets a backslash before it
+# (literal). Each `[`, `]`, backtick and `~` gets one. A `<` gets one before any
+# visible ASCII character but `<` and `>`, which covers a tag, a comment and an
+# address such as `<1@a>`, and at the end of a piece of text, since the next piece
+# can start with a letter; `a < b` and `<<` stay. Emphasis stays: it hides
+# nothing, and `\_` would split a word of the search.
+#
+# A backslash of the text that escapes what follows it, read first, on the text
+# as it is.
+ESCAPING_BACKSLASH = re.compile(r"\\(?=[!-/:-@\[-`{-~]|\n|\Z)")
+# A `<` that gets its backslash, for a text with `<<` or `< `, where most `<` stay.
+LT_THAT_STARTS = re.compile(r"<(?=[!-;=?-~]|\Z)")
+# For any other text: once every `<` has its backslash, a `<` that starts nothing,
+# before a `>`, a control or a character beyond ASCII, and not at the end. A
+# replacement of each `<` and this one substitution are quicker than a
+# substitution at each `<` of a text of tags.
+LT_THAT_STAYS = re.compile(r"\\<(?![!-;=?-~]|\Z)")
+# Whether a text holds one of those characters, or a `(` or a `:` at the start,
+# which a footnote reference before the text makes syntax: what
+# MarkdownRows.text has to look at more closely. Most texts hold none.
+TEXT_TO_READ = re.compile(r"[\[\]`~<\\]|^[(:]")
+# The footnote reference that the converter writes, after which a `(` of the text
+# would make it a link and a `:` at the start of a row a definition.
+FOOTNOTE_REFERENCE = re.compile(r"\[\^[0-9]+\]")
+ESCAPED = re.compile(r"\\([\[\]`<~\\])")
+# An address that a destination holds as it is; any other is written between `<`
+# and `>`, and one with a control character or a line break isn't written.
+BARE_DESTINATION = re.compile(r"[^\s()<>\\\x00-\x1f\x7f]*+")
+CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
 
 class HtmlElement:
@@ -515,6 +550,42 @@ def unknown_part(element: HtmlElement) -> str | None:
 def ticks(text: str, least: int) -> str:
     longest = max((len(run) for run in BACKTICK_RUNS.findall(text)), default=0)
     return "`" * max(least, longest + 1)
+
+
+def literal(text: str) -> str:
+    """The text with a backslash before each character that a reader of Markdown
+    would read as syntax, so that it reads as the text that the page shows."""
+    if "\\" in text:
+        text = ESCAPING_BACKSLASH.sub(r"\\\g<0>", text)
+    if "<<" in text or "< " in text:
+        text = LT_THAT_STARTS.sub(r"\\<", text)
+    elif "<" in text:
+        text = LT_THAT_STAYS.sub("<", text.replace("<", "\\<"))
+    for one in "[]`~":
+        if one in text:
+            text = text.replace(one, "\\" + one)
+    return text
+
+
+def bare(text: str) -> str:
+    """An address that the page links as its own text, as `literal` writes it but
+    with its `~` as it is: GitHub would link `\\~` with the backslash."""
+    return text.replace("\\~", "~")
+
+
+def unescaped(text: str) -> str:
+    """The text that `literal` wrote, as it was."""
+    return ESCAPED.sub(r"\1", text)
+
+
+def destination(address: str) -> str | None:
+    """The address as the destination of a link or a picture, which ends where it
+    ends; None for one with a control character or a line break."""
+    if BARE_DESTINATION.fullmatch(address):
+        return address
+    if CONTROL.search(address):
+        return None
+    return "<" + re.sub(r"[\\<>]", r"\\\g<0>", address) + ">"
 
 
 def escaped(row: str) -> str:
@@ -708,7 +779,17 @@ class MarkdownRows:
             data = data.replace("\n", " ")
         if data[:1] == " " and self.inline and self.inline[-1][-1:] == " ":
             data = data[1:]
+        if TEXT_TO_READ.search(data):
+            data = literal(data)
+            if data.startswith(("(", ":")) and FOOTNOTE_REFERENCE.fullmatch(
+                self.last()
+            ):
+                data = "\\" + data
         self.add(data)
+
+    def last(self) -> str:
+        """The last inline part that isn't empty, or an empty text."""
+        return next((piece for piece in reversed(self.inline) if piece), "")
 
     def space(self) -> None:
         if not self.inline or not self.inline[-1][-1:].isspace():
@@ -724,6 +805,24 @@ class MarkdownRows:
         if paragraph == self.paragraph and self.words > words:
             self.inline[index] = mark
             self.inline.append(end or mark)
+
+    def no_picture(self, index: int) -> None:
+        """A `!` of the text right before the inline part `index` gets a
+        backslash, so that the link written there reads as no picture."""
+        parts = self.inline
+        while index:
+            index -= 1
+            piece = parts[index]
+            if piece:
+                if piece[-1] == "!":
+                    parts[index] = piece[:-1] + "\\!"
+                return
+
+    def bare_since(self, place: tuple[int, int, int]) -> None:
+        """The inline text since the placeholder is an address that the page links
+        as its own text (bare)."""
+        for index in range(place[0], len(self.inline)):
+            self.inline[index] = bare(self.inline[index])
 
     def since(self, place: tuple[int, int, int]) -> str | None:
         """The inline text since the placeholder, or None after a block."""
@@ -1015,7 +1114,11 @@ class HtmlWalk:
             (held for one in (*candidates, link) if (held := self.held.address(one))),
             "",
         )
-        self.out.add(f"![{alt}]({address})")
+        written = destination(address)
+        if written is None:
+            self.counts["targets"]["picture"] += 1
+            address = written = ""
+        self.out.add(f"![{literal(alt)}]({written})")
         if address:
             self.linked(address)
 
@@ -1067,6 +1170,7 @@ class HtmlWalk:
         number = "".join(str(child) for child in link.children)
         if not number.isascii() or not number.isdigit():
             return False
+        self.out.no_picture(len(self.out.inline))
         self.out.add(f"[^{number}]")
         return True
 
@@ -1100,13 +1204,21 @@ class HtmlWalk:
         if text is None or not href or not text.strip():
             return
         shown = text.strip()
+        if "\\" in shown:
+            shown = unescaped(shown)
         held = self.held.address(href)
+        written = held if BARE_DESTINATION.fullmatch(held) else destination(held)
+        if written is None:
+            held = ""
         if href in (shown, f"mailto:{shown}", f"http://{shown}", f"https://{shown}"):
+            if "\\~" in text:
+                self.out.bare_since(place)
             if held:
                 self.linked(held)
             return
         if held:
-            self.out.enclose(place, "[", f"]({held})")
+            self.out.no_picture(place[0])
+            self.out.enclose(place, "[", f"]({written})")
             self.linked(held)
         else:
             self.counts["targets"]["link"] += 1
@@ -1129,9 +1241,9 @@ class HtmlWalk:
         text, known = self.text_within(element, " ", count=False)
         text = BLANK_RUN.sub(" ", text).strip()
         if known and self.held.holds(text, ignore_case=True):
-            self.out.add(text)
+            self.out.add(literal(text))
         elif held := self.held.address(href):
-            self.out.add(held)
+            self.out.add(bare(literal(held)))
             self.linked(held)
         else:
             self.counts["references"]["reference"] += 1

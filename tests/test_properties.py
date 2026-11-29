@@ -14,8 +14,10 @@ import itertools
 import json
 import re
 import unicodedata
+from html import escape
 from html.parser import HTMLParser
 from unittest import mock
+from urllib.parse import unquote
 
 import hypothesis
 import pytest
@@ -51,6 +53,7 @@ from support import (
     make_follow_up,
     make_issue,
     posted_comments,
+    read_as_markdown,
     stray_problems,
 )
 
@@ -2096,6 +2099,146 @@ def test_the_converter_shows_no_more_than_the_page_and_makes_up_nothing(text):
         and word not in "".join(found.data)
     }
     assert made_up == set(), noted.text
+
+
+class Targets(HTMLParser):
+    """The addresses that the links and the pictures of HTML lead to."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.links, self.pictures = {""}, {""}
+
+    def handle_starttag(self, tag, attrs):
+        values = dict(attrs)
+        if tag == "a":
+            self.links.add(unquote(values.get("href") or ""))
+        elif tag == "img":
+            self.pictures |= {
+                unquote(values.get(name) or "")
+                for name in ("src", "data-canonical-src")
+            }
+
+
+def leads_where_the_page_leads(html, source):
+    """Every link and picture that a reader of the converter's Markdown finds
+    leads to an `href` or a `src` of the HTML, or is the empty `![alt]()` that the
+    converter writes by design; and it reads no tag, comment or definition."""
+    targets = Targets()
+    targets.feed(html)
+    targets.close()
+    text = assistant.markdown_of(html, source).text
+    links, pictures, read = read_as_markdown(text, bare=False)
+    assert [link for link in links if link not in targets.links] == [], text
+    assert [one for one in pictures if one not in targets.pictures] == [], text
+    assert read == [], text
+
+
+# Pieces of what the page shows as text and of the alt of a picture and the text
+# of a link, with the syntax of Markdown in them, and GitHub's HTML of a footnote
+# reference beside them.
+SYNTAX_TEXT = st.lists(
+    st.sampled_from(
+        [
+            *("[", "]", "](", "(", ")", ":", "!", "![", "\\", "<", "<a", "<!--", "-->"),
+            *("<1@a>", "`", "~", "~~", "|", "--- |", "^1", "[^1]", "*", "_", "&"),
+            *(" ", "\n", "x", "Plugh", "b.log", "https://example.com/c"),
+        ]
+    ),
+    max_size=12,
+).map("".join)
+SYNTAX_ADDRESSES = [
+    "https://example.com/a",
+    "b.log",
+    "https://example.com/a b",
+    "https://example.com/a)b",
+    "https://example.com/a(b",
+    "https://example.com/<x>",
+    "https://example.com/c\\d",
+    "https://example.com/~e",
+]
+FOOTNOTE_REFERENCE = (
+    '<sup><a href="#user-content-fn-1-x" id="user-content-fnref-1-x" '
+    'data-footnote-ref="" aria-describedby="footnote-label">1</a></sup>'
+)
+INLINE_HTML = st.lists(
+    st.one_of(
+        SYNTAX_TEXT.map(escape),
+        st.builds(
+            lambda address, text: (
+                f'<a href="{escape(address)}" rel="nofollow">{escape(text)}</a>'
+            ),
+            st.sampled_from(SYNTAX_ADDRESSES),
+            SYNTAX_TEXT,
+        ),
+        st.builds(
+            lambda address, alt: f'<img src="{escape(address)}" alt="{escape(alt)}">',
+            st.sampled_from(SYNTAX_ADDRESSES),
+            SYNTAX_TEXT,
+        ),
+        st.just(FOOTNOTE_REFERENCE),
+        st.just("<br>\n"),
+    ),
+    max_size=10,
+).map("".join)
+SYNTAX_HTML = st.builds(
+    lambda container, inline: container.format(inline),
+    st.sampled_from(
+        [
+            '<p dir="auto">{}</p>',
+            '<h2 dir="auto">{}</h2>',
+            '<blockquote>\n<p dir="auto">{}</p>\n</blockquote>',
+            '<ul dir="auto">\n<li>{}</li>\n</ul>',
+            "<markdown-accessiblity-table><table><thead><tr><th>h</th></tr></thead>"
+            "<tbody><tr><td>{}</td></tr></tbody></table></markdown-accessiblity-table>",
+            "<details><summary>{}</summary></details>",
+        ]
+    ),
+    INLINE_HTML,
+)
+
+
+@hypothesis.settings(
+    max_examples=EXAMPLES * 4, suppress_health_check=[hypothesis.HealthCheck.too_slow]
+)
+@given(SYNTAX_HTML)
+@hypothesis.example('<p dir="auto">[00]:0\x1f\n[00]</p>')
+@hypothesis.example(f'<p dir="auto">x!{FOOTNOTE_REFERENCE}(b.log)</p>')
+@hypothesis.example('<p dir="auto"><img src="" alt=""></p>')
+def test_text_that_the_page_shows_leads_nowhere_else(page):
+    """GitHub's HTML with brackets, `](`, `\\`, `<` and `!` in what it shows as
+    text, in an alt and in the text of a link, and footnote references beside
+    `(`, `:` and `!`: a reader of the converter's Markdown finds no link, picture,
+    tag or definition that the page doesn't have. The source holds every address,
+    so that each is written."""
+    leads_where_the_page_leads(page, " ".join(SYNTAX_ADDRESSES))
+
+
+# The rule of the converter's literal in one substitution: a backslash before each
+# `[`, `]`, backtick and `~`, before a `<` that a visible ASCII character but `<`
+# and `>` follows or that ends the text, and before a backslash that escapes what
+# follows it or ends the text. literal reads the text in quicker steps.
+LITERAL_RULE = re.compile(r"[\[\]`~]|<(?=[!-;=?-~]|\Z)|\\(?=[!-/:-@\[-`{-~]|\n|\Z)")
+
+
+@given(
+    st.lists(
+        st.sampled_from(
+            [*"<>\\[]`~!/a1 \n=-?é\x01�", "<!--", "</a", "\\<", "< ", "<<"]
+        ),
+        max_size=16,
+    ).map("".join)
+)
+def test_literal_writes_its_rule(text):
+    assert assistant.converter.literal(text) == LITERAL_RULE.sub(r"\\\g<0>", text)
+
+
+@hypothesis.settings(
+    max_examples=EXAMPLES * 4, suppress_health_check=[hypothesis.HealthCheck.too_slow]
+)
+@given(CONVERTED)
+def test_the_converters_links_lead_where_github_html_leads(text):
+    """The same of github_html, the offline model of GitHub's HTML of a text."""
+    leads_where_the_page_leads(github_html(text), text)
 
 
 # Pieces of texts around the address of an attachment: what cuts it, ends it, holds

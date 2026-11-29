@@ -25,6 +25,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlsplit
 
+from markdown_it import MarkdownIt
+
 import issue_assistant as assistant
 from oracle import problems
 
@@ -2222,3 +2224,50 @@ def too_slow(
         f"{measured.whole:.4f} s on the whole, {measured.times:.2f} times as long "
         f"(at most {GROWTH} times and {ceiling} s)"
     )
+
+
+# A bare address that GitHub links in text, which markdown-it doesn't.
+BARE_ADDRESS = re.compile(r"https?://[^\s<]*[^\s<?!.,:;*_~'\")\]]")
+# The label of a footnote that the converter writes, `[^1]`, and its note
+# `[^1]: …`: markdown-it reads no footnotes, so it takes the note for the
+# definition of a link and the reference for a link to it.
+NOTE_LABEL = re.compile(r"\^[0-9]+")
+MARKDOWN_READER = MarkdownIt("commonmark").enable("table")
+
+
+def read_as_markdown(text, bare=True):
+    """The links and the pictures that markdown-it reads in the Markdown, with the
+    bare addresses of its text (`bare`), and the HTML and the definitions that it
+    reads there, which hide their words, besides the converter's own footnotes."""
+    links, pictures, markup = [], [], []
+    env = {}
+    tokens = MARKDOWN_READER.parse(text, env)
+    notes = set()
+    for label, definition in env.get("references", {}).items():
+        if NOTE_LABEL.fullmatch(label):
+            notes.add((label, definition["href"]))
+        else:
+            markup.append(f"[{label}]:")
+
+    def walk(tokens):
+        inside = 0
+        for index, token in enumerate(tokens):
+            inside += (token.type == "link_open") - (token.type == "link_close")
+            if token.type == "link_open":
+                after = tokens[index + 1 : index + 3]
+                if not (
+                    [one.type for one in after] == ["text", "link_close"]
+                    and (after[0].content, token.attrs["href"]) in notes
+                ):
+                    links.append(unquote(token.attrs["href"]))
+            elif token.type == "image":
+                pictures.append(unquote(token.attrs["src"]))
+            elif token.type in ("html_inline", "html_block"):
+                markup.append(token.content)
+            elif token.type == "text" and bare and not inside:
+                links.extend(map(unquote, BARE_ADDRESS.findall(token.content)))
+            if token.children and token.type != "image":
+                walk(token.children)
+
+    walk(tokens)
+    return links, pictures, markup
