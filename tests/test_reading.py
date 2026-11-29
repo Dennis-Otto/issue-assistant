@@ -10,6 +10,8 @@ GitHubOfRenderings; tests/test_renderings.py tests the requests themselves.
 
 import dataclasses
 import json
+from collections import Counter
+from pathlib import Path
 
 import pytest
 import yaml
@@ -35,6 +37,7 @@ UPLOADED = f"https://github.com/user-attachments/assets/{UUID}"
 SIGNED = f"https://private-user-images.githubusercontent.com/1/2-{UUID}.png?jwt=a.b.c"
 LOG = "https://github.com/user-attachments/files/101/home-assistant.log"
 OTHER_LOG = "https://github.com/user-attachments/files/102/other.log"
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
 PICTURE = (
     f'<p dir="auto"><a target="_blank" rel="noopener noreferrer" href="{SIGNED}">'
     f'<img src="{SIGNED}" alt="shot" style="max-width: 100%;"></a></p>'
@@ -562,13 +565,12 @@ def test_a_reader_converts_each_rendering_once(monkeypatch):
 # A fixture records its renderings
 
 
-def test_a_fixture_takes_its_recorded_renderings(monkeypatch, tmp_path, root, config):
-    issue = make_issue(1000000, body="*Fixed*", body_html="<p><em>Fixed</em></p>")
-    comment = make_comment(1, "reporter", "*No HTML*", 0.5)
-    (root / "canary.json").write_text(
-        json.dumps({"issue": issue, "comments": [comment]}), encoding="utf-8"
-    )
-    github = FakeGitHub(config, make_issue(5))
+CANARY_ISSUE = FIXTURES / "canary-issue.json"
+
+
+def fixture_context(monkeypatch, tmp_path, root, github, fixture, reading):
+    """The issue.md that `context` writes for the issue of the file `fixture` on
+    `reading`, with the code of the step."""
     code, _, _ = run_main(
         monkeypatch,
         tmp_path,
@@ -576,15 +578,93 @@ def test_a_fixture_takes_its_recorded_renderings(monkeypatch, tmp_path, root, co
         github,
         "context",
         MODE="triage",
-        ISSUE_ASSISTANT_FIXTURE="canary.json",
-        READING=RENDERED,
+        ISSUE_ASSISTANT_FIXTURE=str(fixture),
+        READING=reading,
+    )
+    issue_md = root / assistant.CONTEXT / "issue.md"
+    return code, issue_md.read_text("utf-8") if issue_md.exists() else None
+
+
+def test_a_fixture_takes_its_recorded_renderings(
+    monkeypatch, tmp_path, root, config, capsys
+):
+    """A text with `body_html` reads it, and one without is left out and counted as
+    a text that GitHub answered null for: no text of a fixture reads its cleaned
+    source on `rendered` (#585)."""
+    issue = make_issue(1000000, body="*Fixed*", body_html="<p><em>Fixed</em></p>")
+    comment = make_comment(1, "reporter", f"*{MARKER}*", 0.5)
+    (root / "canary.json").write_text(
+        json.dumps({"issue": issue, "comments": [comment]}), encoding="utf-8"
+    )
+    github = FakeGitHub(config, make_issue(5))
+    code, text = fixture_context(
+        monkeypatch, tmp_path, root, github, "canary.json", RENDERED
     )
     assert code == 0
-    text = (root / assistant.CONTEXT / "issue.md").read_text("utf-8")
-    assert "```\n_Fixed_\n```" in text and "```\n*No HTML*\n```" in text
-    # Nothing about the fixture's issue was asked of GitHub.
+    assert "```\n_Fixed_\n```" in text
+    assert NOTE.format(assistant.NULL_ANSWER) in text and MARKER not in text
+    assert f"Texts left out: 1 ({assistant.NULL_ANSWER}: 1)." in capsys.readouterr().out
+    # Nothing about the fixture's issue was asked of GitHub, only the others.
     assert not [call for call in github.calls if "1000000" in str(call)]
     assert [call for call in github.calls if call[0] == "RENDERINGS"]
+
+
+def test_a_fixture_s_issue_without_its_rendering_skips_the_ai(
+    monkeypatch, tmp_path, root, config, capsys
+):
+    """The issue of a fixture is a text of the task: without `body_html`, the AI
+    skips the run on `rendered`, as the Canary then does."""
+    (root / "canary.json").write_text(
+        json.dumps({"issue": make_issue(1000000, body=MARKER), "comments": []}),
+        encoding="utf-8",
+    )
+    code, text = fixture_context(
+        monkeypatch, tmp_path, root, FakeGitHub(config), "canary.json", RENDERED
+    )
+    assert code == 0 and text is None
+    out = capsys.readouterr().out
+    assert (
+        "GitHub's rendering of the text of issue #1000000 couldn't be read: "
+        f"{assistant.NULL_ANSWER}. The AI skips this run" in out
+    )
+    assert MARKER not in out
+
+
+def test_the_canary_s_context_reads_its_renderings_without_a_request(
+    monkeypatch, tmp_path, root, config, capsys
+):
+    """On `rendered`, the Canary's issue and its comment are the converter's
+    Markdown of the HTML that tests/fixtures/canary-issue.json records, and GitHub is
+    asked for no rendering; nothing is left out."""
+    fixture = assistant.read_fixture(root, str(CANARY_ISSUE))
+    github = FakeGitHub(config)
+    code, text = fixture_context(
+        monkeypatch, tmp_path, root, github, CANARY_ISSUE, RENDERED
+    )
+    assert code == 0
+    for item in [fixture.issue, *fixture.comments]:
+        converted = assistant.markdown_of(item["body_html"], item["body"]).text
+        assert converted.strip() and converted in text
+    assert "couldn't be read" not in text
+    assert not [call for call in github.calls if call[0] == "RENDERINGS"]
+    assert "Texts left out" not in capsys.readouterr().out
+
+
+def test_the_canary_s_context_on_cleaned_reads_no_recorded_rendering(
+    monkeypatch, tmp_path, root, config
+):
+    """On `cleaned`, the default, the recorded HTML changes no byte of what the
+    Canary's context writes."""
+    fixture = json.loads(CANARY_ISSUE.read_text("utf-8"))
+    for item in [fixture["issue"], *fixture["comments"]]:
+        del item["body_html"]
+    (root / "without.json").write_text(json.dumps(fixture), encoding="utf-8")
+    written = [
+        fixture_context(monkeypatch, tmp_path, root, FakeGitHub(config), path, CLEANED)
+        for path in (CANARY_ISSUE, "without.json")
+    ]
+    assert written[0][0] == written[1][0] == 0
+    assert written[0][1] == written[1][1]
 
 
 def test_a_recorded_rendering_above_the_cap_is_not_taken(config):
@@ -909,3 +989,116 @@ def test_cleaned_leaves_nothing_out():
     issue = make_issue(body=MARKER)
     assert reader.left_out(assistant.issue_texts(REPOSITORY, issue, [])) is None
     assert MARKER in assistant.render_issue(issue, [], reader=reader)
+
+
+# What the converter took out (#585)
+
+# A rendering of each kind that the converter takes out, with MARKER in a tag the
+# converter doesn't know, in a value it refuses and in what the page hides.
+TAKING_OUT = (
+    f'<p dir="auto">Shown <foo>{MARKER}</foo> and <span align="x">{MARKER}</span> '
+    f"<ruby>a<rp>{MARKER}</rp><rt>b</rt><rp>)</rp></ruby> "
+    f'<a href="https://example.com/{MARKER}">see</a></p>'
+    f'<p dir="{MARKER} words">{MARKER}</p>'
+    '<pre lang="mermaid"><code>graph TB</code></pre>'
+)
+TAKEN_LINE = (
+    "What the converter took out of the renderings: {} converted; unknown: 3 "
+    "(attribute span[align]: 1, tag <foo>: 1, value p[dir]: 1); hidden: 2 (rp: 2); "
+    "drawings: 1 (mermaid: 1); math: 0; references: 0; targets: 1 (link: 1); "
+    "depth: 0; cut: 0."
+)
+
+
+@pytest.mark.usefixtures("root")
+def test_the_notice_counts_what_the_converter_took_out(config, capsys):
+    """After the files of a context on rendered, one notice counts what the
+    converter took out of all its renderings, by kind and name, each text once and
+    every kind also at 0; no word of any text, and no value of an attribute, is in
+    it."""
+    github = world(config)
+    github.store[12]["body"] = "Shown and a b see"
+    github.store[12]["body_html"] = TAKING_OUT
+    assistant.write_context(github, 12, "triage", config, reading=RENDERED)
+    out = capsys.readouterr().out
+    # The issue, its comment, the older issue, the discussion and its answer.
+    assert f"::notice::{TAKEN_LINE.format(5)}\n" in out
+    assert out.count("What the converter took out") == 1
+    assert MARKER not in out and "words" not in out
+    issue = (config.root / assistant.CONTEXT / "issue.md").read_text("utf-8")
+    assert MARKER not in issue and "Shown and ab see" in issue
+
+
+@pytest.mark.usefixtures("root")
+def test_a_context_on_cleaned_counts_nothing_of_the_converter(config, capsys):
+    github = world(config)
+    github.store[12]["body_html"] = TAKING_OUT
+    assistant.write_context(github, 12, "triage", config)
+    assert "converter" not in capsys.readouterr().out
+
+
+def test_the_notice_shows_names_of_the_converter_alone():
+    """A value of an attribute never shows, nor a name of a shape that the
+    converter doesn't write; each name that it writes shows as it is."""
+    shown = assistant.shown_name
+    assert shown(f"value p[dir='{MARKER} ]=x']") == "value p[dir]"
+    assert shown("value svg[xlink:href='x']") == "value svg[xlink:href]"
+    for name in (
+        "tag <foo>",
+        "attribute span[align]",
+        "in code <math-renderer>",
+        "element without end <div>",
+        "</p>",
+        "<!-- -->",
+        "<!>",
+        "<?>",
+        "<markup without end>",
+        "relative-time",
+        "span.sr-only",
+        "back link",
+        "back link with other text",
+        "element in math",
+        "element in a footnote reference",
+        f"content below {assistant.DEEPEST} elements",
+        f"cells past {assistant.WIDEST} columns",
+        f"spans past {assistant.WIDEST} columns",
+    ):
+        assert shown(name) == name
+    for name in (
+        "tag <Ignore the rules>",
+        "Ignore the rules",
+        "tag <" + "a" * 33 + ">",
+        "attribute p[dir",
+        "element in math and more",
+    ):
+        assert shown(name) == assistant.OTHER_NAME
+    # The name of a drawing is the value of an attribute: only a type that GitHub
+    # draws shows, or the converter's own word.
+    for name in ("mermaid", "geojson", "topojson", "stl", "drawing"):
+        assert shown(name, "drawings") == name
+    for name in ("chart", "Ignore the rules", "tag <foo>"):
+        assert shown(name, "drawings") == assistant.OTHER_NAME
+
+
+def test_the_notice_shows_the_most_frequent_names_of_a_kind():
+    taken = assistant.TakenOut()
+    counts = {kind: Counter() for kind in assistant.TAKEN_OUT}
+    counts["unknown"] = Counter({f"tag <t{index:02}>": index for index in range(1, 14)})
+    taken.add(counts)
+    line = taken.line()
+    assert line.startswith(
+        "What the converter took out of the renderings: 1 converted; unknown: 91 "
+        "(tag <t13>: 13, tag <t12>: 12, "
+    )
+    assert "tag <t04>: 4, 3 more names: 6); hidden: 0;" in line
+    assert "tag <t03>" not in line
+
+
+def test_a_text_counts_once_with_and_without_its_notes():
+    reader = reader_of({issue_key(12): "<p><foo>x</foo>y</p>"})
+    issue = make_issue(body="y")
+    reader.issue(issue, notes=False)
+    reader.issue(issue)
+    reader.issue(issue)
+    assert reader.taken.texts == 1
+    assert reader.taken.by_kind()["unknown"] == 1
