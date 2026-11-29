@@ -23,6 +23,7 @@ from support import (
     Growth,
     growth,
     make_issue,
+    read_as_markdown,
     too_slow,
 )
 
@@ -37,6 +38,7 @@ MARKERS = {
         "character-references",
         "fence-languages",
         "fence-info",
+        "rendered-text-syntax",
     )
 }
 # A word as the tests compare them: letters and digits, so that `_No response_`
@@ -404,9 +406,10 @@ FUZZED_END = (
 
 def test_the_input_that_failed_fuzzing_by_chance_reads_as_before():
     """The run of `<` stays text, the nulls become replacement characters and the
-    unclosed comment is markup without end, as on main before #528."""
+    unclosed comment is markup without end, as on main before #528; the last `<`
+    gets its backslash, since `<&` could start an address."""
     result = converted("<" * 76_180 + FUZZED_END)
-    assert result.text == "<" * 76_180 + "&" + "\ufffd" * 31 + "'" + "\ufffd" * 9
+    assert result.text == "<" * 76_179 + "\\<&" + "\ufffd" * 31 + "'" + "\ufffd" * 9
     assert result.addresses == ()
     assert counted(result) == {"unknown": 1}
     assert result.counts["unknown"] == {"<markup without end>": 1}
@@ -539,7 +542,7 @@ def test_a_reference_reads_only_what_the_source_holds(html, source, markdown, co
         (
             '<p dir="auto"><a href="https://example.com/a%20b" rel="nofollow">t</a></p>',
             "[t](<https://example.com/a b>)",
-            "[t](https://example.com/a b)",
+            "[t](<https://example.com/a b>)",
             {},
         ),
         # GitHub's own target of an identifier, which the source doesn't hold.
@@ -610,8 +613,8 @@ def test_a_row_that_would_start_a_block_gets_a_backslash():
         "\\---",
         "1\\. f",
         "2\\) g",
-        "\\```h",
-        "\\~~~i",
+        "\\`\\`\\`h",
+        "\\~\\~\\~i",
         "\\| j |",
         "#1 and +1 stay",
     ]
@@ -836,6 +839,10 @@ def test_the_markers_read_as_github_shows_them():
 # Long HTML texts in the shape of SLOW_TEXTS of tests/test_assistant.py, each built
 # with an eighth of its repetitions too, the depth held inside a piece.
 P = '<p dir="auto">'
+FOOTNOTE_REFERENCE_HTML = (
+    '<sup><a href="#user-content-fn-1-x" id="user-content-fnref-1-x" '
+    'data-footnote-ref="" aria-describedby="footnote-label">1</a></sup>'
+)
 CONVERTER_TEXTS = {
     "rows in nested quotes": [
         "<blockquote>" * 120,
@@ -984,6 +991,60 @@ CONVERTER_TEXTS = {
             "https://github.com/user-attachments/files/1/c.log</a></p>\n",
             1_000,
         )
+    ],
+    # Text that the page shows with the syntax of Markdown in it: each character a
+    # backslash, an `alt` and the text of a link that hold a link, rows that read
+    # as the delimiter of a table, addresses between `<` and `>`, the text beside a
+    # footnote reference, and addresses with a `~` that the page links bare.
+    "brackets, backticks, tildes and backslashes": [
+        P,
+        ("[]`\\!~ &lt;b x ", 12_000),
+        "</p>",
+    ],
+    "pictures whose alt holds a link": [
+        P,
+        (
+            '<img src="https://example.com/p.png" alt="z](https://github.com/user-'
+            'attachments/files/1/a.log) [y"> w ',
+            3_000,
+        ),
+        "</p>",
+    ],
+    "links whose text holds a link": [
+        P,
+        (
+            '<a href="https://example.com/" rel="nofollow">x](https://github.com/user-'
+            "attachments/files/1/a.log) [y</a>! ",
+            3_000,
+        ),
+        "</p>",
+    ],
+    "rows that read as the delimiter of a table": [
+        P,
+        ("a | b<br>--- | ---<br>", 8_000),
+        "</p>",
+    ],
+    "links with an address between < and >": [
+        P,
+        ('<a href="https://example.com/a)%20b" rel="nofollow">t</a> ', 4_000),
+        "</p>",
+    ],
+    "footnote references before ( and :": [
+        P,
+        (
+            f"x{FOOTNOTE_REFERENCE_HTML}(a.log) y!{FOOTNOTE_REFERENCE_HTML}: z<br>",
+            3_000,
+        ),
+        "</p>",
+    ],
+    "addresses with a ~ that the page links bare": [
+        P,
+        (
+            '<a href="https://example.com/~a" rel="nofollow">https://example.com/~a</a>'
+            " ~b ",
+            3_000,
+        ),
+        "</p>",
     ],
 }
 
@@ -1298,3 +1359,151 @@ def test_a_table_that_the_cut_crosses_shows_no_address():
     # A table before the cut shows its cells' code.
     small = f"<table><tr><td><code>{SHOWN_LOG}</code></td></tr></table>"
     assert converted(small).shown == ((SHOWN_LOG, False),)
+
+
+# The texts of rendered-text-syntax.json: what a reader of the converter's Markdown
+# finds as a link or a picture, by markdown-it with tables, beside the bare
+# addresses that GitHub links outside a link or a picture.
+SYNTAX = json.loads((FIXTURES / "rendered-text-syntax.json").read_text("utf-8"))
+
+
+@pytest.mark.parametrize(
+    "case", SYNTAX["texts"], ids=[case["name"] for case in SYNTAX["texts"]]
+)
+def test_text_that_the_page_shows_reads_as_no_link_or_picture(case):
+    """A reader of the converter's Markdown finds no link and no picture that the
+    page doesn't have: none from the `alt` of a picture, the text of a link or
+    brackets, `<`, backticks or backslashes that the page shows as text; and no
+    tag, comment or definition."""
+    from urllib.parse import unquote
+
+    result = converted(case["html"], case["text"])
+    text = result.text
+    links, pictures, markup = read_as_markdown(text)
+    page = {unquote(href) for href, _ in case["github links"]}
+    shown = sorted(unquote(src) for src, _ in case["github pictures"])
+    assert [link for link in links if link not in page and link[:1] != "#"] == []
+    assert sorted(pictures) == shown
+    assert markup == []
+
+
+@pytest.mark.parametrize(
+    "case", SYNTAX["texts"], ids=[case["name"] for case in SYNTAX["texts"]]
+)
+def test_the_backslashes_of_the_text_change_no_word_of_the_search(case):
+    """The words that search_terms takes from the text as it is shown (Visible,
+    then the words of context) are the same with and without the backslashes that
+    `literal` writes, in the same order."""
+    from issue_assistant.context import WORD as SEARCH_WORD
+    from issue_assistant.converter import unescaped
+    from issue_assistant.issues import Visible
+
+    text = converted(case["html"], case["text"]).text
+
+    def searched(markdown):
+        return SEARCH_WORD.findall(Visible()(markdown))
+
+    assert searched(text) == searched(unescaped(text))
+
+
+def test_a_backslash_and_a_bang_of_the_text_stay_text():
+    html = (
+        '<p dir="auto">\\<a href="https://example.com/m" rel="nofollow">zqa</a> !'
+        '<a href="zqb.png">zqc</a> zqd\\</p>'
+    )
+    text = converted(html, "https://example.com/m zqb.png").text
+    assert text == "\\\\[zqa](https://example.com/m) \\![zqc](zqb.png) zqd\\\\"
+    assert read_as_markdown(text) == (["https://example.com/m", "zqb.png"], [], [])
+
+
+def test_an_address_with_a_control_character_is_no_destination():
+    html = (
+        '<p dir="auto"><a href="https://example.com/a%01b">zqa</a> <img src="x" '
+        'alt="zqb" data-canonical-src="https://example.com/a%01b"></p>'
+    )
+    result = converted(html, "https://example.com/a\x01b")
+    assert result.text == "zqa ![zqb]()"
+    assert dict(result.counts["targets"]) == {"link": 1, "picture": 1}
+    assert result.addresses == ()
+
+
+def test_a_row_of_a_paragraph_reads_as_no_row_of_a_table():
+    html = '<p dir="auto">a | b<br>--- | ---<br>:-- |<br>c | d</p>'
+    assert converted(html).text == "a | b\n\\--- | ---\n\\:-- |\nc | d"
+
+
+def test_the_text_around_a_footnote_reference_reads_as_no_link_or_definition():
+    html = (
+        f'<p dir="auto">zqa{FOOTNOTE_REFERENCE_HTML}(zqb.log) zqc!{FOOTNOTE_REFERENCE_HTML}'
+        f"(zqd.png)<br>\n{FOOTNOTE_REFERENCE_HTML}: zqe</p>"
+    )
+    text = converted(html).text
+    assert text == "zqa[^1]\\(zqb.log) zqc\\![^1]\\(zqd.png)\n[^1]\\: zqe"
+    assert read_as_markdown(text) == ([], [], [])
+    cell = (
+        "<table><thead><tr><th>zqh</th></tr></thead><tbody><tr>"
+        f"<td>zqa{FOOTNOTE_REFERENCE_HTML}(zqb.log)</td></tr><tr>"
+        f"<td>{FOOTNOTE_REFERENCE_HTML}: zqc</td></tr></tbody></table>"
+    )
+    text = converted(cell).text
+    assert text.split("\n")[2:] == ["| zqa[^1]\\(zqb.log) |", "| [^1]\\: zqc |"]
+    assert read_as_markdown(text) == ([], [], [])
+
+
+def test_a_lt_that_ends_a_part_of_the_text_reads_as_no_tag():
+    html = '<p dir="auto">zqa &lt;<rp>zqb</rp>img src=zqc.png&gt; zqd</p>'
+    text = converted(html).text
+    assert text == "zqa \\<img src=zqc.png> zqd"
+    assert read_as_markdown(text) == ([], [], [])
+
+
+@pytest.mark.parametrize(
+    ("shown", "markdown"),
+    [
+        # An address of mail, which needs no letter after `<`.
+        ("&lt;1zqa@b&gt;", "\\<1zqa@b>"),
+        ("&lt;=zqa@b&gt;", "\\<=zqa@b>"),
+        ("&lt;?zqa ?&gt;", "\\<?zqa ?>"),
+        ("&lt;![CDATA[ zqa ]]&gt;", "\\<!\\[CDATA\\[ zqa \\]\\]>"),
+        # No tag and no address can start here.
+        ("a &lt; b &lt;&lt; c &lt;&gt;", "a < b << c <>"),
+        ("&lt;&lt;zqa&gt;", "<\\<zqa>"),
+    ],
+)
+def test_a_lt_reads_as_text_where_a_tag_or_an_address_could_start(shown, markdown):
+    text = converted(f'<p dir="auto">{shown}</p>').text
+    assert text == markdown
+    assert read_as_markdown(text) == ([], [], [])
+
+
+def test_a_tilde_of_the_text_reads_as_no_strikethrough():
+    """A `~` that the page shows gets its backslash, but in an address that the
+    page links as its own text, where GitHub would link the backslash too."""
+    html = (
+        '<p dir="auto">zqa ~~zqb~~ ~zqc~ <a href="https://example.com/~zqd/" '
+        'rel="nofollow">https://example.com/~zqd/</a> <a href="https://example.com/'
+        '~zqe/" rel="nofollow">~zqf</a></p>'
+    )
+    result = converted(html, "https://example.com/~zqd/ https://example.com/~zqe/")
+    assert result.text == (
+        "zqa \\~\\~zqb\\~\\~ \\~zqc\\~ https://example.com/~zqd/ "
+        "[\\~zqf](https://example.com/~zqe/)"
+    )
+    assert result.addresses == (
+        "https://example.com/~zqd/",
+        "https://example.com/~zqe/",
+    )
+    # A reference written as its address keeps its `~` as well.
+    html = reference("o/r#1", "https://example.com/~zqg/1")
+    assert converted(html, "https://example.com/~zqg/1").text == (
+        "https://example.com/~zqg/1"
+    )
+
+
+def test_a_code_span_that_starts_a_row_stays_whole():
+    """A row starts with three backticks only where a code span does, which ends in
+    the same row: a backslash before it would break it and show its `<A>` as a
+    tag."""
+    text = converted('<p dir="auto"><code>0``&lt;A&gt;</code> zqa</p>').text
+    assert text == "```0``<A>``` zqa"
+    assert read_as_markdown(text) == ([], [], [])

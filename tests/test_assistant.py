@@ -810,6 +810,18 @@ RENDERED_TEXTS = {
         "https://github.com/user-attachments/files/1/c.log</a></p>\n",
         [],
     ),
+    # A link whose text and a picture whose alt hold the syntax of a link to a file:
+    # the page links neither file.
+    "links and alts that hold a link": (
+        "[x\\](https://github.com/user-attachments/files/1/d.log) \\[y]"
+        "(https://example.com/) ![z\\](https://github.com/user-attachments/files/1/"
+        "e.log) \\[w](https://example.com/p.png)\n\n",
+        '<p dir="auto"><a href="https://example.com/" rel="nofollow">x](https://'
+        'github.com/user-attachments/files/1/d.log) [y</a> <img src="https://'
+        'example.com/p.png" alt="z](https://github.com/user-attachments/files/1/'
+        'e.log) [w"></p>\n',
+        [],
+    ),
 }
 
 
