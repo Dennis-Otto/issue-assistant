@@ -6,7 +6,7 @@ description: How an issue reaches the AI of the issue assistant so that its text
 
 [← Security design](../security.md)
 
-**What GitHub doesn't show, the AI doesn't read** rests, since [#585](https://github.com/Dennis-Otto/issue-assistant/issues/585), on four parts ([decision 0038](../decisions/0038-the-ai-reads-github-s-renderings-by-default.md)):
+**What GitHub doesn't show, the AI doesn't read** rests, since [#585](https://github.com/Dennis-Otto/issue-assistant/issues/585), on four parts ([decision 0585](../decisions/0585-the-ai-reads-github-s-renderings-by-default.md)):
 
 - **GitHub's rendering of each text,** read by number, as `renderings.py` reads it, never by a node id nor through the search ([#521](https://github.com/Dennis-Otto/issue-assistant/issues/521)). A text without one is left out, with a note in its place, and never read from its source: [The reading rendered](rendered-reading.md).
 - **The closed list of the converter,** which leaves out every element, attribute and value that it doesn't know, and counts it.
