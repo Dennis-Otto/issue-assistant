@@ -58,5 +58,6 @@ from .installation import *
 from .running import *
 from .evaluation import *
 from .pairing import *
+from .paired_runs import *
 from .accuracy import *
 from .cli import *

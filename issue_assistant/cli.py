@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -36,6 +37,7 @@ from .constants import (
     FIREWALL_RUNNER,
     MODES,
     MOST_EVALUATED,
+    MOST_PAIRED,
     REPOSITORY_NAME,
     RUNNER_VARIABLE,
 )
@@ -63,7 +65,8 @@ from .installation import (
 from .issues import command_of
 from .labels import sync_labels
 from .learning import plural
-from .pairing import read_paired, render_paired_report
+from .paired_runs import evaluate_paired
+from .pairing import PAIRED_ARMS, read_paired, render_paired_report
 from .paths import FIREWALL, SETTINGS, TOOL, UPDATES_GUIDE
 from .reading import READING_CLEANED, READING_RENDERED, READING_VARIABLE, READINGS
 from .running import (
@@ -183,6 +186,19 @@ def repository_of_run(*, needed: bool) -> str:
     return name
 
 
+# The issue numbers of --skip, separated by commas; empty for none.
+ISSUE_NUMBERS = re.compile(r"(?:\d{1,10}(?:,\d{1,10})*)?", re.ASCII)
+
+
+def issue_numbers(value: str) -> tuple[int, ...]:
+    """The issue numbers of --skip."""
+    if not ISSUE_NUMBERS.fullmatch(value):
+        raise argparse.ArgumentTypeError(
+            "takes issue numbers separated by commas, such as 12,34"
+        )
+    return tuple(int(number) for number in value.split(",") if number)
+
+
 # The commands of the script with their help, in the order of --help, and below the
 # options of some of them. They are constants, which mutmut leaves alone: its
 # mutants change what the commands do, which the tests check, and not the texts of
@@ -230,8 +246,21 @@ SCRIPT_OPTIONS: dict[str, dict[str, dict[str, Any]]] = {
         "--issues": {
             "type": int,
             "default": EVALUATED,
-            "help": f"how many closed issues to replay, 1 to {MOST_EVALUATED}; "
-            f"{EVALUATED} by default",
+            "help": f"how many closed issues to replay, 1 to {MOST_EVALUATED}, or to "
+            f"{MOST_PAIRED} with --paired; {EVALUATED} by default",
+        },
+        "--paired": {
+            "choices": tuple(PAIRED_ARMS),
+            "help": "replay each closed issue with today's reading (A), with it again "
+            "(A') for AAD, and with the reading rendered (D), taken at random from "
+            "the pool, and write NAME-paired.json beside the report",
+        },
+        "--skip": {
+            "type": issue_numbers,
+            "default": (),
+            "metavar": "N,N,...",
+            "help": "with --paired, the issue numbers to leave out, such as those of "
+            "an earlier paired run, separated by commas",
         },
         "--engine": {
             "choices": LOCAL_ENGINES,
@@ -544,7 +573,10 @@ def evaluate_command(
     reading: str = READING_CLEANED,
 ) -> int:
     config = evaluated_config(config, arguments.engine, arguments.model)
-    written = (arguments.report or root.parent / f"{github.name}-accuracy.md").resolve()
+    if arguments.skip and not arguments.paired:
+        raise AssistantError("--skip leaves issues out of a paired run: add --paired.")
+    name = "paired" if arguments.paired else "accuracy"
+    written = (arguments.report or root.parent / f"{github.name}-{name}.md").resolve()
     if written.is_relative_to(root):
         raise AssistantError(
             f"The report {written} must be outside the checkout, where the "
@@ -558,18 +590,32 @@ def evaluate_command(
         )
     work = Path(tempfile.mkdtemp(prefix="issue-assistant-"))
     try:
-        lines = evaluate(
-            github,
-            config,
-            arguments.issues,
-            written,
-            local_engine(config, work),
-            datetime.now(UTC).date(),
-            reading,
-        )
+        if arguments.paired:
+            lines = evaluate_paired(
+                github,
+                config,
+                arguments.issues,
+                arguments.paired,
+                frozenset(arguments.skip),
+                written,
+                local_engine(config, work),
+                datetime.now(UTC).date(),
+                reading,
+            )
+        else:
+            lines = evaluate(
+                github,
+                config,
+                arguments.issues,
+                written,
+                local_engine(config, work),
+                datetime.now(UTC).date(),
+                reading,
+            )
     finally:
         shutil.rmtree(work, ignore_errors=True)
-    summary(f"Accuracy on {repository}", lines, False)
+    title = "Paired replays" if arguments.paired else "Accuracy"
+    summary(f"{title} on {repository}", lines, False)
     return 0
 
 
