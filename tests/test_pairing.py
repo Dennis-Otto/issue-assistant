@@ -305,6 +305,36 @@ def test_a_file_that_is_no_paired_run_is_refused(tmp_path, text, problem):
         assistant.read_paired(path)
 
 
+DEEPER = assistant.PAIRED_DEPTH + 1
+
+
+@pytest.mark.parametrize(
+    ("text", "problem"),
+    [
+        # Deeper than the bound, yet shallow enough for the json of every Python,
+        # whose own limit is its stack: since 3.14, that reads deeper on a larger one.
+        ("[" * DEEPER + "]" * DEEPER, None),
+        ('{"a": ' * DEEPER + "1" + "}" * DEEPER, None),
+        # Down to the bound, the file is read, and refused for what it holds.
+        ("[" * (DEEPER - 1) + "]" * (DEEPER - 1), "the file is no object"),
+        # A bracket in a string, after an escaped quote too, nests nothing.
+        ('["\\"' + "[{" * DEEPER + '"]', "the file is no object"),
+        # An escaped backslash ends with its string, and the lists after it count.
+        ('["\\\\", ' + "[" * (DEEPER - 1) + "]" * (DEEPER - 1) + "]", None),
+    ],
+)
+def test_a_file_that_nests_deeper_than_a_paired_run_is_refused(tmp_path, text, problem):
+    path = tmp_path / "paired.json"
+    path.write_text(text, encoding="utf-8")
+    with pytest.raises(assistant.AssistantError) as raised:
+        assistant.read_paired(path)
+    if problem is None:
+        assert str(raised.value) == f"{path} is no file of JSON."
+    else:
+        assert problem in str(raised.value)
+        assert "no file of JSON" not in str(raised.value)
+
+
 def test_a_file_too_large_or_missing_is_refused(tmp_path):
     path = tmp_path / "paired.json"
     path.write_text(" " * (assistant.PAIRED_BYTES - 1) + "{}", encoding="utf-8")

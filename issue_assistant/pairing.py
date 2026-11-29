@@ -34,6 +34,15 @@ PAIRED_FORMAT = 1
 # The largest file of a paired run that `paired-report` reads: a run of 100
 # samples takes about 200 kB.
 PAIRED_BYTES = 2_000_000
+# How deep the objects and lists of a file of a paired run may nest; a full run
+# nests 7 deep. The json of Python reads deeper text as far as its stack allows,
+# which differs between versions and machines: since 3.14 it counts the stack, not
+# the limit of recursion, and reads 100,000 lists on a large stack. So the reader
+# bounds the depth itself, before json reads the text, alike on every Python.
+PAIRED_DEPTH = 32
+# What nests in a text of JSON, and what hides a bracket: an escape, a quote that
+# opens or closes a string, and the brackets of objects and lists.
+JSON_TOKEN = re.compile(r'\\.|["\[\]{}]', re.DOTALL)
 
 # The arms of a paired run, by the value of --paired that names them.
 ARM_A = "A"
@@ -419,6 +428,26 @@ def unique_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return found
 
 
+def nests_deeper(text: str, limit: int) -> bool:
+    """Whether the objects and lists of a text of JSON nest deeper than `limit`,
+    in one pass: a bracket in a string nests nothing. A backslash outside a string
+    hides the character after it, but json stops at that backslash anyway."""
+    depth = 0
+    inside = False
+    for token in JSON_TOKEN.finditer(text):
+        if token[0] == '"':
+            inside = not inside
+        elif inside or token[0][0] == "\\":
+            continue
+        elif token[0] in "[{":
+            depth += 1
+            if depth > limit:
+                return True
+        else:
+            depth -= 1
+    return False
+
+
 def no_constant(name: str) -> None:
     raise not_paired("a number", "is no finite number")
 
@@ -437,15 +466,16 @@ def read_paired(path: Path) -> PairedRun:
             "paired run."
         )
     try:
+        text = data.decode("utf-8")
+        if nests_deeper(text, PAIRED_DEPTH):
+            raise ValueError("nested deeper than a paired run")
         parsed = json.loads(
-            data.decode("utf-8"),
-            object_pairs_hook=unique_pairs,
-            parse_constant=no_constant,
+            text, object_pairs_hook=unique_pairs, parse_constant=no_constant
         )
         return paired_run_of(parsed)
     except AssistantError as error:
         raise AssistantError(f"{path}: {error}") from None
-    except (ValueError, RecursionError):  # RecursionError: lists nested too deep
+    except ValueError:
         raise AssistantError(f"{path} is no file of JSON.") from None
 
 
