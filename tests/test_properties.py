@@ -2112,6 +2112,36 @@ class TextAndAlts(HTMLParser):
 @hypothesis.example('<pre><img src="x.png" alt="Plugh"></pre>')
 @hypothesis.example('a <code><img src="x.png" alt="Plugh"></code> b')
 @hypothesis.example("a <code>![Plugh](x.png)</code> b")
+# HTML that no element closes, in the tree that GitHub writes of it: every form of
+# GITHUB_TREES in tests/test_oracle.py (#597).
+@hypothesis.example("<pelative0ti0e A000><details><video></pelative0ti0e>Plugh")
+@hypothesis.example("<TIDE0><DETAILS><RP></TIDE0>Plugh")
+@hypothesis.example("0<DETAILS><VIDEO></P>Plugh")
+@hypothesis.example("0<DIV><VIDEO></P>Plugh")
+@hypothesis.example("0<DETAILS><VIDEO>\n\nPlugh")
+@hypothesis.example("0<DIV><VIDEO>\n\nPlugh")
+@hypothesis.example("<![CDATA[><!--]]>Plugh")
+@hypothesis.example("<svg><details><source>Plugh")
+@hypothesis.example("<SVG><HR>Plugh")
+@hypothesis.example("<svg><div><br>Plugh")
+@hypothesis.example("<video><svg><div>Plugh")
+@hypothesis.example("<video><svg><details>Plugh")
+@hypothesis.example("<b><div><video></b>Plugh")
+@hypothesis.example("<?<table><VIDEO></TABLE>Plugh")
+@hypothesis.example('<a href="x"><video><a href="y">Plugh')
+@hypothesis.example("<span><details><video></span>Plugh")
+@hypothesis.example("<svg><div>Plugh")
+@hypothesis.example("<b><b><b><b><div>Plugh")
+@hypothesis.example("| a |\n|---|\n| Plugh |")
+@hypothesis.example("<table><td>Plugh")
+@hypothesis.example("| a |\n|---|\n| <b>x |\n\nPlugh")
+@hypothesis.example("<svg><div/>Plugh")
+@hypothesis.example("<video><svg><ol>Plugh")
+@hypothesis.example("<svg><br><foreignObject><div>Plugh")
+@hypothesis.example("<math><mi><video>Plugh")
+@hypothesis.example("<math><mi><br>Plugh")
+# A word that the page joins from the text around a hidden element.
+@hypothesis.example("A<RP>0</RP>1")
 def test_the_converter_shows_no_more_than_the_page_and_makes_up_nothing(text):
     """`Plugh` comes no more often in the Markdown of GitHub's HTML than a browser
     shows it, but in an address that the source holds; the converter never raises
@@ -2139,6 +2169,7 @@ def test_the_converter_shows_no_more_than_the_page_and_makes_up_nothing(text):
         | NOTE_WORDS
         | ALERT_KINDS
         | {"x"}
+        | set(re.findall(r"[^\W_]+", browser_text(text, descriptions=True)))
     )
     made_up = {
         word
