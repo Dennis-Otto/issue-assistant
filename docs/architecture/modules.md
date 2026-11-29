@@ -56,6 +56,7 @@ The code is the package `issue_assistant/`, of the standard library alone ([deci
 | `issue_assistant/running.py` | `analyze`: choosing the engine, installing its command line, starting it and reporting its usage |
 | `issue_assistant/evaluation.py` | `evaluate`: replaying closed issues through the engine and scoring its answers |
 | `issue_assistant/pairing.py` | Paired replays (#545): the file of a paired run of `evaluate`, which holds numbers and names only, the statistics that compare its arms, and the report of `paired-report` |
+| `issue_assistant/paired_runs.py` | `evaluate --paired` (#545): the samples taken at random from the pool, each replayed in the arms of a paired run through one `Then` that keeps every search and other read for all its arms, and the file of the run written after each sample, with counts and kinds of failure alone |
 | `issue_assistant/accuracy.py` | The numbers on the page of the accuracy, from a report of `evaluate` |
 | `issue_assistant/cli.py` | `main()` with the help of the commands, and a function for each command |
 

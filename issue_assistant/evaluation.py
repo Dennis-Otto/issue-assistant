@@ -333,10 +333,19 @@ def choose_samples(
     """The samples of the `count` closed issues opened last that have one, and how
     many of the other closed issues that it read for them it left out, by the key of
     LEFT_OUT that says why."""
+    return samples_among(github, config, github.closed_issues(), count)
+
+
+def samples_among(
+    github: GitHub, config: Config, issues: Iterable[dict[str, Any]], count: int
+) -> tuple[list[Sample], Counter[str]]:
+    """The samples of the first `count` of the closed issues that have one, in their
+    order, and how many of the others that it read for them it left out, by the key
+    of LEFT_OUT that says why."""
     chosen: list[Sample] = []
     left_out: Counter[str] = Counter()
     forms = issue_forms(config)
-    for issue in github.closed_issues():
+    for issue in issues:
         sample = sample_of(github, config, issue, forms)
         if isinstance(sample, str):
             left_out[sample] += 1
@@ -533,10 +542,23 @@ class Then(GitHub):
 
 @dataclass(frozen=True)
 class Answered:
-    """The answer of an engine's command line, and what its run cost, if it says."""
+    """The answer of an engine's command line, and what its run cost and how many
+    turns it took, if it says."""
 
     text: str
     cost: float | None = None
+    turns: int | None = None
+
+
+class EngineFailure(AssistantError):
+    """A failure of the engine's command line in `evaluate`, with its message as the
+    replays print it and its kind, a key of PAIRED_FAILURES of pairing.py, which a
+    paired run gives in place of the message, since the message can hold the end of
+    the engine's own output (#545)."""
+
+    def __init__(self, message: str, kind: str) -> None:
+        super().__init__(message)
+        self.kind = kind
 
 
 @dataclass(frozen=True)
@@ -590,11 +612,12 @@ def named_duplicates(
 
 def first_renderings(
     github: GitHub, config: Config, samples: list[Sample], memo: dict[str, Any]
-) -> None:
+) -> Renderings | None:
     """Evaluate's first read of renderings: the issue and the comments of every
     sample, which choose_samples has read already, packed with the other issues and
     the discussions that the replays read, so that each replay asks only for what it
-    doesn't hold yet, such as the results of its own search.
+    doesn't hold yet, such as the results of its own search; what it read, or None
+    when it asked for nothing.
 
     The other issues are those of related_issues before its search. A source that
     fails leaves every rendering to the replays, whose contexts fail on it as they
@@ -622,9 +645,11 @@ def first_renderings(
                 repository, discussions_of(then, sample.then, config)
             )
     except GitHubError:
-        return
+        return None
     held: HeldRenderings = memo[RENDERINGS_HELD]
-    held.read(github, issues + others + discussions, CONTEXT_RENDERING_LIMITS).notice()
+    found = held.read(github, issues + others + discussions, CONTEXT_RENDERING_LIMITS)
+    found.notice()
+    return found
 
 
 def replay(
@@ -891,12 +916,17 @@ def answer_with_schema(
         subtype = str(report.get("subtype"))
         # A run that stopped at a limit of its task.
         if subtype in OUTCOMES and subtype != "success":
-            raise AssistantError(
-                f"{engine.name} {OUTCOMES[subtype]}, before it answered."
+            raise EngineFailure(
+                f"{engine.name} {OUTCOMES[subtype]}, before it answered.", subtype
             )
         message = one_line(str(report.get("result") or result.stderr))[-300:]
-        raise AssistantError(f"{engine.name} failed: {message or 'no answer'}")
-    return Answered(json.dumps(answer), number_of(report.get("total_cost_usd")))
+        raise EngineFailure(f"{engine.name} failed: {message or 'no answer'}", "engine")
+    turns = number_of(report.get("num_turns"))
+    return Answered(
+        json.dumps(answer),
+        number_of(report.get("total_cost_usd")),
+        int(turns) if turns is not None and turns.is_integer() else None,
+    )
 
 
 def evaluated_config(config: Config, engine: str | None, model: str | None) -> Config:
@@ -973,11 +1003,14 @@ def local_engine(config: Config, work: Path) -> Callable[[], Answered]:
                     check=False,
                 )
         except subprocess.TimeoutExpired:
-            raise AssistantError(
-                f"{engine.name} gave no answer within {ENGINE_MINUTES} minutes."
+            raise EngineFailure(
+                f"{engine.name} gave no answer within {ENGINE_MINUTES} minutes.",
+                "timeout",
             ) from None
         except OSError as error:
-            raise AssistantError(f"{engine.name} didn't start: {error}") from None
+            raise EngineFailure(
+                f"{engine.name} didn't start: {error}", "start"
+            ) from None
         return Answered(cli_answer(engine, cli, result))
 
     return answer

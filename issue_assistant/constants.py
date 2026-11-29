@@ -33,6 +33,12 @@ MAX_TEXT = 65_536
 # opened last, a page of a hundred at a time.
 EVALUATED = 50
 MOST_EVALUATED = 200
+# A paired run of `evaluate` (#545) replays each sample two or three times, so it
+# takes at most 100, about 3.5 hours of replays with three arms, inside the job of
+# the workflow Evaluate. It takes them in the order of the SHA-256 of this seed, the
+# repository and the number of each closed issue, which no other issue changes.
+MOST_PAIRED = 100
+PAIRED_SEED = 545
 
 # A first analysis also searches the issues of the related repositories of
 # [related], at most this many, for the reports that belong in one of them; see

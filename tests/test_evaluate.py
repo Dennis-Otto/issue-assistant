@@ -27,6 +27,7 @@ from support import (
     FakeGitHub,
     Frozen,
     at,
+    done,
     make_answer,
     make_comment,
     make_discussion,
@@ -1626,15 +1627,17 @@ def test_claude_runs_as_in_the_workflow_with_the_task_on_its_input(
 
 
 @pytest.mark.parametrize(
-    ("result", "error"),
+    ("result", "error", "kind"),
     [
         (
             (1, claude_output(subtype="error_max_turns"), ""),
             "Claude stopped at max_turns, before it answered.",
+            "error_max_turns",
         ),
         (
             (1, claude_output(subtype="error_max_budget_usd"), ""),
             "Claude stopped at max_budget_usd, before it answered.",
+            "error_max_budget_usd",
         ),
         (
             (
@@ -1645,29 +1648,48 @@ def test_claude_runs_as_in_the_workflow_with_the_task_on_its_input(
                 "",
             ),
             "Claude failed: Not logged in",
+            "engine",
         ),
-        ((0, claude_output(result="Done."), ""), "Claude failed: Done."),
-        ((1, "", "command not found"), "Claude failed: command not found"),
-        ((1, "[]", ""), "Claude failed: no answer"),
+        ((0, claude_output(result="Done."), ""), "Claude failed: Done.", "engine"),
+        ((1, "", "command not found"), "Claude failed: command not found", "engine"),
+        ((1, "[]", ""), "Claude failed: no answer", "engine"),
         (
             subprocess.TimeoutExpired("claude", 900),
             "Claude gave no answer within 15 minutes.",
+            "timeout",
         ),
         (
             PermissionError("Access is denied"),
             "Claude didn't start: Access is denied",
+            "start",
         ),
     ],
 )
 def test_claude_that_gives_no_answer_says_why(
-    monkeypatch, tmp_path, config, context, result, error
+    monkeypatch, tmp_path, config, context, result, error, kind
 ):
+    """With the message of the replays, and the kind that a paired run gives in its
+    place (#545)."""
     monkeypatch.setattr(assistant.shutil, "which", lambda name: f"/usr/bin/{name}")
     monkeypatch.setattr(assistant.subprocess, "run", FakeRun(result))
     answer = assistant.local_engine(config, tmp_path)
-    with pytest.raises(assistant.AssistantError) as raised:
+    with pytest.raises(assistant.EngineFailure) as raised:
         answer()
     assert str(raised.value) == error
+    assert raised.value.kind == kind
+    assert kind in assistant.PAIRED_FAILURES
+
+
+@pytest.mark.parametrize(
+    ("turns", "kept"), [(7, 7), (7.0, 7), (2.5, None), ("7", None)]
+)
+def test_claude_reports_the_turns_of_its_run(
+    monkeypatch, tmp_path, config, context, turns, kept
+):
+    monkeypatch.setattr(assistant.shutil, "which", lambda name: f"/usr/bin/{name}")
+    printed = claude_output(structured_output=make_answer(), num_turns=turns)
+    monkeypatch.setattr(assistant.subprocess, "run", FakeRun((0, printed, "")))
+    assert assistant.local_engine(config, tmp_path)().turns == kept
 
 
 @pytest.fixture
@@ -2021,6 +2043,10 @@ def test_the_evaluate_command_writes_nothing_on_github(
     monkeypatch.setattr(assistant.cli, "GitHub", connect)
     code, _, _ = run_main(monkeypatch, tmp_path, root, None, "evaluate")
     assert (code, made) == (1, [True])
+    code, _, _ = run_main(
+        monkeypatch, tmp_path, root, None, "evaluate", "--paired", "AD"
+    )
+    assert (code, made) == (1, [True, True])
 
 
 def test_the_replays_read_their_renderings_within_one_budget_of_evaluate(
@@ -2104,3 +2130,655 @@ def test_evaluate_leaves_the_renderings_to_the_replays_when_a_source_fails(
     )
     assert all(outcome.error for outcome in outcomes)
     assert aliases_asked(github.rendering) == [["i22"], ["i21"], ["i20"]]
+
+
+# Paired runs (#545)
+
+# Words that only the source of a text holds, and only its rendering, which the
+# search for older issues takes, as it takes the names of errors.
+SOURCE_WORD = "SourcewordError"
+RENDERED_WORD = "RenderedwordError"
+# A word of the issues, the engine and GitHub's errors that no file, report or log of
+# a paired run may hold.
+SECRET = "Secretword"
+DAY = date(2026, 11, 29)
+
+
+class ArmsEngine:
+    """The engine's command line of a paired run: it keeps every file of the context
+    folder of each call, and answers with the next reply for the issue of issue.md,
+    an answer or an error to raise; `during` runs at each call, as a test asks."""
+
+    def __init__(self, root, replies, during=lambda: None):
+        self.root = root
+        self.replies = {number: list(found) for number, found in replies.items()}
+        self.read = []
+        self.during = during
+
+    def __call__(self):
+        files = assistant.context_files(self.root)
+        number = int(re.search(r"#(\d+)", files["issue.md"].decode("utf-8"))[1])
+        self.read.append((number, files))
+        self.during()
+        reply = self.replies[number].pop(0)
+        if isinstance(reply, BaseException):
+            raise reply
+        return assistant.Answered(
+            reply if isinstance(reply, str) else json.dumps(reply), 0.25, 3
+        )
+
+
+def replies(*numbers, times=3, answer=None):
+    """The same answer for each arm of each sample."""
+    return {number: [answer or make_answer()] * times for number in numbers}
+
+
+def in_paired_order(numbers):
+    return sorted(
+        numbers, key=lambda number: assistant.paired_order(REPOSITORY, number)
+    )
+
+
+def paired(root, config, github, engine, arms="AD", count=3, skip=()):
+    """A paired run, its file and its report."""
+    report = root.parent / "project-paired.md"
+    lines = assistant.evaluate_paired(
+        github, config, count, arms, frozenset(skip), report, engine, DAY
+    )
+    run = json.loads(report.with_suffix(".json").read_text("utf-8"))
+    return lines, run, report.read_text("utf-8")
+
+
+def searched(github):
+    """Issues whose titles have words for the search for older issues."""
+    for number in (22, 21, 20):
+        github.store[number]["title"] = "The live card stays empty"
+
+
+def marked(github):
+    """The texts that the sample #20 reads, each with a word only in its source and
+    another only in its rendering."""
+    searched(github)
+    for number in (20, 7):
+        github.store[number] |= {
+            "body": f"The live card stays empty, {SOURCE_WORD}.",
+            "body_html": f"<p>The live card stays empty, {RENDERED_WORD}.</p>",
+        }
+    github.discussion_store = [
+        make_discussion(5, days_ago=50)
+        | {
+            "body": f"How to hide it, {SOURCE_WORD}?",
+            "body_html": f"<p>How to hide it, {RENDERED_WORD}?</p>",
+        }
+    ]
+
+
+def test_paired_samples_are_taken_at_random_and_skipped(config, github):
+    """In the order of the SHA-256 of the seed, the repository and the number, which
+    an issue closed since doesn't change; --skip takes the next ones; evaluate
+    without --paired still takes the newest."""
+    order = in_paired_order([20, 21, 22])
+    samples, left_out = assistant.paired_samples(github, config, 3, frozenset())
+    assert [sample.number for sample in samples] == order
+    assert set(left_out) <= set(assistant.LEFT_OUT)
+    github.store[28] = closed(28, 0.5, labels=("bug",))
+    github.event_store[28] = [labeled("bug", 0.4)]
+    samples, _ = assistant.paired_samples(github, config, 4, frozenset())
+    assert [s.number for s in samples if s.number != 28] == order
+    samples, _ = assistant.paired_samples(github, config, 2, frozenset(order[:1]))
+    assert [sample.number for sample in samples] == in_paired_order([28, *order[1:]])[
+        :2
+    ]
+    newest, _ = assistant.choose_samples(github, config, 2)
+    assert [sample.number for sample in newest] == [28, 22]
+    assert (
+        assistant.paired_order(REPOSITORY, 20)
+        == assistant.paired_runs.hashlib.sha256(
+            f"{assistant.PAIRED_SEED} {REPOSITORY} 20".encode()
+        ).hexdigest()
+    )
+
+
+def test_the_order_of_the_arms_turns_with_each_sample():
+    three = [assistant.arm_order("AAD", index) for index in range(7)]
+    assert three == [
+        ("A", "A'", "D"),
+        ("A", "D", "A'"),
+        ("A'", "A", "D"),
+        ("A'", "D", "A"),
+        ("D", "A", "A'"),
+        ("D", "A'", "A"),
+        ("A", "A'", "D"),
+    ]
+    assert [assistant.arm_order("AD", index) for index in range(3)] == [
+        ("A", "D"),
+        ("D", "A"),
+        ("A", "D"),
+    ]
+
+
+def test_each_arm_reads_its_own_reading(root, config, github):
+    marked(github)
+    engine = ArmsEngine(root, replies(20, times=2))
+    _, run, _ = paired(root, config, github, engine, count=1, skip=(21, 22))
+    (sample,) = run["samples"]
+    assert (sample["number"], sample["order"]) == (20, ["A", "D"])
+    (_, cleaned), (_, rendered) = engine.read
+    for name in ("issue.md", "issues.jsonl", "discussions.jsonl"):
+        assert SOURCE_WORD.encode() in cleaned[name], name
+        assert RENDERED_WORD.encode() not in cleaned[name], name
+        assert RENDERED_WORD.encode() in rendered[name], name
+        assert SOURCE_WORD.encode() not in rendered[name], name
+    assert (sample["own_text"], sample["context"], sample["fallback"]) == (
+        True,
+        True,
+        None,
+    )
+    arms = sample["arms"]
+    assert arms["A"]["rendered"] == 0
+    assert arms["D"]["rendered"] > 0
+    assert set(arms["D"]["fallbacks"].values()) == {0}
+    # D's search, for words of its own text.
+    searches = [call[1] for call in github.calls if call[0] == "SEARCH"]
+    assert [SOURCE_WORD.lower() in query.lower() for query in searches] == [
+        True,
+        False,
+    ]
+    assert RENDERED_WORD.lower() in searches[1].lower()
+    assert (arms["A"]["calls"]["searches"], arms["D"]["calls"]["searches"]) == (1, 1)
+
+
+def varying(github):
+    """GitHub whose search and other issues answer otherwise every time: what a
+    paired run read twice would differ."""
+    count = iter(range(1000))
+    real_search, real_rest = github.search, github.rest
+
+    def search(query):
+        number = next(count)
+        return [item | {"title": f"Found {number}"} for item in real_search(query)] or [
+            closed(3, 60, title=f"Found {number}")
+            | {"repository_url": f"https://api.github.com/repos/{REPOSITORY}"}
+        ]
+
+    def rest(path, **options):
+        found = real_rest(path, **options)
+        if path == "issues/7":
+            return found | {"title": f"Read {next(count)}"}
+        return found
+
+    github.search = search
+    github.rest = rest
+
+
+def test_the_second_replay_with_today_s_context_reads_the_same_files(
+    root, config, github
+):
+    searched(github)
+    varying(github)
+    engine = ArmsEngine(root, replies(20))
+    _, run, _ = paired(root, config, github, engine, "AAD", count=1, skip=(21, 22))
+    (sample,) = run["samples"]
+    assert sample["order"] == ["A", "A'", "D"]
+    (_, first), (_, again), (_, rendered) = engine.read
+    assert first == again
+    assert sample["context"] is (first != rendered)
+    arms = sample["arms"]
+    # One search for A and A', and none for D, whose words are the same here.
+    assert [arms[arm]["calls"]["searches"] for arm in ("A", "A'", "D")] == [1, 0, 0]
+    assert arms["A"]["calls"]["reads"] > 0 == arms["A'"]["calls"]["reads"]
+
+
+def test_the_then_of_a_paired_sample_keeps_what_it_passes_to_github(config, github):
+    """Each search, related repository, reaction, permission and other issue once
+    for every arm of a sample, also a read that failed; the same reads of another
+    sample go to GitHub again."""
+    varying(github)
+    github.reaction_store = {
+        3: [{"content": "+1", "user": {"login": "owner"}, "created_at": at(31)}]
+    }
+    then = assistant.PairedThen(github, sample(), {})
+    query = f"repo:{REPOSITORY} is:issue (live)"
+    assert then.search(query) == then.search(query)
+    assert then.issue(7) == then.issue(7)
+    assert then.issue(20) == sample().then
+    assert then.reactions(3) == then.reactions(3)
+    assert then.may_push("owner") is then.may_push("owner") is True
+    github.fail("^GET issues/99$", assistant.GitHubError("HTTP 502"))
+    for _ in range(2):
+        with pytest.raises(assistant.GitHubError, match="HTTP 502"):
+            then.issue(99)
+    server = "owner/server"
+    github.sibling_store[server] = FakeGitHub(config, repository=server)
+    other = then.sibling(server)
+    assert other is then.sibling(server) and other.calls is then.calls
+    assert other.memo[assistant.RENDERINGS_HELD] is then.held_renderings()
+    assert then.sibling("owner/private") is None is then.sibling("owner/private")
+    assert then.calls == {"searches": 1, "reads": 4}
+    calls = len(github.calls)
+    assistant.PairedThen(github, sample(), {}).issue(7)
+    assert len(github.calls) == calls + 1
+
+
+def test_a_in_a_paired_run_reads_what_a_cleaned_run_reads(root, config, github):
+    marked(github)
+    samples, _ = assistant.paired_samples(github, config, 1, frozenset({21, 22}))
+    plain = ArmsEngine(root, replies(20))
+    assistant.replay(github, config, samples, plain)
+    engine = ArmsEngine(root, replies(20, times=2))
+    paired(root, config, github, engine, count=1, skip=(21, 22))
+    assert engine.read[0] == plain.read[0]
+
+
+def test_the_renderings_are_asked_for_once_before_the_first_replay(
+    root, config, github
+):
+    budgets = []
+    real = github.renderings
+
+    def renderings(texts, limits):
+        budgets.append(limits)
+        return real(texts, limits)
+
+    github.renderings = renderings
+    asked = []
+    engine = ArmsEngine(
+        root,
+        replies(20, 21, 22),
+        during=lambda: asked.append(len(github.rendering.requests)),
+    )
+    _, run, report = paired(root, config, github, engine, "AAD")
+    # Within Evaluate's limits for its 3 samples, whatever the arms.
+    assert budgets[0] == assistant.Limits.of_evaluation(3)
+    assert asked[0] == len(github.rendering.requests) > 0
+    assert len(set(asked)) == 1
+    # The issue of each sample once, although recent_issues has it too.
+    aliases = [alias for found in aliases_asked(github.rendering) for alias in found]
+    assert all(aliases.count(f"i{number}") == 1 for number in (20, 21, 22))
+    assert run["renderings"]["requests"] == asked[0]
+    assert run["renderings"]["failed"] == 0
+    assert run["renderings"]["lowest"] == github.rendering.remaining
+    for item in run["samples"]:
+        assert item["arms"]["A"]["calls"]["requests"] == 0
+        assert item["arms"]["A'"]["calls"]["requests"] == 0
+    assert f"- **Renderings before the first replay on {REPOSITORY}:** " in report
+
+
+FORBIDDEN = done(
+    {
+        "data": {"repository": None},
+        "errors": [{"type": "FORBIDDEN", "path": ["repository"], "message": "No."}],
+    },
+    "gh: No.",
+    1,
+)
+
+
+def test_a_paired_run_without_a_single_rendering_stops_before_its_first_replay(
+    root, config, github
+):
+    github.rendering.failing = lambda aliases, request: FORBIDDEN
+    engine = ArmsEngine(root, {})
+    report = root.parent / "project-paired.md"
+    with pytest.raises(assistant.AssistantError) as raised:
+        assistant.evaluate_paired(
+            github, config, 3, "AD", frozenset(), report, engine, DAY
+        )
+    assert str(raised.value).startswith(
+        "Not one text of the 3 samples got a rendering, so D would read what A reads. "
+        "The paired run stopped before its first replay. Texts read from their "
+        "cleaned source: "
+    )
+    assert f"({assistant.NULL_ANSWER}: " in str(raised.value)
+    assert engine.read == [] and not report.with_suffix(".json").exists()
+    # And when GitHub fails on the texts of the samples, before any rendering.
+    github.fail(r"discussions\(")
+    with pytest.raises(assistant.AssistantError, match="GitHub failed on the texts"):
+        assistant.evaluate_paired(
+            github, config, 3, "AD", frozenset(), report, engine, DAY
+        )
+    assert engine.read == []
+
+
+def test_a_sample_whose_text_falls_back_is_counted_by_reason(root, config, github):
+    """Its own text read from its cleaned source in D, here since its request
+    failed, also alone: it still counts in every measure."""
+    github.rendering.failing = lambda aliases, request: (
+        SHAPES["a 504 with an HTML page"] if "i20" in aliases else None
+    )
+    engine = ArmsEngine(root, replies(20, times=2))
+    _, run, report = paired(root, config, github, engine, count=1, skip=(21, 22))
+    (sample,) = run["samples"]
+    assert sample["fallback"] == "request"
+    assert sample["arms"]["D"]["fallbacks"]["request"] == 1
+    assert sample["arms"]["D"]["choices"] == sample["arms"]["A"]["choices"]
+    assert f"fell back: {assistant.FAILED}" in report
+    assert {assistant.FALLBACK_KEYS[reason] for reason in assistant.REASONS} == set(
+        assistant.FALLBACK_REASONS
+    )
+
+
+def test_type_is_right_when_it_is_one_of_the_types_people_chose(root, config, github):
+    """Right when its one choice is among the labels of people, so on either of two
+    types, wrong otherwise, and for a count measure the right and the wrong
+    choices. The bug of #20 came with its form, which no person chose."""
+    for name in ("enhancement", "question"):
+        github.event_store[20].append(labeled(name, 29.4))
+        github.store[20]["labels"].append({"name": name})
+    answers = {
+        20: [
+            make_answer(kind="enhancement", areas=["area: cards", "area: games"]),
+            make_answer(kind="question", areas=[]),
+            make_answer(kind="bug"),
+        ]
+    }
+    _, run, _ = paired(
+        root, config, github, ArmsEngine(root, answers), "AAD", count=1, skip=(21, 22)
+    )
+    (sample,) = run["samples"]
+    assert sample["people"] == {"type": 2, "area": 1, "topic": 0, "priority": 0}
+    first, second, third = (sample["arms"][arm] for arm in sample["order"])
+    assert (first["choices"]["type"], first["choices"]["area"]) == ([1, 0], [1, 1])
+    assert (second["choices"]["type"], second["choices"]["area"]) == ([1, 0], [0, 0])
+    assert third["choices"]["type"] == [0, 1]
+    assert first["turns"] == 3 and first["cost"] == 0.25
+
+
+def test_a_failed_arm_takes_its_sample_out_of_that_pair_only(
+    root, config, github, capsys
+):
+    """By its kind alone: no word of the engine's output or of GitHub's error
+    reaches the file, the report or the log."""
+    for number in (20, 21, 22):
+        github.store[number]["body"] = f"It fails, {SECRET}."
+    duplicate = make_answer(
+        duplicates=[{"number": 7, "confidence": "high", "reason": SECRET}]
+    )
+    answers = {
+        20: [
+            assistant.EngineFailure(f"Claude failed: {SECRET}", "error_max_turns"),
+            make_answer(),
+        ],
+        21: [f"no JSON {SECRET}", duplicate],
+        22: [assistant.AssistantError(f"Claude failed: {SECRET}"), make_answer()],
+    }
+    github.fail("^GET issues/7$", assistant.GitHubError(f"HTTP 502 {SECRET}"))
+    _, run, report = paired(root, config, github, ArmsEngine(root, answers))
+    kinds = {
+        item["number"]: [item["arms"][arm]["failed"] for arm in item["order"]]
+        for item in run["samples"]
+    }
+    assert kinds == {
+        20: ["error_max_turns", None],
+        21: ["parse", "github"],
+        22: ["engine", None],
+    }
+    out = capsys.readouterr().out
+    assert SECRET not in json.dumps(run) + report + out
+    assert "failed, stopped at max_turns" in out
+    assert "| Arm | Replays | Failed |" in report
+
+
+@pytest.mark.parametrize(
+    ("error", "kind"),
+    [
+        (assistant.GitHubError(f"HTTP 502 {SECRET}"), "github"),
+        (assistant.AssistantError(f"#20 is {SECRET}"), "context"),
+    ],
+)
+def test_an_arm_whose_context_fails_is_failed_by_its_kind(
+    root, config, github, monkeypatch, error, kind
+):
+    real = assistant.paired_runs.write_context
+
+    def write(then, number, mode, config, *, reading, counted):
+        if reading == assistant.READING_RENDERED:
+            raise error
+        return real(then, number, mode, config, reading=reading, counted=counted)
+
+    monkeypatch.setattr(assistant.paired_runs, "write_context", write)
+    engine = ArmsEngine(root, replies(20, times=1))
+    _, run, _ = paired(root, config, github, engine, count=1, skip=(21, 22))
+    (sample,) = run["samples"]
+    assert sample["arms"]["D"]["failed"] == kind
+    assert (sample["own_text"], sample["context"]) == (False, False)
+    assert SECRET not in json.dumps(run)
+
+
+def test_an_unexpected_error_ends_a_paired_run_by_its_type_alone(
+    root, config, github, capsys
+):
+    order = in_paired_order([20, 21, 22])
+    answers = replies(*order, times=2) | {order[1]: [ValueError(SECRET)]}
+    report = root.parent / "project-paired.md"
+    with pytest.raises(assistant.AssistantError) as raised:
+        assistant.evaluate_paired(
+            github, config, 3, "AD", frozenset(), report, ArmsEngine(root, answers), DAY
+        )
+    assert str(raised.value) == (
+        f"The paired run stopped at 2 of 3, #{order[1]} on an unexpected ValueError; "
+        f"{report.with_suffix('.json')} keeps the 1 sample before it."
+    )
+    run = json.loads(report.with_suffix(".json").read_text("utf-8"))
+    assert run["complete"] is False
+    assert [item["number"] for item in run["samples"]] == order[:1]
+    assert SECRET not in capsys.readouterr().out
+
+
+def test_an_unexpected_error_before_the_first_replay_ends_by_its_type_alone(
+    root, config, github, monkeypatch, capsys
+):
+    report = root.parent / "project-paired.md"
+    engine = ArmsEngine(root, {})
+
+    def run():
+        return assistant.evaluate_paired(
+            github, config, 3, "AD", frozenset(), report, engine, DAY
+        )
+
+    real = assistant.paired_runs.first_renderings
+    monkeypatch.setattr(
+        assistant.paired_runs,
+        "first_renderings",
+        lambda *given: (_ for _ in ()).throw(KeyError(SECRET)),
+    )
+    with pytest.raises(assistant.AssistantError) as raised:
+        run()
+    assert str(raised.value) == (
+        "The paired run stopped before its first replay on an unexpected KeyError."
+    )
+    monkeypatch.setattr(assistant.paired_runs, "first_renderings", real)
+    failing = github.closed_issues
+    github.closed_issues = lambda: (_ for _ in ()).throw(ValueError(SECRET))
+    with pytest.raises(assistant.AssistantError) as raised:
+        run()
+    assert str(raised.value) == (
+        "The paired run stopped before its first replay on an unexpected ValueError."
+    )
+    # An error of the assistant itself keeps its own words.
+    github.closed_issues = lambda: (_ for _ in ()).throw(
+        assistant.GitHubError("HTTP 502")
+    )
+    with pytest.raises(assistant.GitHubError, match="^HTTP 502$"):
+        run()
+    github.closed_issues = failing
+    assert SECRET not in capsys.readouterr().out
+    assert not report.with_suffix(".json").exists()
+
+
+def test_a_late_rendering_of_d_draws_on_the_same_limits(
+    root, config, github, monkeypatch
+):
+    """A result of D's search that the memo doesn't hold is asked for by its number
+    in its replay, within the limits of the run, and read from its cleaned source
+    once they are spent."""
+    searched(github)
+    found = closed(3, 60) | {"body": "Three"}
+    github.search = lambda query: [
+        found | {"repository_url": f"https://api.github.com/repos/{REPOSITORY}"}
+    ]
+
+    def run_with(limits):
+        monkeypatch.setattr(
+            assistant.paired_runs.Limits, "of_evaluation", lambda samples: limits
+        )
+        engine = ArmsEngine(root, replies(20, times=2))
+        _, run, _ = paired(root, config, github, engine, count=1, skip=(21, 22))
+        return run["samples"][0]["arms"]["D"]
+
+    arm = run_with(assistant.Limits(60.0))
+    assert (arm["calls"]["requests"], arm["fallbacks"]["limit"]) == (1, 0)
+    assert "i3: issue(number: 3)" in github.rendering.requests[-1]["query"]
+    asked = len(github.rendering.requests)
+    arm = run_with(assistant.Limits(60.0, requests=1))
+    assert len(github.rendering.requests) == asked + 1
+    assert (arm["calls"]["requests"], arm["fallbacks"]["limit"]) == (0, 1)
+
+
+def test_the_attachments_that_evaluate_didn_t_download_are_counted_apart(
+    root, config, github
+):
+    log = "https://github.com/user-attachments/files/101/home-assistant.log"
+    github.store[20]["body"] = f"It fails.\n\n[home-assistant.log]({log})"
+    engine = ArmsEngine(root, replies(20, times=2))
+    _, run, _ = paired(root, config, github, engine, count=1, skip=(21, 22))
+    arms = run["samples"][0]["arms"]
+    assert arms["A"]["notices"]["undownloaded"] == 1
+    assert arms["D"]["notices"]["undownloaded"] == 1
+    assert set(assistant.NOTICE_TITLES) == {name for name, _ in assistant.REMOVED} | {
+        "undownloaded"
+    }
+
+
+def test_the_paired_json_is_written_after_each_sample(root, config, github):
+    report = root.parent / "project-paired.md"
+    seen = []
+
+    def look():
+        run = json.loads(report.with_suffix(".json").read_text("utf-8"))
+        seen.append((run["complete"], len(run["samples"])))
+
+    engine = ArmsEngine(root, replies(20, 21, 22, times=2), during=look)
+    lines, run, text = paired(root, config, github, engine)
+    assert seen == [
+        (False, 0),
+        (False, 0),
+        (False, 1),
+        (False, 1),
+        (False, 2),
+        (False, 2),
+    ]
+    assert (run["complete"], len(run["samples"])) == (True, 3)
+    assert text == assistant.render_paired_report(
+        [assistant.read_paired(report.with_suffix(".json"))]
+    )
+    assert lines == [
+        "Replayed 3 samples of the 6 closed issues read on AD, with Claude, "
+        "claude-opus-5-5; 0 of the 6 replays failed.",
+        f"The file of the run is in {report.with_suffix('.json')}, and its report in "
+        f"{report}.",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("count", "reading", "error"),
+    [
+        (0, "cleaned", "from 1 to 100, not 0."),
+        (101, "cleaned", "from 1 to 100, not 101."),
+        (
+            1,
+            "rendered",
+            "--paired reads both readings, so it takes no READING=rendered",
+        ),
+    ],
+)
+def test_a_paired_run_takes_at_most_100_issues_and_refuses_the_reading_rendered(
+    config, github, count, reading, error
+):
+    with pytest.raises(assistant.AssistantError, match=re.escape(error)):
+        assistant.evaluate_paired(
+            github, config, count, "AD", frozenset(), Path("x.md"), None, DAY, reading
+        )
+    assert github.calls == []
+
+
+def test_a_paired_run_without_a_sample_ends_with_a_notice(config, capsys):
+    github = FakeGitHub(config)
+    lines = assistant.evaluate_paired(
+        github, config, 3, "AD", frozenset(), Path("unused.md"), None, DAY
+    )
+    assert lines[-1] == assistant.REPLAYED
+    assert "::notice::Nothing to replay" in capsys.readouterr().out
+
+
+def test_the_evaluate_command_replays_in_pairs(
+    monkeypatch, tmp_path, root, config, github
+):
+    monkeypatch.setattr(assistant.cli, "datetime", Frozen)
+    monkeypatch.setattr(assistant.shutil, "which", lambda name: f"/usr/bin/{name}")
+    answers = {number: make_answer() for number in (20, 21, 22)}
+    monkeypatch.setattr(assistant.subprocess, "run", fake_claude(answers))
+    skipped = in_paired_order([20, 21, 22])[:2]
+    code, _, summary = run_main(
+        monkeypatch,
+        tmp_path,
+        root,
+        github,
+        "evaluate",
+        "--paired",
+        "AAD",
+        "--issues",
+        "1",
+        "--skip",
+        ",".join(map(str, skipped)),
+    )
+    assert code == 0
+    report = tmp_path / "project-paired.md"
+    run = assistant.read_paired(report.with_suffix(".json"))
+    assert (run.arms, run.complete, len(run.samples)) == ("AAD", True, 1)
+    assert run.skipped == tuple(sorted(skipped))
+    assert report.read_text("utf-8").startswith("# Paired replays of the issue")
+    assert summary.startswith("### Paired replays on owner/project\n\n- Replayed 1 ")
+    assert github.writes == []
+
+
+def test_a_paired_report_may_not_take_the_name_of_the_file_of_its_run(
+    monkeypatch, tmp_path, root, github, capsys
+):
+    monkeypatch.setattr(assistant.shutil, "which", lambda name: f"/usr/bin/{name}")
+    data = (tmp_path / "run.JSON").resolve()
+    code, _, _ = run_main(
+        monkeypatch,
+        tmp_path,
+        root,
+        github,
+        "evaluate",
+        "--paired",
+        "AD",
+        "--report",
+        str(data),
+    )
+    assert code == 1
+    assert (
+        f"The report {data} of a paired run must not end in .json: the file of the "
+        "run takes that name next to it."
+    ) in " ".join(capsys.readouterr().out.split())
+    assert github.writes == []
+
+
+def test_the_evaluate_command_takes_skip_only_with_paired(
+    monkeypatch, tmp_path, root, github, capsys
+):
+    monkeypatch.setattr(assistant.shutil, "which", lambda name: f"/usr/bin/{name}")
+    code, _, _ = run_main(
+        monkeypatch, tmp_path, root, github, "evaluate", "--skip", "20"
+    )
+    assert code == 1
+    assert "--skip leaves issues out of a paired run: add --paired." in (
+        capsys.readouterr().out
+    )
+    assert assistant.issue_numbers("") == ()
+    assert assistant.issue_numbers("12,7") == (12, 7)
+    for wrong in ("12,", "a", "1 2", "12345678901"):
+        with pytest.raises(assistant.cli.argparse.ArgumentTypeError):
+            assistant.issue_numbers(wrong)

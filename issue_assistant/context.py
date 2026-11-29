@@ -7,7 +7,7 @@ import re
 import shutil
 import unicodedata
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -460,6 +460,17 @@ def language_list() -> str:
     )
 
 
+@dataclass
+class ContextCounts:
+    """What write_context counted, for a paired run of `evaluate` (#545): what went
+    from the texts of the issue and from those of the others, as its notices count
+    it, and the reader of its texts, with the renderings that it read."""
+
+    own: Visible = field(default_factory=Visible)
+    elsewhere: Visible = field(default_factory=Visible)
+    reader: TextReader | None = None
+
+
 def write_context(
     github: GitHub,
     number: int,
@@ -468,6 +479,7 @@ def write_context(
     comment_id: int | None = None,
     instruction: str = "",
     reading: str = READING_CLEANED,
+    counted: ContextCounts | None = None,
 ) -> dict[str, str]:
     """Write the files that the task of the engine reads and return the prompts and
     the schema: the task, which the rules of rules.md precede as the engine's system
@@ -484,7 +496,7 @@ def write_context(
 
     `reading` is the switch of #521: `rendered` has the texts of a task of an issue
     read from GitHub's renderings (write_issue_files); a discussion is read on
-    `cleaned` in this step.
+    `cleaned` in this step. `counted`, if given, gets what the notices count.
     """
     if mode not in MODES:
         raise AssistantError(f"Unknown mode {mode}.")
@@ -506,7 +518,8 @@ def write_context(
     # anyone could plant instructions for later issues. They go after the HTML
     # comments, as in rendered_text, so that the engine reads no text that GitHub
     # hides.
-    own, elsewhere = Visible(), Visible()
+    counted = counted or ContextCounts()
+    own, elsewhere = counted.own, counted.elsewhere
     if mode in DISCUSSION_MODES:
         # The discussion and what an analysis reads of the repository; no labels,
         # which a discussion doesn't get.
@@ -516,10 +529,11 @@ def write_context(
         others = related_issues(github, issue, mode, config)
         write_related(folder, others, discussions_of(github, issue, config), elsewhere)
     else:
+        counted.reader = TextReader(config.repository, reading)
         write_issue_files(
             github,
             IssueTask(issue, comments, mode, config, comment_id),
-            TextReader(config.repository, reading),
+            counted.reader,
             own,
             elsewhere,
         )
