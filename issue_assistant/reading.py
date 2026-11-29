@@ -20,7 +20,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any
 
-from .converter import DEEPEST, TAKEN_OUT, WIDEST, markdown_of
+from .converter import DEEPEST, TAKEN_OUT, WIDEST, Converted, markdown_of
 from .errors import AssistantError
 from .github import GitHub
 from .issues import collapsed
@@ -222,6 +222,9 @@ class LeftOut:
 # text that is never asked for, a comment that GitHub shows collapsed or an empty
 # text.
 Read = str | LeftOut | None
+# What the rendering of a text shows of addresses for the attachments
+# (Converted.shown), a text left out, or None for its cleaned source.
+Shown = tuple[tuple[str, bool], ...] | LeftOut | None
 
 
 class LeftOutTask(AssistantError):
@@ -249,7 +252,7 @@ class TextReader:
     reading: str = READING_CLEANED
     limits: Limits = CONTEXT_RENDERING_LIMITS
     renderings: Renderings | None = None
-    converted: dict[tuple[RenderingKey, bool], str] = field(default_factory=dict)
+    converted: dict[tuple[RenderingKey, bool], Converted] = field(default_factory=dict)
     taken: TakenOut = field(default_factory=TakenOut)
 
     def read(self, github: GitHub, texts: list[Text]) -> None:
@@ -284,11 +287,13 @@ class TextReader:
             ((text, reasons[text.key]) for text in texts if text.key in reasons), None
         )
 
-    def markdown(self, key: RenderingKey, source: str, notes: bool = True) -> Read:
-        """The converter's Markdown of the rendering of a text, once for each key; a
-        LeftOut for a text that was asked for and has no rendering; None for its
-        cleaned source. With `notes` False, as `as_shown` reads, each note is a
-        space."""
+    def conversion(
+        self, key: RenderingKey, source: str, notes: bool = True
+    ) -> Converted | LeftOut | None:
+        """The converter's reading of the rendering of a text, once for each key, so
+        that its Markdown and its links come from one conversion; a LeftOut for a
+        text that was asked for and has no rendering; None for its cleaned source.
+        With `notes` False, as `as_shown` reads, each note is a space."""
         renderings = self.renderings
         html = renderings.html.get(key) if renderings else None
         if html is None:
@@ -296,11 +301,26 @@ class TextReader:
             return None if reason is None else LeftOut(reason)
         if (key, notes) not in self.converted:
             converted = markdown_of(canonical_pictures(html), source, notes)
-            self.converted[(key, notes)] = converted.text
+            self.converted[(key, notes)] = converted
             # With and without its notes, a text takes out the same: it counts once.
             if (key, not notes) not in self.converted:
                 self.taken.add(converted.counts)
         return self.converted[(key, notes)]
+
+    def markdown(self, key: RenderingKey, source: str, notes: bool = True) -> Read:
+        """The converter's Markdown of the rendering of a text (conversion)."""
+        converted = self.conversion(key, source, notes)
+        return converted.text if isinstance(converted, Converted) else converted
+
+    def shown(self, item: dict[str, Any], number: int = 0) -> Shown:
+        """What the rendering of the issue `item`, or with `number` of its comment
+        `item`, shows of addresses for the attachments (Converted.shown)."""
+        if number:
+            key = (self.repository, COMMENT, number, comment_id(item))
+        else:
+            key = (self.repository, ISSUE, item["number"], "")
+        converted = self.conversion(key, body_of(item))
+        return converted.shown if isinstance(converted, Converted) else converted
 
     def issue(
         self, item: dict[str, Any], repository: str = "", notes: bool = True

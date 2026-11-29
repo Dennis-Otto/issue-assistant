@@ -962,6 +962,15 @@ CONVERTER_TEXTS = {
     "the input that failed Fuzzing by chance": [("<", 76_180), FUZZED_END],
     "rows of a table without a table": [("<tr><td>b</td><td>c</td></tr>", 4_519)],
     "paragraphs without an end": [("<p>x", assistant.MAX_TEXT // 2)],
+    # What the attachments of a rendering read (#585): autolinks that a comment of
+    # the source cuts, as GitHub's renderer writes them.
+    "autolinks cut by comments": [
+        (
+            '<p dir="auto">See <a href="https://github.com/user-attachments/files/1/'
+            'a">https://github.com/user-attachments/files/1/a</a>.log</p>\n',
+            1_000,
+        )
+    ],
 }
 
 
@@ -1185,3 +1194,83 @@ def test_a_fence_names_only_a_language_that_github_highlights_or_lists(
     result = converted(html)
     assert result.text == markdown
     assert dict(result.counts["hidden"]) == hidden
+
+
+SHOWN_LOG = "https://github.com/user-attachments/files/1/log.txt"
+PAST_THE_CUT = "https://github.com/user-attachments/files/1/cut.log"
+
+
+def test_what_the_page_shows_of_addresses_comes_in_its_order():
+    """Each link and picture that the page links as the source holds it, and the
+    text of each code span and fence outside a link, for the attachments; a link
+    whose `href` the source doesn't hold gives nothing, nor does code in a link."""
+    picture = (
+        "https://github.com/user-attachments/assets/"
+        "0f3a8c2e-1111-4222-8333-444455556666"
+    )
+    html = (
+        f'<p><a href="{SHOWN_LOG}">{SHOWN_LOG}</a>.log <img src="{picture}" alt="x"> '
+        f'<a href="https://example.com/a">{SHOWN_LOG}</a> '
+        f'<a href="https://example.com/b"><code>{PAST_THE_CUT}</code></a> '
+        f"<code>see {SHOWN_LOG}</code></p><pre><code>{SHOWN_LOG}\n</code></pre>"
+        f"<table><tr><td><code>{SHOWN_LOG}</code></td></tr></table>"
+    )
+    source = (
+        f"{SHOWN_LOG}<!-- -->.log ![x]({picture}) "
+        f"[{SHOWN_LOG}](https://example.com/&#97;) "
+        f"[`{PAST_THE_CUT}`](https://example.com/b) `see {SHOWN_LOG}`"
+    )
+    assert converted(html, source).shown == (
+        (SHOWN_LOG, True),
+        (picture, True),
+        ("https://example.com/b", True),
+        (f"see {SHOWN_LOG}", False),
+        (SHOWN_LOG, False),
+        (SHOWN_LOG, False),
+    )
+
+
+def test_past_the_cut_no_address_is_shown_for_the_attachments():
+    """The AI reads no text past the cut, and no link, picture or code there counts
+    as an attachment, though GitHub shows it."""
+    html = (
+        f'<p><a href="{SHOWN_LOG}">{SHOWN_LOG}</a> <code>{SHOWN_LOG}</code></p>'
+        f"<p>{'x' * assistant.LONGEST}</p>"
+        f'<p><a href="{PAST_THE_CUT}">log</a> <img src="{PAST_THE_CUT}"> '
+        f"<code>{PAST_THE_CUT}</code></p><pre><code>{PAST_THE_CUT}</code></pre>"
+    )
+    result = converted(html, f"{SHOWN_LOG} [log]({PAST_THE_CUT})")
+    assert result.shown == ((SHOWN_LOG, True), (SHOWN_LOG, False))
+
+
+def test_code_that_the_cut_crosses_shows_only_what_was_written_whole():
+    """Of a fence that the cut crosses, only its lines before the cut show
+    addresses, never the line that it cuts, whose address the AI reads cut; of a
+    paragraph, only its rows before the cut, never the code span that it cuts."""
+    rows = "x\n" * ((assistant.LONGEST - len(SHOWN_LOG)) // 2 - 10)
+    html = f"<pre><code>{SHOWN_LOG}\n{rows}{PAST_THE_CUT}\n</code></pre>"
+    result = converted(html)
+    cut_row = result.text.split("\n")[-2]
+    assert PAST_THE_CUT.startswith(cut_row) and cut_row != PAST_THE_CUT
+    ((code, whole),) = result.shown
+    assert not whole and SHOWN_LOG in code and "cut" not in code
+    span = "y " * (assistant.LONGEST // 2 + 10)
+    html = f"<p><code>{SHOWN_LOG}</code><br>\n<code>{span}{PAST_THE_CUT}</code></p>"
+    result = converted(html)
+    assert result.text.endswith(assistant.CUT_NOTE)
+    assert result.shown == ((SHOWN_LOG, False),)
+
+
+def test_a_table_that_the_cut_crosses_shows_no_address():
+    """A table that the cut crosses shows no address, as a part of a cell that the
+    cut ends can't be told from a whole one."""
+    cells = "".join(
+        f"<tr><td><code>{SHOWN_LOG}</code></td><td>{'x' * 1000}</td></tr>"
+        for _ in range(assistant.LONGEST // 1000)
+    )
+    result = converted(f"<p><code>{SHOWN_LOG}</code></p><table>{cells}</table>")
+    assert result.text.endswith(assistant.CUT_NOTE)
+    assert result.shown == ((SHOWN_LOG, False),)
+    # A table before the cut shows its cells' code.
+    small = f"<table><tr><td><code>{SHOWN_LOG}</code></td></tr></table>"
+    assert converted(small).shown == ((SHOWN_LOG, False),)

@@ -54,7 +54,7 @@ from .reading import (
     CLEANED_READER,
     READING_CLEANED,
     LeftOut,
-    Read,
+    Shown,
     TextReader,
     issue_texts,
 )
@@ -937,12 +937,30 @@ class ShownTags:
         return ""
 
 
-def source_or(markdown: Read, item: dict[str, Any]) -> str:
-    """The converter's text of a rendering, the item's source without one, or
-    nothing for a text left out, whose links give no attachment."""
-    if isinstance(markdown, LeftOut):
-        return ""
-    return text_of(item) if markdown is None else markdown
+def code_addresses(code: str) -> list[tuple[str, bool]]:
+    """Each address that code shows as text, from its `https://` to the first of
+    LINK_END, as Addresses reads code of the source."""
+    found, start = [], code.find("https://")
+    while start >= 0:
+        found.append((code[start : run(CODE_RUN, code, start)], False))
+        start = code.find("https://", start + len("https://"))
+    return found
+
+
+def links_of(shown: Shown, item: dict[str, Any]) -> list[tuple[str, bool]]:
+    """The addresses that the rendering of a text shows (Converted.shown): each
+    `href` and `src` whole, and each address of its code by its start; nothing for
+    a text left out; those that shown_links finds in the item's source without a
+    rendering."""
+    if shown is None:
+        return shown_links(text_of(item))
+    if isinstance(shown, LeftOut):
+        return []
+    return [
+        pair
+        for text, whole in shown
+        for pair in ([(text, True)] if whole else code_addresses(text))
+    ]
 
 
 def attachments_of(
@@ -958,21 +976,23 @@ def attachments_of(
     counts only as the page links it, or as code shows it (shown_links), and only
     in characters that a link holds as they are written.
 
-    On the reading `rendered`, the converter's text of a rendering decides which
-    links are shown; it holds an address only as the source writes it, so an
-    uploaded picture keeps the address github.com/user-attachments/assets/<uuid>.
-    A text that it leaves out gives no attachment."""
+    On the reading `rendered`, the rendering decides, never the converter's
+    Markdown, which joins the text of a link with the text after it: each `href`
+    and `src` that the converter keeps, as the source holds it, so that an uploaded
+    picture keeps the address github.com/user-attachments/assets/<uuid>, and what
+    code outside a link shows (Converted.shown). Text that an HTML block shows
+    counts as none there. A text that it leaves out gives no attachment."""
     links = re.compile(file_link(repository) + "|" + IMAGE_LINK.pattern)
     reporter = login(issue.get("user"))
     number = issue["number"]
-    texts = [(0, source_or(reader.issue(issue), issue))] + [
-        (index, source_or(reader.comment(number, comment), comment))
+    texts = [(0, links_of(reader.shown(issue), issue))] + [
+        (index, links_of(reader.shown(comment, number), comment))
         for index, comment in enumerate(comments, start=1)
         if login(comment.get("user")) == reporter and not collapsed(comment)
     ]
     found: dict[str, Attachment] = {}
-    for index, text in texts:
-        for address, whole in shown_links(text):
+    for index, shown in texts:
+        for address, whole in shown:
             match = links.fullmatch(address) if whole else links.match(address)
             if match and LINKED_AS_WRITTEN.fullmatch(match[0]):
                 found.setdefault(match[0], Attachment(match[0], index))

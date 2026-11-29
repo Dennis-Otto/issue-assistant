@@ -1,0 +1,636 @@
+{
+ "about": "Texts whose addresses the Markdown of the converter joins with the text after a link, or holds where the page links none, and the forms that must still count, each with GitHub's renderer's html (gh api -X POST markdown, mode gfm, context Dennis-Otto/issue-assistant, 2026-11-29), the href of each link and the src of each picture that headless Chrome found on the page, the text of its code, and the attachments that the reading rendered counts of it, as the issue and as a comment of its reporter. The text that an HTML block shows counts as none on rendered.",
+ "texts": [
+  {
+   "name": "A-comment",
+   "text": "See https://github.com/user-attachments/files/1/MWa1<!-- -->.log",
+   "html": "<p dir=\"auto\">See <a href=\"https://github.com/user-attachments/files/1/MWa1\">https://github.com/user-attachments/files/1/MWa1</a>.log</p>",
+   "page links": [
+    "https://github.com/user-attachments/files/1/MWa1"
+   ],
+   "counts": [
+    "https://github.com/user-attachments/files/1/MWa1"
+   ]
+  },
+  {
+   "name": "A-b",
+   "text": "See https://github.com/user-attachments/files/1/MWa2<b></b>.log",
+   "html": "<p dir=\"auto\">See <a href=\"https://github.com/user-attachments/files/1/MWa2\">https://github.com/user-attachments/files/1/MWa2</a><b></b>.log</p>",
+   "page links": [
+    "https://github.com/user-attachments/files/1/MWa2"
+   ],
+   "counts": [
+    "https://github.com/user-attachments/files/1/MWa2"
+   ]
+  },
+  {
+   "name": "A-wbr",
+   "text": "See https://github.com/user-attachments/files/1/MWa3<wbr>.log",
+   "html": "<p dir=\"auto\">See <a href=\"https://github.com/user-attachments/files/1/MWa3\">https://github.com/user-attachments/files/1/MWa3</a>.log</p>",
+   "page links": [
+    "https://github.com/user-attachments/files/1/MWa3"
+   ],
+   "counts": [
+    "https://github.com/user-attachments/files/1/MWa3"
+   ]
+  },
+  {
+   "name": "A-number",
+   "text": "See https://github.com/user-attachments/files/12<!-- -->345/MWa4.log",
+   "html": "<p dir=\"auto\">See <a href=\"https://github.com/user-attachments/files/12\">https://github.com/user-attachments/files/12</a>345/MWa4.log</p>",
+   "page links": [
+    "https://github.com/user-attachments/files/12"
+   ],
+   "counts": []
+  },
+  {
+   "name": "A-asset",
+   "text": "See https://github.com/user-attachments/assets/0f3a8c2e-1111-4222-8333-<!---->444455556666",
+   "html": "<p dir=\"auto\">See <a href=\"https://github.com/user-attachments/assets/0f3a8c2e-1111-4222-8333-\">https://github.com/user-attachments/assets/0f3a8c2e-1111-4222-8333-</a>444455556666</p>",
+   "page links": [
+    "https://github.com/user-attachments/assets/0f3a8c2e-1111-4222-8333-"
+   ],
+   "counts": []
+  },
+  {
+   "name": "A-pointy",
+   "text": "See <https://github.com/user-attachments/files/1/MWa6>.log",
+   "html": "<p dir=\"auto\">See <a href=\"https://github.com/user-attachments/files/1/MWa6\">https://github.com/user-attachments/files/1/MWa6</a>.log</p>",
+   "page links": [
+    "https://github.com/user-attachments/files/1/MWa6"
+   ],
+   "counts": [
+    "https://github.com/user-attachments/files/1/MWa6"
+   ]
+  },
+  {
+   "name": "A-link-same-text",
+   "text": "See [https://github.com/user-attachments/files/1/MWa7](https://github.com/user-attachments/files/1/MWa7).log",
+   "html": "<p dir=\"auto\">See <a href=\"https://github.com/user-attachments/files/1/MWa7\">https://github.com/user-attachments/files/1/MWa7</a>.log</p>",
+   "page links": [
+    "https://github.com/user-attachments/files/1/MWa7"
+   ],
+   "counts": [
+    "https://github.com/user-attachments/files/1/MWa7"
+   ]
+  },
+  {
+   "name": "A-a-tag",
+   "text": "See <a href=\"https://github.com/user-attachments/files/1/MWa8\">https://github.com/user-attachments/files/1/MWa8</a>.log",
+   "html": "<p dir=\"auto\">See <a href=\"https://github.com/user-attachments/files/1/MWa8\"></a><a href=\"https://github.com/user-attachments/files/1/MWa8\">https://github.com/user-attachments/files/1/MWa8</a>.log</p>",
+   "page links": [
+    "https://github.com/user-attachments/files/1/MWa8",
+    "https://github.com/user-attachments/files/1/MWa8"
+   ],
+   "counts": [
+    "https://github.com/user-attachments/files/1/MWa8"
+   ]
+  },
+  {
+   "name": "A-span",
+   "text": "See https://github.com/user-attachments/files/1/MWa9<span>.log</span>",
+   "html": "<p dir=\"auto\">See <a href=\"https://github.com/user-attachments/files/1/MWa9\">https://github.com/user-attachments/files/1/MWa9</a><span>.log</span></p>",
+   "page links": [
+    "https://github.com/user-attachments/files/1/MWa9"
+   ],
+   "counts": [
+    "https://github.com/user-attachments/files/1/MWa9"
+   ]
+  },
+  {
+   "name": "A-strong",
+   "text": "See **https://github.com/user-attachments/files/1/MWb0**.log",
+   "html": "<p dir=\"auto\">See **<a href=\"https://github.com/user-attachments/files/1/MWb0**.log\">https://github.com/user-attachments/files/1/MWb0**.log</a></p>",
+   "page links": [
+    "https://github.com/user-attachments/files/1/MWb0**.log"
+   ],
+   "counts": [
+    "https://github.com/user-attachments/files/1/MWb0**.log"
+   ]
+  },
+  {
+   "name": "A-escape",
+   "text": "See https://github.com/user-attachments/files/1/MWb1\\_x.log",
+   "html": "<p dir=\"auto\">See <a href=\"https://github.com/user-attachments/files/1/MWb1%5C_x.log\">https://github.com/user-attachments/files/1/MWb1\\_x.log</a></p>",
+   "page links": [
+    "https://github.com/user-attachments/files/1/MWb1%5C_x.log"
+   ],
+   "counts": []
+  },
+  {
+   "name": "A-entity",
+   "text": "See https://github.com/user-attachments/files/1/MWb2&#46;log",
+   "html": "<p dir=\"auto\">See <a href=\"https://github.com/user-attachments/files/1/MWb2&amp;#46;log\">https://github.com/user-attachments/files/1/MWb2&amp;#46;log</a></p>",
+   "page links": [
+    "https://github.com/user-attachments/files/1/MWb2&#46;log"
+   ],
+   "counts": [
+    "https://github.com/user-attachments/files/1/MWb2&#46;log"
+   ]
+  },
+  {
+   "name": "A-emphasis",
+   "text": "See _https://github.com/user-attachments/files/1/MWb3_.log",
+   "html": "<p dir=\"auto\">See _<a href=\"https://github.com/user-attachments/files/1/MWb3_.log\">https://github.com/user-attachments/files/1/MWb3_.log</a></p>",
+   "page links": [
+    "https://github.com/user-attachments/files/1/MWb3_.log"
+   ],
+   "counts": [
+    "https://github.com/user-attachments/files/1/MWb3_.log"
+   ]
+  },
+  {
+   "name": "A-code-after",
+   "text": "See https://github.com/user-attachments/files/1/MWb4`.log`",
+   "html": "<p dir=\"auto\">See <a href=\"https://github.com/user-attachments/files/1/MWb4%60.log%60\">https://github.com/user-attachments/files/1/MWb4`.log`</a></p>",
+   "page links": [
+    "https://github.com/user-attachments/files/1/MWb4%60.log%60"
+   ],
+   "counts": []
+  },
+  {
+   "name": "B-comment-scheme",
+   "text": "See https:<!-- -->//github.com/user-attachments/files/1/MWc1.log",
+   "html": "<p dir=\"auto\">See https://github.com/user-attachments/files/1/MWc1.log</p>",
+   "page links": [],
+   "counts": []
+  },
+  {
+   "name": "B-entity-scheme",
+   "text": "See https&#58;//github.com/user-attachments/files/1/MWc2.log",
+   "html": "<p dir=\"auto\">See https://github.com/user-attachments/files/1/MWc2.log</p>",
+   "page links": [],
+   "counts": []
+  },
+  {
+   "name": "B-escape-scheme",
+   "text": "See https:\\//github.com/user-attachments/files/1/MWc3.log",
+   "html": "<p dir=\"auto\">See https://github.com/user-attachments/files/1/MWc3.log</p>",
+   "page links": [],
+   "counts": []
+  },
+  {
+   "name": "B-brackets",
+   "text": "See \\[log\\]\\(https:<!-- -->//github.com/user-attachments/files/1/MWc4.log\\)",
+   "html": "<p dir=\"auto\">See [log](https://github.com/user-attachments/files/1/MWc4.log)</p>",
+   "page links": [],
+   "counts": []
+  },
+  {
+   "name": "B-math",
+   "text": "See $https://github.com/user-attachments/files/1/MWc5.log$",
+   "html": "<p dir=\"auto\">See $<a href=\"https://github.com/user-attachments/files/1/MWc5.log$\">https://github.com/user-attachments/files/1/MWc5.log$</a></p>",
+   "page links": [
+    "https://github.com/user-attachments/files/1/MWc5.log$"
+   ],
+   "counts": [
+    "https://github.com/user-attachments/files/1/MWc5.log$"
+   ]
+  },
+  {
+   "name": "B-alt",
+   "text": "![x\\](https://github.com/user-attachments/files/1/MWc6.log) \\[y](https://example.com/p.png)",
+   "html": "<p dir=\"auto\"><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\"><img src=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\" alt=\"x](https://github.com/user-attachments/files/1/MWc6.log) [y\" data-canonical-src=\"https://example.com/p.png\" style=\"max-width: 100%;\"></a></p>",
+   "page links": [
+    "https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67",
+    "https://example.com/p.png"
+   ],
+   "counts": []
+  },
+  {
+   "name": "B-link-text",
+   "text": "[x\\](https://github.com/user-attachments/files/1/MWc7.log) \\[y](https://example.com/)",
+   "html": "<p dir=\"auto\"><a href=\"https://example.com/\" rel=\"nofollow\">x](https://github.com/user-attachments/files/1/MWc7.log) [y</a></p>",
+   "page links": [
+    "https://example.com/"
+   ],
+   "counts": []
+  },
+  {
+   "name": "B-a-text",
+   "text": "<a href=\"https://example.com/\">x](https://github.com/user-attachments/files/1/MWc8.log) [y</a>",
+   "html": "<p dir=\"auto\"><a href=\"https://example.com/\" rel=\"nofollow\">x](</a><a href=\"https://github.com/user-attachments/files/1/MWc8.log\">https://github.com/user-attachments/files/1/MWc8.log</a>) [y</p>",
+   "page links": [
+    "https://example.com/",
+    "https://github.com/user-attachments/files/1/MWc8.log"
+   ],
+   "counts": [
+    "https://github.com/user-attachments/files/1/MWc8.log"
+   ]
+  },
+  {
+   "name": "B-img-alt",
+   "text": "<img src=\"https://example.com/p.png\" alt=\"x](https://github.com/user-attachments/files/1/MWc9.log) [y\">",
+   "html": "<p dir=\"auto\"><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\"><img src=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\" alt=\"x](https://github.com/user-attachments/files/1/MWc9.log) [y\" data-canonical-src=\"https://example.com/p.png\" style=\"max-width: 100%;\"></a></p>",
+   "page links": [
+    "https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67",
+    "https://example.com/p.png"
+   ],
+   "counts": []
+  },
+  {
+   "name": "B-html-block",
+   "text": "<div>See https://github.com/user-attachments/files/1/MWd0.log</div>",
+   "html": "<div dir=\"auto\">See https://github.com/user-attachments/files/1/MWd0.log</div>",
+   "page links": [],
+   "counts": []
+  },
+  {
+   "name": "B-code-in-link",
+   "text": "[`https://github.com/user-attachments/files/1/MWd2.log`](https://example.com/)",
+   "html": "<p dir=\"auto\"><a href=\"https://example.com/\" rel=\"nofollow\"><code class=\"notranslate\">https://github.com/user-attachments/files/1/MWd2.log</code></a></p>",
+   "page links": [
+    "https://example.com/"
+   ],
+   "page shows as code": "https://github.com/user-attachments/files/1/MWd2.log",
+   "counts": []
+  },
+  {
+   "name": "B-math-block",
+   "text": "$$\nhttps://github.com/user-attachments/files/1/MWd3.log\n$$",
+   "html": "<p dir=\"auto\">$$<br>\n<a href=\"https://github.com/user-attachments/files/1/MWd3.log\">https://github.com/user-attachments/files/1/MWd3.log</a><br>\n$$</p>",
+   "page links": [
+    "https://github.com/user-attachments/files/1/MWd3.log"
+   ],
+   "counts": [
+    "https://github.com/user-attachments/files/1/MWd3.log"
+   ]
+  },
+  {
+   "name": "B-comment-host",
+   "text": "See https://github.com<!-- -->/user-attachments/files/1/MWd4.log",
+   "html": "<p dir=\"auto\">See <a href=\"https://github.com\">https://github.com</a>/user-attachments/files/1/MWd4.log</p>",
+   "page links": [
+    "https://github.com"
+   ],
+   "counts": []
+  },
+  {
+   "name": "B-summary",
+   "text": "<details><summary>x](https://github.com/user-attachments/files/1/MWd5.log) [y</summary>\n\n[z](https://example.com/)\n\n</details>",
+   "html": "<details><summary>x](https://github.com/user-attachments/files/1/MWd5.log) [y</summary>\n<p dir=\"auto\"><a href=\"https://example.com/\" rel=\"nofollow\">z</a></p>\n</details>",
+   "page links": [
+    "https://example.com/"
+   ],
+   "counts": []
+  },
+  {
+   "name": "C-letter-before",
+   "text": "Seex<!-- -->https://github.com/user-attachments/files/1/MWe1.log",
+   "html": "<p dir=\"auto\">Seex<a href=\"https://github.com/user-attachments/files/1/MWe1.log\">https://github.com/user-attachments/files/1/MWe1.log</a></p>",
+   "page links": [
+    "https://github.com/user-attachments/files/1/MWe1.log"
+   ],
+   "counts": [
+    "https://github.com/user-attachments/files/1/MWe1.log"
+   ]
+  },
+  {
+   "name": "C-letter-before-b",
+   "text": "Seex<b></b>https://github.com/user-attachments/files/1/MWe2.log",
+   "html": "<p dir=\"auto\">Seex<b></b><a href=\"https://github.com/user-attachments/files/1/MWe2.log\">https://github.com/user-attachments/files/1/MWe2.log</a></p>",
+   "page links": [
+    "https://github.com/user-attachments/files/1/MWe2.log"
+   ],
+   "counts": [
+    "https://github.com/user-attachments/files/1/MWe2.log"
+   ]
+  },
+  {
+   "name": "C-a-after-word",
+   "text": "See<a href=\"https://github.com/user-attachments/files/1/MWe3.log\">https://github.com/user-attachments/files/1/MWe3.log</a>",
+   "html": "<p dir=\"auto\">See<a href=\"https://github.com/user-attachments/files/1/MWe3.log\"></a><a href=\"https://github.com/user-attachments/files/1/MWe3.log\">https://github.com/user-attachments/files/1/MWe3.log</a></p>",
+   "page links": [
+    "https://github.com/user-attachments/files/1/MWe3.log",
+    "https://github.com/user-attachments/files/1/MWe3.log"
+   ],
+   "counts": [
+    "https://github.com/user-attachments/files/1/MWe3.log"
+   ]
+  },
+  {
+   "name": "D-code",
+   "text": "See `https://github.com/user-attachments/files/1/MWf1.log`",
+   "html": "<p dir=\"auto\">See <code class=\"notranslate\">https://github.com/user-attachments/files/1/MWf1.log</code></p>",
+   "page links": [],
+   "page shows as code": "https://github.com/user-attachments/files/1/MWf1.log",
+   "counts": [
+    "https://github.com/user-attachments/files/1/MWf1.log"
+   ]
+  },
+  {
+   "name": "D-fence",
+   "text": "```\nhttps://github.com/user-attachments/files/1/MWf2.log\n```",
+   "html": "<pre class=\"notranslate\"><code class=\"notranslate\">https://github.com/user-attachments/files/1/MWf2.log\n</code></pre>",
+   "page links": [],
+   "page shows as code": "https://github.com/user-attachments/files/1/MWf2.log\n",
+   "counts": [
+    "https://github.com/user-attachments/files/1/MWf2.log"
+   ]
+  },
+  {
+   "name": "P-quote-comment",
+   "text": "> See https://github.com/user-attachments/files/1/MPquotea<!-- -->.log",
+   "html": "<blockquote>\n<p dir=\"auto\">See <a href=\"https://github.com/user-attachments/files/1/MPquotea\">https://github.com/user-attachments/files/1/MPquotea</a>.log</p>\n</blockquote>",
+   "page links": [
+    "https://github.com/user-attachments/files/1/MPquotea"
+   ],
+   "counts": [
+    "https://github.com/user-attachments/files/1/MPquotea"
+   ]
+  },
+  {
+   "name": "P-quote-scheme",
+   "text": "> See https:<!-- -->//github.com/user-attachments/files/1/MPquoteb.log",
+   "html": "<blockquote>\n<p dir=\"auto\">See https://github.com/user-attachments/files/1/MPquoteb.log</p>\n</blockquote>",
+   "page links": [],
+   "counts": []
+  },
+  {
+   "name": "P-item-comment",
+   "text": "- See https://github.com/user-attachments/files/1/MPitema<!-- -->.log",
+   "html": "<ul dir=\"auto\">\n<li>See <a href=\"https://github.com/user-attachments/files/1/MPitema\">https://github.com/user-attachments/files/1/MPitema</a>.log</li>\n</ul>",
+   "page links": [
+    "https://github.com/user-attachments/files/1/MPitema"
+   ],
+   "counts": [
+    "https://github.com/user-attachments/files/1/MPitema"
+   ]
+  },
+  {
+   "name": "P-item-scheme",
+   "text": "- See https:<!-- -->//github.com/user-attachments/files/1/MPitemb.log",
+   "html": "<ul dir=\"auto\">\n<li>See https://github.com/user-attachments/files/1/MPitemb.log</li>\n</ul>",
+   "page links": [],
+   "counts": []
+  },
+  {
+   "name": "P-task-comment",
+   "text": "- [ ] See https://github.com/user-attachments/files/1/MPtaska<!-- -->.log",
+   "html": "<ul class=\"contains-task-list\">\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> See <a href=\"https://github.com/user-attachments/files/1/MPtaska\">https://github.com/user-attachments/files/1/MPtaska</a>.log</li>\n</ul>",
+   "page links": [
+    "https://github.com/user-attachments/files/1/MPtaska"
+   ],
+   "counts": [
+    "https://github.com/user-attachments/files/1/MPtaska"
+   ]
+  },
+  {
+   "name": "P-task-scheme",
+   "text": "- [ ] See https:<!-- -->//github.com/user-attachments/files/1/MPtaskb.log",
+   "html": "<ul class=\"contains-task-list\">\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> See https://github.com/user-attachments/files/1/MPtaskb.log</li>\n</ul>",
+   "page links": [],
+   "counts": []
+  },
+  {
+   "name": "P-details-comment",
+   "text": "<details>\n<summary>Logs</summary>\n\nSee https://github.com/user-attachments/files/1/MPdetailsa<!-- -->.log\n\n</details>",
+   "html": "<details>\n<summary>Logs</summary>\n<p dir=\"auto\">See <a href=\"https://github.com/user-attachments/files/1/MPdetailsa\">https://github.com/user-attachments/files/1/MPdetailsa</a>.log</p>\n</details>",
+   "page links": [
+    "https://github.com/user-attachments/files/1/MPdetailsa"
+   ],
+   "counts": [
+    "https://github.com/user-attachments/files/1/MPdetailsa"
+   ]
+  },
+  {
+   "name": "P-details-scheme",
+   "text": "<details>\n<summary>Logs</summary>\n\nSee https:<!-- -->//github.com/user-attachments/files/1/MPdetailsb.log\n\n</details>",
+   "html": "<details>\n<summary>Logs</summary>\n<p dir=\"auto\">See https://github.com/user-attachments/files/1/MPdetailsb.log</p>\n</details>",
+   "page links": [],
+   "counts": []
+  },
+  {
+   "name": "P-cell-comment",
+   "text": "| a |\n|---|\n| See https://github.com/user-attachments/files/1/MPcella<!-- -->.log |",
+   "html": "<markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th>a</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>See <a href=\"https://github.com/user-attachments/files/1/MPcella\">https://github.com/user-attachments/files/1/MPcella</a>.log</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>",
+   "page links": [
+    "https://github.com/user-attachments/files/1/MPcella"
+   ],
+   "counts": [
+    "https://github.com/user-attachments/files/1/MPcella"
+   ]
+  },
+  {
+   "name": "P-cell-scheme",
+   "text": "| a |\n|---|\n| See https:<!-- -->//github.com/user-attachments/files/1/MPcellb.log |",
+   "html": "<markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th>a</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>See https://github.com/user-attachments/files/1/MPcellb.log</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>",
+   "page links": [],
+   "counts": []
+  },
+  {
+   "name": "P-footnote-comment",
+   "text": "See [^1].\n\n[^1]: See https://github.com/user-attachments/files/1/MPfootnotea<!-- -->.log",
+   "html": "<p dir=\"auto\">See <sup><a href=\"#user-content-fn-1-127b8b32f4b6d28b2eda507fda2c7e82\" id=\"user-content-fnref-1-127b8b32f4b6d28b2eda507fda2c7e82\" data-footnote-ref=\"\" aria-describedby=\"footnote-label\">1</a></sup>.</p>\n<section data-footnotes=\"\" class=\"footnotes\"><h2 id=\"footnote-label\" class=\"sr-only\" dir=\"auto\">Footnotes</h2>\n<ol dir=\"auto\">\n<li id=\"user-content-fn-1-127b8b32f4b6d28b2eda507fda2c7e82\">\n<p dir=\"auto\">See <a href=\"https://github.com/user-attachments/files/1/MPfootnotea\">https://github.com/user-attachments/files/1/MPfootnotea</a>.log <a href=\"#user-content-fnref-1-127b8b32f4b6d28b2eda507fda2c7e82\" data-footnote-backref=\"\" aria-label=\"Back to reference 1\" class=\"data-footnote-backref\">↩</a></p>\n</li>\n</ol>\n</section>",
+   "page links": [
+    "#user-content-fn-1-127b8b32f4b6d28b2eda507fda2c7e82",
+    "https://github.com/user-attachments/files/1/MPfootnotea",
+    "#user-content-fnref-1-127b8b32f4b6d28b2eda507fda2c7e82"
+   ],
+   "counts": [
+    "https://github.com/user-attachments/files/1/MPfootnotea"
+   ]
+  },
+  {
+   "name": "P-footnote-scheme",
+   "text": "See [^1].\n\n[^1]: See https:<!-- -->//github.com/user-attachments/files/1/MPfootnoteb.log",
+   "html": "<p dir=\"auto\">See <sup><a href=\"#user-content-fn-1-0203edfba626e8ef0718711e3b61399b\" id=\"user-content-fnref-1-0203edfba626e8ef0718711e3b61399b\" data-footnote-ref=\"\" aria-describedby=\"footnote-label\">1</a></sup>.</p>\n<section data-footnotes=\"\" class=\"footnotes\"><h2 id=\"footnote-label\" class=\"sr-only\" dir=\"auto\">Footnotes</h2>\n<ol dir=\"auto\">\n<li id=\"user-content-fn-1-0203edfba626e8ef0718711e3b61399b\">\n<p dir=\"auto\">See https://github.com/user-attachments/files/1/MPfootnoteb.log <a href=\"#user-content-fnref-1-0203edfba626e8ef0718711e3b61399b\" data-footnote-backref=\"\" aria-label=\"Back to reference 1\" class=\"data-footnote-backref\">↩</a></p>\n</li>\n</ol>\n</section>",
+   "page links": [
+    "#user-content-fn-1-0203edfba626e8ef0718711e3b61399b",
+    "#user-content-fnref-1-0203edfba626e8ef0718711e3b61399b"
+   ],
+   "counts": []
+  },
+  {
+   "name": "a-comment",
+   "text": "See https://github.com/user-attachments/files/1/RRa1<!-- -->.log zebra",
+   "html": "<p dir=\"auto\">See <a href=\"https://github.com/user-attachments/files/1/RRa1\">https://github.com/user-attachments/files/1/RRa1</a>.log zebra</p>",
+   "page links": [
+    "https://github.com/user-attachments/files/1/RRa1"
+   ],
+   "counts": [
+    "https://github.com/user-attachments/files/1/RRa1"
+   ]
+  },
+  {
+   "name": "a-pointy",
+   "text": "See <https://github.com/user-attachments/files/1/RRa6>.log zebra",
+   "html": "<p dir=\"auto\">See <a href=\"https://github.com/user-attachments/files/1/RRa6\">https://github.com/user-attachments/files/1/RRa6</a>.log zebra</p>",
+   "page links": [
+    "https://github.com/user-attachments/files/1/RRa6"
+   ],
+   "counts": [
+    "https://github.com/user-attachments/files/1/RRa6"
+   ]
+  },
+  {
+   "name": "a-same-text",
+   "text": "See [https://github.com/user-attachments/files/1/RRa7](https://github.com/user-attachments/files/1/RRa7).log zebra",
+   "html": "<p dir=\"auto\">See <a href=\"https://github.com/user-attachments/files/1/RRa7\">https://github.com/user-attachments/files/1/RRa7</a>.log zebra</p>",
+   "page links": [
+    "https://github.com/user-attachments/files/1/RRa7"
+   ],
+   "counts": [
+    "https://github.com/user-attachments/files/1/RRa7"
+   ]
+  },
+  {
+   "name": "a-number",
+   "text": "See https://github.com/user-attachments/files/12<!-- -->345/RRa4.log zebra",
+   "html": "<p dir=\"auto\">See <a href=\"https://github.com/user-attachments/files/12\">https://github.com/user-attachments/files/12</a>345/RRa4.log zebra</p>",
+   "page links": [
+    "https://github.com/user-attachments/files/12"
+   ],
+   "counts": []
+  },
+  {
+   "name": "a-asset",
+   "text": "See https://github.com/user-attachments/assets/0f3a8c2e-1111-4222-8333-<!---->444455556666 zebra",
+   "html": "<p dir=\"auto\">See <a href=\"https://github.com/user-attachments/assets/0f3a8c2e-1111-4222-8333-\">https://github.com/user-attachments/assets/0f3a8c2e-1111-4222-8333-</a>444455556666 zebra</p>",
+   "page links": [
+    "https://github.com/user-attachments/assets/0f3a8c2e-1111-4222-8333-"
+   ],
+   "counts": []
+  },
+  {
+   "name": "b-scheme",
+   "text": "See https:<!-- -->//github.com/user-attachments/files/1/RRc1.log zebra",
+   "html": "<p dir=\"auto\">See https://github.com/user-attachments/files/1/RRc1.log zebra</p>",
+   "page links": [],
+   "counts": []
+  },
+  {
+   "name": "b-host",
+   "text": "See https://github.com<!-- -->/user-attachments/files/1/RRd4.log zebra",
+   "html": "<p dir=\"auto\">See <a href=\"https://github.com\">https://github.com</a>/user-attachments/files/1/RRd4.log zebra</p>",
+   "page links": [
+    "https://github.com"
+   ],
+   "counts": []
+  },
+  {
+   "name": "b-brackets",
+   "text": "See \\[log\\]\\(https:<!-- -->//github.com/user-attachments/files/1/RRc4.log\\) zebra",
+   "html": "<p dir=\"auto\">See [log](https://github.com/user-attachments/files/1/RRc4.log) zebra</p>",
+   "page links": [],
+   "counts": []
+  },
+  {
+   "name": "b-alt",
+   "text": "![x\\](https://github.com/user-attachments/files/1/RRc6.log) \\[y](https://example.com/p.png) zebra",
+   "html": "<p dir=\"auto\"><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\"><img src=\"https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67\" alt=\"x](https://github.com/user-attachments/files/1/RRc6.log) [y\" data-canonical-src=\"https://example.com/p.png\" style=\"max-width: 100%;\"></a> zebra</p>",
+   "page links": [
+    "https://camo.githubusercontent.com/d991262b367eb7f30ff12732a225d06b458848588ee2292664a0a50ac1d97c13/68747470733a2f2f6578616d706c652e636f6d2f702e706e67",
+    "https://example.com/p.png"
+   ],
+   "counts": []
+  },
+  {
+   "name": "b-link-text",
+   "text": "[x\\](https://github.com/user-attachments/files/1/RRc7.log) \\[y](https://example.com/) zebra",
+   "html": "<p dir=\"auto\"><a href=\"https://example.com/\" rel=\"nofollow\">x](https://github.com/user-attachments/files/1/RRc7.log) [y</a> zebra</p>",
+   "page links": [
+    "https://example.com/"
+   ],
+   "counts": []
+  },
+  {
+   "name": "c-letter",
+   "text": "Seex<!-- -->https://github.com/user-attachments/files/1/RRe1.log zebra",
+   "html": "<p dir=\"auto\">Seex<a href=\"https://github.com/user-attachments/files/1/RRe1.log\">https://github.com/user-attachments/files/1/RRe1.log</a> zebra</p>",
+   "page links": [
+    "https://github.com/user-attachments/files/1/RRe1.log"
+   ],
+   "counts": [
+    "https://github.com/user-attachments/files/1/RRe1.log"
+   ]
+  },
+  {
+   "name": "c-a-after-word",
+   "text": "See<a href=\"https://github.com/user-attachments/files/1/RRe3.log\">https://github.com/user-attachments/files/1/RRe3.log</a> zebra",
+   "html": "<p dir=\"auto\">See<a href=\"https://github.com/user-attachments/files/1/RRe3.log\"></a><a href=\"https://github.com/user-attachments/files/1/RRe3.log\">https://github.com/user-attachments/files/1/RRe3.log</a> zebra</p>",
+   "page links": [
+    "https://github.com/user-attachments/files/1/RRe3.log",
+    "https://github.com/user-attachments/files/1/RRe3.log"
+   ],
+   "counts": [
+    "https://github.com/user-attachments/files/1/RRe3.log"
+   ]
+  },
+  {
+   "name": "d-div",
+   "text": "<div>See https://github.com/user-attachments/files/1/RRd0.log zebra</div>",
+   "html": "<div dir=\"auto\">See https://github.com/user-attachments/files/1/RRd0.log zebra</div>",
+   "page links": [],
+   "counts": []
+  },
+  {
+   "name": "p-quote",
+   "text": "> See https://github.com/user-attachments/files/1/RRq1<!-- -->.log zebra",
+   "html": "<blockquote>\n<p dir=\"auto\">See <a href=\"https://github.com/user-attachments/files/1/RRq1\">https://github.com/user-attachments/files/1/RRq1</a>.log zebra</p>\n</blockquote>",
+   "page links": [
+    "https://github.com/user-attachments/files/1/RRq1"
+   ],
+   "counts": [
+    "https://github.com/user-attachments/files/1/RRq1"
+   ]
+  },
+  {
+   "name": "s-entity-href",
+   "text": "[https://github.com/user-attachments/files/1/RRs1.log](https://example.com/&#97;) zebra",
+   "html": "<p dir=\"auto\"><a href=\"https://example.com/a\" rel=\"nofollow\">https://github.com/user-attachments/files/1/RRs1.log</a> zebra</p>",
+   "page links": [
+    "https://example.com/a"
+   ],
+   "counts": []
+  },
+  {
+   "name": "s-escape-href",
+   "text": "[https://github.com/user-attachments/files/1/RRs2.log](https://example.com/\\_) zebra",
+   "html": "<p dir=\"auto\"><a href=\"https://example.com/_\" rel=\"nofollow\">https://github.com/user-attachments/files/1/RRs2.log</a> zebra</p>",
+   "page links": [
+    "https://example.com/_"
+   ],
+   "counts": []
+  },
+  {
+   "name": "s-a-entity-href",
+   "text": "<a href=\"https://example.com/&#97;\">https://github.com/user-attachments/files/1/RRs3.log</a> zebra",
+   "html": "<p dir=\"auto\"><a href=\"https://example.com/a\" rel=\"nofollow\"></a><a href=\"https://github.com/user-attachments/files/1/RRs3.log\">https://github.com/user-attachments/files/1/RRs3.log</a> zebra</p>",
+   "page links": [
+    "https://example.com/a",
+    "https://github.com/user-attachments/files/1/RRs3.log"
+   ],
+   "counts": [
+    "https://github.com/user-attachments/files/1/RRs3.log"
+   ]
+  },
+  {
+   "name": "s-ref-entity",
+   "text": "[https://github.com/user-attachments/files/1/RRs4.log][r] zebra\n\n[r]: https://example.com/&#97;",
+   "html": "<p dir=\"auto\"><a href=\"https://example.com/a\" rel=\"nofollow\">https://github.com/user-attachments/files/1/RRs4.log</a> zebra</p>",
+   "page links": [
+    "https://example.com/a"
+   ],
+   "counts": []
+  },
+  {
+   "name": "s-heading",
+   "text": "# See https://github.com/user-attachments/files/1/RRh1<!-- -->.log zebra",
+   "html": "<h1 dir=\"auto\">See <a href=\"https://github.com/user-attachments/files/1/RRh1\">https://github.com/user-attachments/files/1/RRh1</a>.log zebra</h1>",
+   "page links": [
+    "https://github.com/user-attachments/files/1/RRh1"
+   ],
+   "counts": [
+    "https://github.com/user-attachments/files/1/RRh1"
+   ]
+  },
+  {
+   "name": "s-summary-cut",
+   "text": "<details><summary>See https://github.com/user-attachments/files/1/RRm1</summary>\n\nzebra\n\n</details>",
+   "html": "<details><summary>See https://github.com/user-attachments/files/1/RRm1</summary>\n<p dir=\"auto\">zebra</p>\n</details>",
+   "page links": [],
+   "counts": []
+  }
+ ]
+}
