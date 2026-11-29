@@ -319,6 +319,8 @@ DEEPER = assistant.PAIRED_DEPTH + 1
         ("[" * (DEEPER - 1) + "]" * (DEEPER - 1), "the file is no object"),
         # A bracket in a string, after an escaped quote too, nests nothing.
         ('["\\"' + "[{" * DEEPER + '"]', "the file is no object"),
+        # An escaped backslash ends with its string, and the lists after it count.
+        ('["\\\\", ' + "[" * (DEEPER - 1) + "]" * (DEEPER - 1) + "]", None),
     ],
 )
 def test_a_file_that_nests_deeper_than_a_paired_run_is_refused(tmp_path, text, problem):
