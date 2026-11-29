@@ -4,6 +4,14 @@ All notable changes of the issue assistant. The complete notes of every version,
 
 ## Unreleased
 
+## [1.18.1](https://github.com/Dennis-Otto/issue-assistant/compare/v1.18.0...v1.18.1) (2026-11-29)
+
+
+### Bug fixes
+
+* **reading:** on rendered, the AI reads as text what the page shows as text ([#599](https://github.com/Dennis-Otto/issue-assistant/issues/599)) ([8aee823](https://github.com/Dennis-Otto/issue-assistant/commit/8aee8230f26b669181c8d12f79443629b68d8cf0))
+* **reading:** on rendered, the AI reads the alt of a picture only as its description ([#601](https://github.com/Dennis-Otto/issue-assistant/issues/601)) ([7810121](https://github.com/Dennis-Otto/issue-assistant/commit/78101213ce108be6eb63750716607c98564b9132))
+
 ## [1.18.0](https://github.com/Dennis-Otto/issue-assistant/compare/v1.17.0...v1.18.0) (2026-11-29)
 
 ### Features
