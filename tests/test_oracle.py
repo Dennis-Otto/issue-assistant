@@ -8,11 +8,20 @@ what it would where the user, the team or the commit exists.
 
 import json
 import re
+from html.parser import HTMLParser
 from pathlib import Path
 
 import pytest
 
-from oracle import PARSER, browser_text, headings, hides_the_rest, problems
+from oracle import (
+    PARSER,
+    VOID_ELEMENTS,
+    browser_text,
+    github_html,
+    headings,
+    hides_the_rest,
+    problems,
+)
 from support import CONFIG
 
 
@@ -651,3 +660,133 @@ def test_a_browser_reads_the_hidden_elements_as_github_showed_them():
 def test_a_browser_shows_a_lone_angle_bracket_as_text():
     assert browser_text("x < y </") == "x < y </\n"
     assert browser_text("<div>\nx </> <!-->y<!--->z") == "\nx  yz\n"
+
+
+class Around(HTMLParser):
+    """The names of the elements around the first `Plugh` of HTML that closes each
+    of its elements, or None where it holds none."""
+
+    def __init__(self, html: str) -> None:
+        super().__init__(convert_charrefs=True)
+        self.open: list[str] = []
+        self.found: list[str] | None = None
+        self.feed(html)
+        self.close()
+
+    def handle_starttag(self, tag, attrs):
+        if tag not in VOID_ELEMENTS:
+            self.open.append(tag)
+
+    def handle_endtag(self, tag):
+        assert self.open[-1] == tag
+        self.open.pop()
+
+    def handle_data(self, data):
+        if self.found is None and "Plugh" in data:
+            self.found = list(self.open)
+
+
+# Texts whose HTML no element closes, with the HTML that GitHub wrote of each (`gh
+# api -X POST markdown` with mode gfm, 2026-11-29, without the context of a
+# repository, with which GitHub drops a `video` with what it holds): an end tag
+# past a `<details>` or a `<div>` closes nothing, a block start tag closes the open
+# `<p>`, and what an `<svg>` held in a `<p>` is read once more without it, where
+# an element that closes itself is empty and a `<br>` in a `<mi>` is void again; a
+# formatting element that an implied end closed opens again, but only three of one
+# tag and not past the end of its cell, and an `<a>` closes an open one (#597).
+GITHUB_TREES = [
+    (
+        "<pelative0ti0e A000><details><video></pelative0ti0e>Plugh",
+        "<p></p><details><summary>Details</summary><video>Plugh<p></p></video></details>",
+    ),
+    (
+        "<span><details><video></span>Plugh",
+        "<p><span></span></p><details><summary>Details</summary><video>Plugh<p></p></video></details>",
+    ),
+    (
+        "<TIDE0><DETAILS><RP></TIDE0>Plugh",
+        "<p></p><details><summary>Details</summary><rp>Plugh<p></p></rp></details>",
+    ),
+    (
+        "0<DETAILS><VIDEO></P>Plugh",
+        "<p>0</p><details><summary>Details</summary><video><p></p>Plugh<p></p></video></details>",
+    ),
+    ("0<DIV><VIDEO></P>Plugh", "<p>0</p><div><video><p></p>Plugh<p></p></video></div>"),
+    (
+        "0<DETAILS><VIDEO>\n\nPlugh",
+        "<p>0</p><details><summary>Details</summary><video><p></p>\n<p>Plugh</p></video></details>",
+    ),
+    (
+        "0<DIV><VIDEO>\n\nPlugh",
+        "<p>0</p><div><video><p></p>\n<p>Plugh</p></video></div>",
+    ),
+    ("<![CDATA[><!--]]>Plugh", ""),
+    (
+        "<svg><details><source>Plugh",
+        "<p></p><details><summary>Details</summary><source></details><p></p>",
+    ),
+    ("<SVG><HR>Plugh", "<p></p><hr><p></p>"),
+    ("<svg><div>Plugh", "<p></p><div>Plugh</div><p></p>"),
+    ("<svg><div><br>Plugh", "<p></p><div><br></div><p></p>"),
+    ("<video><svg><div>Plugh", "<p><video></video></p><div>Plugh</div><p></p>"),
+    (
+        "<video><svg><details>Plugh",
+        "<p><video></video></p><details><summary>Details</summary>Plugh</details><p></p>",
+    ),
+    (
+        "<b><div><video></b>Plugh",
+        "<p><b></b></p><div><b><video></video></b>Plugh<p></p></div>",
+    ),
+    ("<?<table><VIDEO></TABLE>Plugh", "<video>Plugh</video>"),
+    (
+        "<b><b><b><b><div>Plugh",
+        "<p><b><b><b><b></b></b></b></b></p><div><b><b><b>Plugh<p></p></b></b></b></div>",
+    ),
+    (
+        '<a href="x"><video><a href="y">Plugh',
+        '<p><a href="x"><video></video></a><a href="y">Plugh</a></p>',
+    ),
+    (
+        "| a |\n|---|\n| Plugh |",
+        '<markdown-accessiblity-table><table role="table">\n<thead>\n<tr>\n<th>a</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>Plugh</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>',
+    ),
+    (
+        "<table><td>Plugh",
+        '<markdown-accessiblity-table><table role="table"><tbody><tr><td>Plugh</td></tr></tbody></table></markdown-accessiblity-table>',
+    ),
+    (
+        "| a |\n|---|\n| <b>x |\n\nPlugh",
+        '<markdown-accessiblity-table><table role="table">\n<thead>\n<tr>\n<th>a</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><b>x</b></td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>\n<p>Plugh</p>',
+    ),
+    ("<svg><div/>Plugh", "<p></p><div></div>Plugh<p></p>"),
+    ("<video><svg><ol>Plugh", "<p><video></video></p><ol>Plugh</ol><p></p>"),
+    ("<svg><br><foreignObject><div>Plugh", "<p><br></p>"),
+    ("<math><mi><video>Plugh", "<p><video>Plugh</video></p><p></p><p></p>"),
+    ("<math><mi><br>Plugh", "<p><br>Plugh</p><p></p><p></p>"),
+]
+HIDING = {"rp", "video"}
+
+
+@pytest.mark.parametrize(("markdown", "rendered"), GITHUB_TREES)
+def test_github_html_builds_the_tree_that_github_wrote(markdown, rendered):
+    """The elements around `Plugh` in github_html are those of GitHub's HTML, but
+    the `<summary>` and the empty `<p></p>` that GitHub adds; where GitHub wrote no
+    `Plugh`, the page shows none of the model either. browser_text counts `Plugh`
+    exactly when GitHub's page shows it."""
+    github = Around(rendered).found
+    model = Around(github_html(markdown)).found
+    if github is None:
+        assert model is None or HIDING.intersection(model)
+    else:
+        assert model == github
+    shown = github is not None and not HIDING.intersection(github)
+    assert ("Plugh" in browser_text(markdown)) is shown
+
+
+def test_a_template_keeps_a_table_open_past_its_end_tag():
+    """GitHub's renderer (`gh api -X POST markdown` with mode gfm, 2026-11-29,
+    without a context) kept a `<table>` open past a `</table>` inside a
+    `<template>`, which moved what follows out of the table, and the `video`
+    around it with it: the page shows nothing of it."""
+    markdown = "<div><video><table><template></table></video>Plugh"
+    assert "Plugh" not in browser_text(markdown)

@@ -29,7 +29,11 @@ examples:
 - **Depth.** GitHub builds the HTML only so deep: text inside more than 255
   elements shows as nothing, and neither does anything after it (2026-11-21). The
   parser nests as deep as the text, and the browser reads the elements by the rules
-  of HTML's parser (nested_too_deep).
+  of HTML's parser (Tree).
+- **The tree.** GitHub parses the HTML of a text, sanitizes it and writes the tree
+  out, every element closed, and parses that once more (github_tree, 2026-11-29).
+  github_html hands that tree to the converter, and browser_text reads its text,
+  by one set of rules.
 
 Where GitHub's rules depend on what exists, or on details that a cleaning should not
 rely on, the oracle errs on the safe side: it counts a mention or a reference after
@@ -635,29 +639,16 @@ def browser_text(markdown: str, descriptions: bool = False) -> str:
     mode=gfm`, 2026-11-20). A tag runs over rows to its `>`, past a `>` in a quoted
     value, and to the end of the text when none comes: one that its HTML block ends
     without it takes the start tag of the next block, which CommonMark writes right
-    after it, as GitHub's own parser takes it (2026-11-23). Nor does the page show
-    what a `video`, an `rp` or a `relative-time` holds (held_by_hidden). A table
-    shows no cell of a
-    row beyond the cells of its header. With `descriptions`, the description of a
-    Markdown image counts as shown, as the page shows it where the picture fails;
-    the `alt` of an `<img>` of HTML never does. No title of a link or an image
-    shows: the page shows it only on hover."""
+    after it, as GitHub's own parser takes it (2026-11-23). The text is read in the
+    tree that github_html writes (github_tree), and the page shows nothing of what
+    a `video`, an `rp` or a `relative-time` holds there (Tree). A table shows no
+    cell of a row beyond the cells of its header. With `descriptions`, the
+    description of a Markdown image counts as shown, as the page shows it where the
+    picture fails; the `alt` of an `<img>` of HTML never does. No title of a link or
+    an image shows: the page shows it only on hover."""
     parser = DESCRIBING if descriptions else BROWSING
     source = FILTERED_TAG.sub(r"&lt;\1", parser.render(without_extra_cells(markdown)))
-    source = source[: nested_too_deep(source)]
-    for start, end in reversed(held_by_void(source)):
-        source = source[:start] + source[end:]
-    for start, end in reversed(held_by_hidden(source)):
-        source = source[:start] + source[end:]
-    shown, position = [], 0
-    while (start := source.find("<", position)) >= 0:
-        shown.append(source[position:start])
-        position = markup_end(source, start)
-        if position == start:
-            shown.append("<")
-            position += 1
-    shown.append(source[position:])
-    return html.unescape("".join(shown))
+    return html.unescape("".join(github_tree(source).shown))
 
 
 # How deep GitHub nests: it drops the text inside more than DEEPEST elements, and
@@ -903,95 +894,10 @@ BREAKING_OUT = frozenset(
 NAME = re.compile(r"</?([A-Za-z][^\t\n\f\r />]*)")
 
 
-def nested_too_deep(source: str) -> int:
-    """Where HTML first opens more than DEEPEST elements around a position, as a
-    browser builds them, or the end of the HTML: an end tag closes the innermost
-    element of its name and those inside it, unless an element of SCOPES is
-    inside it, or, for an element that isn't special, one of SPECIAL_ELEMENTS, and
-    for a `</table>` only one of TABLE_SCOPES; a `<td>` or `<th>` in a table opens
-    the `<tbody>` and the `<tr>` around it, and a `<tr>` the `<tbody>`; a block, a
-    `<hr>` and a `<li>` close an open `<p>`, and a `<li>` an open one."""
-    stack: list[str] = []
-    position = 0
-    while (start := source.find("<", position)) >= 0:
-        position = max(markup_end(source, start), start + 1)
-        found = NAME.match(source, start)
-        if found is None:
-            continue
-        name = found[1].lower()
-        if source[start + 1] == "/":
-            close(stack, name)
-            continue
-        if foreign(stack):
-            if name not in BREAKING_OUT:
-                # Inside SVG or MathML no element is void, but one that closes
-                # itself.
-                if source[position - 2 : position] != "/>":
-                    stack.append(name)
-            else:
-                # It closes the SVG or MathML, and is read as HTML.
-                roots = [i for i, held in enumerate(stack) if held in FOREIGN_ROOTS]
-                del stack[roots[-1] :]
-                open_element(stack, name)
-        else:
-            open_element(stack, name)
-        if len(stack) > DEEPEST:
-            # The element may stay, but empty, and nothing after it.
-            return position
-    return len(source)
-
-
 # The void elements whose tags GitHub's sanitizer keeps: inside SVG or MathML, its
 # HTML holds none of what they hold, while it drops the others with their tags and
 # keeps what they hold (`gh api markdown`, 2026-11-22).
 KEPT_VOID = frozenset(["br", "hr", "img", "source"])
-
-
-def held_by_void(source: str) -> list[tuple[int, int]]:
-    """The parts of HTML that an element of KEPT_VOID holds inside SVG or MathML,
-    where GitHub's parser makes no element void, as nested_too_deep reads the
-    elements but for the end tags inside them: from the end of its start tag up to
-    the tag that closes it, or the end of the HTML. An `<svg/>` or a `<math/>`
-    opens nothing."""
-    stack: list[str] = []
-    spans: list[tuple[int, int]] = []
-    # How many elements were open around the outermost holder, and where its
-    # content starts.
-    holder: tuple[int, int] | None = None
-    position = 0
-    while (start := source.find("<", position)) >= 0:
-        position = max(markup_end(source, start), start + 1)
-        found = NAME.match(source, start)
-        if found is None:
-            continue
-        name = found[1].lower()
-        closes_itself = source[position - 2 : position] == "/>"
-        if source[start + 1] == "/" and FOREIGN_ROOTS.intersection(stack):
-            # With SVG or MathML open, GitHub's parser closes the innermost element
-            # of the name of an end tag, of SVG or of HTML, past every other:
-            # `</g>`, `</b>` and an inner `</svg>` end what a void element holds.
-            if name in stack:
-                del stack[len(stack) - 1 - stack[::-1].index(name) :]
-        elif source[start + 1] == "/":
-            close(stack, name)
-        elif foreign(stack) and name not in BREAKING_OUT:
-            if not closes_itself:
-                if holder is None and name in KEPT_VOID:
-                    holder = (len(stack), position)
-                stack.append(name)
-        elif foreign(stack):
-            roots = [i for i, held in enumerate(stack) if held in FOREIGN_ROOTS]
-            del stack[roots[-1] :]
-            open_element(stack, name)
-        elif not (closes_itself and name in FOREIGN_ROOTS):
-            open_element(stack, name)
-        if holder is not None and len(stack) <= holder[0]:
-            spans.append((holder[1], start))
-            holder = None
-    if holder is not None:
-        spans.append((holder[1], len(source)))
-    return spans
-
 
 # The elements whose content GitHub keeps and the page doesn't show: a browser hides
 # the brackets of ruby and the content for a browser without video, and GitHub's
@@ -1007,121 +913,321 @@ DATETIME = re.compile(
 RUBY_PARTS = frozenset(["rb", "rp", "rt", "rtc"])
 
 
-def dated(source: str, start: int, end: int) -> bool:
+def dated(tag: str) -> bool:
     """Whether the start tag of a `relative-time` holds a date that GitHub's script
     draws in place of its content."""
-    if not source.startswith("<relative-time", start):
+    if not tag.startswith("<relative-time"):
         return False
-    found = DATETIME.search(source, start, end)
+    found = DATETIME.search(tag)
     return found is not None and any(
         character.isdigit() for character in "".join(found.groups(""))
     )
 
 
-def held_by_hidden(source: str) -> list[tuple[int, int]]:
-    """The parts of HTML that a `video`, an `rp` or a `relative-time` holds, as
-    held_by_void reads the elements: from the end of the start tag of the
-    outermost up to the tag that closes it, such as its own end tag or the `</p>`
-    of its paragraph, or the end of the HTML. A tag of ruby, and a `</ruby>`,
-    closes an `rp` in a `ruby`."""
-    stack: list[str] = []
-    spans: list[tuple[int, int]] = []
-    holder: tuple[int, int] | None = None
-    position = 0
-    while (start := source.find("<", position)) >= 0:
-        position = max(markup_end(source, start), start + 1)
-        found = NAME.match(source, start)
-        if found is None:
-            continue
-        name = found[1].lower()
-        closing = source[start + 1] == "/"
-        if (
-            "rp" in stack
-            and "ruby" in stack
-            and (name == "ruby" if closing else name in RUBY_PARTS)
-        ):
-            del stack[len(stack) - 1 - stack[::-1].index("rp") :]
-            if holder is not None and len(stack) <= holder[0]:
-                spans.append((holder[1], start))
-                holder = None
-        if closing and FOREIGN_ROOTS.intersection(stack):
-            # As held_by_void reads an end tag inside SVG or MathML.
-            if name in stack:
-                del stack[len(stack) - 1 - stack[::-1].index(name) :]
-        elif closing:
-            close(stack, name)
+# The formatting elements of HTML. An end that HTML's parser only implies, such as
+# that of a `<p>` at a `<div>`, leaves them in its list, and it opens them again
+# before the next text or start tag of a phrase, such as a `<video>`, at most three
+# of one tag, until their own end tag closes them (2026-11-29). An element of MARKERS
+# starts a list of its own, and at a start tag of NOT_REOPENING nothing opens again.
+FORMATTING = frozenset(
+    [
+        "a",
+        "b",
+        "big",
+        "code",
+        "em",
+        "font",
+        "i",
+        "nobr",
+        "s",
+        "small",
+        "strike",
+        "strong",
+        "tt",
+        "u",
+    ]
+)
+MARKERS = frozenset(["applet", "caption", "marquee", "object", "td", "template", "th"])
+NOT_REOPENING = (CLOSES_P - {"button", "xmp"}).union(
+    RUBY_PARTS,
+    TABLE_PARTS,
+    ["caption", "col", "colgroup", "param", "source", "td", "th", "track"],
+)
+
+
+@dataclass(eq=False)
+class Node:
+    """An open element of a Tree: its name, its start tag as the HTML writes it, or
+    nothing where its tags are left out, whether the page hides what it holds,
+    whether GitHub's sanitizer drops what it holds, and whether it starts a list of
+    formatting elements of its own."""
+
+    name: str
+    tag: str
+    hidden: bool = False
+    holds_nothing: bool = False
+    marker: bool = False
+
+
+class Tree:
+    """The tree that HTML's parser builds of HTML, as GitHub builds it, written out
+    again: names in lower case, without comments, declarations, CDATA and
+    instructions, and with an end tag for every element that the parser closes, also
+    where it only implies the end, and at the end of the HTML.
+
+    An end tag closes the innermost element of its name and those inside it, unless
+    an element of SCOPES is inside it, or, for an element that isn't special, one of
+    SPECIAL_ELEMENTS, and for a `</table>` only one of TABLE_SCOPES; that of a
+    formatting element stays out past a special element as well. HTML moves such an
+    element out of the formatting element and out of a `video` between them, and
+    the page shows it (`gh api markdown`, 2026-11-29): the tree keeps it where it
+    is, which hides more than the page, never less. Nor does it move what a table
+    holds outside its cells out of the table, which hides nothing. A `<td>` or
+    `<th>` in a table opens the `<tbody>` and the `<tr>`
+    around it, and a `<tr>` the `<tbody>`; a block, a `<hr>` and a `<li>` close an
+    open `<p>`, a `<li>` an open one, and a tag of ruby or a `</ruby>` an `rp` in a
+    `ruby`. Inside SVG or MathML (foreign), no element is void, but one that closes
+    itself, an end tag closes the innermost element of its name, of SVG or of HTML,
+    past every other, and a tag of BREAKING_OUT closes them and is read as HTML.
+    GitHub's sanitizer drops the tags of `<svg>`, of `<math>` and of the elements in
+    them that hold HTML again (INTEGRATION_POINTS), and those of the void elements
+    inside them but KEPT_VOID, whose tags it keeps without what they hold.
+    Past DEEPEST open elements, the element stays, but empty, and nothing after it.
+    The text that it writes outside a `video`, an `rp` or a dated `relative-time` is
+    what the page shows (dated)."""
+
+    def __init__(self, source: str, lower: bool, tables: bool = False) -> None:
+        self.stack: list[Node] = []
+        # The list of formatting elements, with None for the mark of an element of
+        # MARKERS.
+        self.formatting: list[Node | None] = []
+        self.written: list[str] = []
+        self.shown: list[str] = []
+        # Whether each table is written in GitHub's `markdown-accessiblity-table`.
+        self.tables = tables
+        position = 0
+        while (start := source.find("<", position)) >= 0:
+            self.text(source[position:start])
+            position = markup_end(source, start)
+            if position == start:
+                self.text("&lt;")
+                position += 1
+                continue
+            found = NAME.match(source, start)
+            if found is None or source[position - 1] != ">":
+                # Other markup shows nothing, nor does a tag without its `>`, which
+                # runs to the end of the HTML.
+                continue
+            name = found[1].lower()
+            if source[start + 1] == "/":
+                self.end(name)
+                continue
+            raw = source[start:position]
+            tag = "<" + name + raw[len(found[0]) :] if lower else raw
+            self.start(name, raw, tag)
+            if len(self.stack) > DEEPEST:
+                break
         else:
-            if holder is None and (
-                name in HIDDEN_ELEMENTS
-                or (
-                    name == "relative-time"
-                    and "relative-time" not in stack
-                    and dated(source, start, position)
-                )
-            ):
-                holder = (len(stack), position)
-            if foreign(stack) and name not in BREAKING_OUT:
-                if source[position - 2 : position] != "/>":
-                    stack.append(name)
-            elif foreign(stack):
-                roots = [i for i, held in enumerate(stack) if held in FOREIGN_ROOTS]
-                del stack[roots[-1] :]
-                open_element(stack, name)
+            self.text(source[position:])
+        self.pop(0)
+
+    def names(self) -> list[str]:
+        return [node.name for node in self.stack]
+
+    def foreign(self) -> bool:
+        """Whether the innermost open element is one of SVG or MathML, below which
+        no element holds HTML again."""
+        for node in reversed(self.stack):
+            if node.name in FOREIGN_ROOTS:
+                return True
+            if node.name in INTEGRATION_POINTS:
+                return False
+        return False
+
+    def dropping(self) -> bool:
+        return any(node.holds_nothing for node in self.stack)
+
+    def text(self, text: str) -> None:
+        if not text or self.dropping():
+            return
+        if not self.foreign():
+            self.reopen()
+        self.written.append(text)
+        if not any(node.hidden for node in self.stack):
+            self.shown.append(text)
+
+    def start(self, name: str, raw: str, tag: str) -> None:
+        """A start tag, as written and as the tree writes it."""
+        if name in RUBY_PARTS:
+            self.ruby()
+        closes_itself = tag.endswith("/>")
+        if self.foreign() and name not in BREAKING_OUT:
+            void = name in VOID_ELEMENTS
+            left_out = (
+                name in FOREIGN_ROOTS
+                or name in INTEGRATION_POINTS
+                or (void and name not in KEPT_VOID)
+            )
+            node = Node(
+                name,
+                "" if left_out or self.dropping() else tag,
+                holds_nothing=name in KEPT_VOID,
+            )
+            if not closes_itself:
+                self.written.append(node.tag)
+                self.stack.append(node)
+            elif node.tag and not void:
+                # An element that closes itself there is empty.
+                self.written.append(f"{node.tag[:-2]}></{name}>")
             else:
-                open_element(stack, name)
-        if holder is not None and len(stack) <= holder[0]:
-            spans.append((holder[1], start))
-            holder = None
-    if holder is not None:
-        spans.append((holder[1], len(source)))
-    return spans
-
-
-def foreign(stack: list[str]) -> bool:
-    """Whether the innermost open element is one of SVG or MathML, below which no
-    element holds HTML again."""
-    for held in reversed(stack):
-        if held in FOREIGN_ROOTS:
-            return True
-        if held in INTEGRATION_POINTS:
-            return False
-    return False
-
-
-def close(stack: list[str], name: str) -> None:
-    """Closes an element of HTML by its end tag, as nested_too_deep says."""
-    for index in range(len(stack) - 1, -1, -1):
-        if stack[index] == name:
-            del stack[index:]
+                self.written.append(node.tag)
             return
-        if name == "table":
-            if stack[index] in TABLE_SCOPES:
+        if self.foreign():
+            self.pop(max(i for i, n in enumerate(self.names()) if n in FOREIGN_ROOTS))
+        if not (closes_itself and name in FOREIGN_ROOTS):
+            self.open(name, raw, "" if name in FOREIGN_ROOTS else tag)
+
+    def open(self, name: str, raw: str, tag: str) -> None:
+        if name == "a" and self.active("a") is not None:
+            self.adopt("a")
+        if name in CLOSES_P and "p" in self.names():
+            self.close("p")
+        if name == "li" and "li" in self.names():
+            self.close("li")
+        if name in TABLE_PARTS[1:] or name in ("td", "th"):
+            table = [part for part in self.names() if part in TABLE_PARTS]
+            if "table" not in table:
+                # Outside a table, HTML opens none, as after a tag whose block ends
+                # without its `>`, which takes the `<table>` (2026-11-23).
                 return
-        elif stack[index] in SCOPES or (
-            name not in SPECIAL_ELEMENTS and stack[index] in SPECIAL_ELEMENTS
+            if table[-1] == "table" and name in ("tr", "td", "th"):
+                self.push(Node("tbody", "<tbody>"))
+            if name in ("td", "th") and table[-1] != "tr":
+                self.push(Node("tr", "<tr>"))
+        if name not in NOT_REOPENING:
+            self.reopen()
+        hidden = name in HIDDEN_ELEMENTS or (
+            name == "relative-time"
+            and "relative-time" not in self.names()
+            and dated(raw)
+        )
+        node = Node(name, tag, hidden=hidden)
+        if name in VOID_ELEMENTS:
+            self.written.append("" if self.dropping() else tag)
+            return
+        if name == "table" and self.tables and not self.dropping():
+            self.written.append("<markdown-accessiblity-table>")
+            node.tag = '<table role="table"' + tag[len("<table") :]
+        self.push(node)
+        if name in FORMATTING:
+            same = [
+                entry
+                for entry in self.listed()
+                if entry.name == name
+                and entry.tag[len(name) + 1 :] == tag[len(name) + 1 :]
+            ]
+            if len(same) > 2:
+                self.formatting.remove(same[0])
+            self.formatting.append(node)
+        elif name in MARKERS:
+            node.marker = True
+            self.formatting.append(None)
+
+    def push(self, node: Node) -> None:
+        if self.dropping():
+            node.tag = ""
+        self.written.append(node.tag)
+        self.stack.append(node)
+
+    def end(self, name: str) -> None:
+        if name == "ruby":
+            self.ruby()
+        names = self.names()
+        if FOREIGN_ROOTS.intersection(names):
+            if name in names:
+                self.pop(len(names) - 1 - names[::-1].index(name))
+        elif name in FORMATTING and self.active(name) is not None:
+            self.adopt(name)
+        else:
+            self.close(name)
+
+    def ruby(self) -> None:
+        names = self.names()
+        if "rp" in names and "ruby" in names:
+            self.pop(len(names) - 1 - names[::-1].index("rp"))
+
+    def close(self, name: str) -> None:
+        for index in range(len(self.stack) - 1, -1, -1):
+            held = self.stack[index].name
+            if held == name:
+                self.pop(index)
+                return
+            if name == "table":
+                if held in TABLE_SCOPES:
+                    return
+            elif held in SCOPES or (
+                name not in SPECIAL_ELEMENTS and held in SPECIAL_ELEMENTS
+            ):
+                return
+
+    def pop(self, index: int) -> None:
+        """Closes the open elements from the one at an index on."""
+        for node in reversed(self.stack[index:]):
+            if node.tag and node.name not in VOID_ELEMENTS:
+                self.written.append(f"</{node.name}>")
+                if node.name == "table" and self.tables:
+                    self.written.append("</markdown-accessiblity-table>")
+            while node.marker and self.formatting.pop() is not None:
+                pass
+        del self.stack[index:]
+
+    def listed(self) -> list[Node]:
+        """The formatting elements after the last mark."""
+        listed: list[Node] = []
+        for entry in reversed(self.formatting):
+            if entry is None:
+                break
+            listed.insert(0, entry)
+        return listed
+
+    def active(self, name: str) -> Node | None:
+        return next((e for e in reversed(self.listed()) if e.name == name), None)
+
+    def adopt(self, name: str) -> None:
+        """The end tag of a formatting element that the list holds."""
+        entry = self.active(name)
+        assert entry is not None
+        if entry not in self.stack:
+            self.formatting.remove(entry)
+            return
+        index = self.stack.index(entry)
+        if not any(
+            node.name in SPECIAL_ELEMENTS or node.name in SCOPES
+            for node in self.stack[index + 1 :]
         ):
-            return
+            self.pop(index)
+            self.formatting.remove(entry)
+
+    def reopen(self) -> None:
+        """Opens again the formatting elements that an implied end closed."""
+        listed = self.listed()
+        closed = len(listed)
+        while closed and listed[closed - 1] not in self.stack:
+            closed -= 1
+        start = len(self.formatting) - len(listed)
+        for at in range(closed, len(listed)):
+            node = Node(listed[at].name, listed[at].tag)
+            self.push(node)
+            self.formatting[start + at] = node
 
 
-def open_element(stack: list[str], name: str) -> None:
-    """Opens an element of HTML by its start tag, as nested_too_deep says: a void
-    one, such as `<hr>`, closes an open `<p>` as well, but stays open itself."""
-    if name in CLOSES_P and "p" in stack:
-        close(stack, "p")
-    if name == "li" and "li" in stack:
-        close(stack, "li")
-    if name in TABLE_PARTS[1:] or name in ("td", "th"):
-        table = [part for part in stack if part in TABLE_PARTS]
-        if "table" not in table:
-            # Outside a table, HTML opens none, as after a tag whose block ends
-            # without its `>`, which takes the `<table>` (2026-11-23).
-            return
-        if table[-1] == "table":
-            stack.append("tbody")
-        if name != "tr" and table[-1] != "tr":
-            stack.append("tr")
-    if name not in VOID_ELEMENTS:
-        stack.append(name)
+def github_tree(source: str, tables: bool = False) -> Tree:
+    """The tree of the HTML that GitHub writes of the HTML of a text: GitHub writes
+    out the tree that its parser built and its sanitizer left, and parses that once
+    more, where a block that an `<svg>` held in a `<p>` closes the `<p>` (`gh api
+    markdown`, 2026-11-29)."""
+    first = "".join(Tree(source, lower=False).written)
+    return Tree(first, lower=True, tables=tables)
 
 
 # The marks of quotes before a line, and what ends a table on GitHub after them: a
@@ -1351,14 +1457,12 @@ def github_html(markdown: str) -> str:
     way D: fences as `pre[lang]` with `code.notranslate`, code spans with
     `notranslate`, tables in `markdown-accessiblity-table` and task lists, without
     what GitHub's sanitizer drops from the HTML that the text wrote (`class`,
-    `style`, `hidden`, `aria-*` and `data-*`, but the attributes of footnotes), and
+    `style`, `hidden`, `aria-*` and `data-*`, but the attributes of footnotes),
     with the tags that GitHub's filter shows as text escaped, as browser_text reads
-    them."""
+    them, and then as the tree that GitHub writes (github_tree), with every element
+    closed."""
     rendered = GITHUB.render(without_extra_cells(markdown))
     rendered = ALIGNED.sub(r' align="\1"', rendered)
-    rendered = rendered.replace(
-        "<table>", '<markdown-accessiblity-table><table role="table">'
-    ).replace("</table>", "</table></markdown-accessiblity-table>")
     rendered = TASK.sub(
         lambda found: (
             '<li class="task-list-item">'
@@ -1369,4 +1473,5 @@ def github_html(markdown: str) -> str:
         ),
         rendered,
     )
-    return FILTERED_TAG.sub(r"&lt;\1", rendered)
+    rendered = FILTERED_TAG.sub(r"&lt;\1", rendered)
+    return "".join(github_tree(rendered, tables=True).written)
