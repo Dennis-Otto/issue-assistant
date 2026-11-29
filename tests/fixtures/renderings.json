@@ -718,14 +718,15 @@
    "taken out": {},
    "differences": {
     "only in the converter": {
-     "b": "a tag, a comment or an autolink that the cleaning takes out",
-     "zqazqbzqqzqimg": "a tag, a comment or an autolink that the cleaning takes out"
+     "b": "a tag, a comment or an autolink that the cleaning takes out"
     },
-    "only in the cleaning": {
-     "zqazqbzqq": "a tag, a comment or an autolink that the cleaning takes out"
-    }
+    "only in the cleaning": {}
    },
-   "counts": {}
+   "counts": {
+    "hidden": {
+     "picture in code": 1
+    }
+   }
   },
   {
    "name": "rendering: references",

@@ -10,9 +10,11 @@ It reads a closed list of what GitHub writes. An element whose tag, attribute,
 class or value isn't on the list gives no text, nor does anything inside it, and
 counts as `unknown`; so do a comment, a declaration, an instruction, an end tag that
 closes nothing and an element that never ends. What the page never shows, such as
-the content of an `rp` or a `relative-time`, goes and counts as `hidden`. A link or
-a reference keeps only what the source holds, since GitHub renders some references
-per viewer and makes addresses of its own, such as those of camo.
+the content of an `rp` or a `relative-time`, goes and counts as `hidden`, and so
+does a picture in code: the `alt` of a picture is read only as its description,
+`![alt](address)`, and at most LONGEST_ALT characters of it. A link or a reference
+keeps only what the source holds, since GitHub renders some references per viewer
+and makes addresses of its own, such as those of camo.
 
 The tree is built and walked with stacks of its own, so a deep text costs memory and
 not Python's stack; each row takes the marks of its quotes and list items once, so
@@ -46,6 +48,12 @@ LONGEST = 2 * MAX_TEXT
 # a few cells with wide spans can't make a table of millions of cells.
 WIDEST = 64
 CUT_NOTE = "(the rest of the text removed: it is longer than the assistant reads)"
+# The `alt` of a picture is read only as its description, `![alt](address)`, and of
+# it the whole words within LONGEST_ALT characters: the rest counts as `cut`. Code
+# has no description, and the page shows the picture there, so in code a picture
+# gives no text and counts as `hidden`.
+LONGEST_ALT = 125
+PICTURE_IN_CODE = "picture in code"
 # How D reads a mermaid diagram is still open (#520): with False, as here, every
 # drawing gives DRAWING_NOTE; True isn't built.
 DIAGRAM_SOURCE = False
@@ -350,7 +358,7 @@ LISTED_ATTRIBUTES: dict[str, dict[str, Rule]] = {
         "fallback-src": ANY_VALUE,
     },
     "themed-picture": {"data-catalyst-inline": frozenset({"true"})},
-    "source": {"media": ANY_VALUE, "srcset": ANY_VALUE},
+    "source": dict.fromkeys(("media", "srcset", "data-canonical-src"), ANY_VALUE),
     "math-renderer": {
         "class": frozenset({"js-inline-math", "js-display-math"}),
         "style": frozenset({"display: inline-block", "display: block"}),
@@ -359,6 +367,7 @@ LISTED_ATTRIBUTES: dict[str, dict[str, Rule]] = {
 }
 # What the page never shows, and those of it that leave no space in their place.
 HIDDEN_TAGS = frozenset({"rp", "relative-time", "video"})
+HIDDEN_IN_CODE = HIDDEN_TAGS | {"span.sr-only", PICTURE_IN_CODE}
 LEAVE_NOTHING = frozenset({"rp"})
 BACK_LINK = re.compile(r"↩(?:<sup>[0-9]+</sup>)?")
 # A row of text that would start a block in Markdown, and a number of a list. A
@@ -1103,9 +1112,12 @@ class HtmlWalk:
 
     def picture(self, element: HtmlElement, link: str) -> None:
         """A picture with the first address that the source holds of its own, of its
-        `src` and of its link."""
+        `src` and of its link; its `alt` keeps the whole words within LONGEST_ALT."""
         attributes = element.attributes
         alt = BLANK_RUN.sub(" ", attributes.get("alt", "").replace("\n", " ")).strip()
+        if len(alt) > LONGEST_ALT:
+            self.counts["cut"][f"alt past {LONGEST_ALT} characters"] += 1
+            alt = alt[: LONGEST_ALT + 1].rpartition(" ")[0]
         candidates = (
             attributes.get("data-canonical-src", ""),
             attributes.get("src", ""),
@@ -1309,7 +1321,8 @@ class HtmlWalk:
         self, element: HtmlElement, newline: str, count: bool = True
     ) -> tuple[str, bool]:
         """The text of code, or of a reference: an inline element of the list gives
-        its text without marks and a picture its `alt`, a line break `newline`;
+        its text without marks, a line break `newline`; a picture gives a space and
+        counts as `hidden`, as the page shows it and code has no description of it;
         anything else gives a space and counts. With `count` False, nothing counts,
         and the second part says whether all of it was known."""
         parts: list[str] = []
@@ -1327,9 +1340,7 @@ class HtmlWalk:
                 continue
             name = self.code_part(child, depth + len(stack))
             if name is None:
-                if child.tag == "img":
-                    parts.append(child.attributes.get("alt", ""))
-                elif child.tag == "br":
+                if child.tag == "br":
                     parts.append(newline)
                 elif child.classes() != CHIP:
                     stack.append((child, 0))
@@ -1339,7 +1350,7 @@ class HtmlWalk:
             if not silent and (not parts or not parts[-1][-1:].isspace()):
                 parts.append(" ")
             if count:
-                kind = "hidden" if name in HIDDEN_TAGS | {"span.sr-only"} else "unknown"
+                kind = "hidden" if name in HIDDEN_IN_CODE else "unknown"
                 if name.startswith("content below"):
                     kind = "depth"
                 if (
@@ -1362,7 +1373,9 @@ class HtmlWalk:
             return problem
         if child.tag == "span" and "sr-only" in child.classes():
             return "span.sr-only"
-        if child.tag in INLINE_TAGS or child.tag in ("img", "br"):
+        if child.tag == "img":
+            return PICTURE_IN_CODE
+        if child.tag in INLINE_TAGS or child.tag == "br":
             return None
         return f"tag <{child.tag}>"
 
