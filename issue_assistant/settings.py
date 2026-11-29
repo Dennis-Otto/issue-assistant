@@ -333,6 +333,10 @@ class Config:
     max_issues: int = MAX_ISSUES
     max_discussions: int = MAX_DISCUSSIONS
     max_analyzed: int = MAX_ANALYZED
+    # How attachments, context and evaluate read the texts for the AI, cleaned or
+    # rendered, where the input reading of the run names none; empty for the
+    # default. See reading_of.
+    reading: str = ""
     # Whether an engine that opens images sees those that a reporter attaches; false
     # keeps every image from the AI, whatever the engine can do. See opens_images.
     read_images: bool = True
@@ -420,6 +424,11 @@ class Key:
         return not (self.form and value and not self.form.fullmatch(value))
 
 
+# The values of [context] reading: the readings of READINGS in reading.py, which
+# imports this module through github.py and so can't be imported here.
+READING_SETTING = re.compile(r"cleaned|rendered")
+
+
 # Every key of config.toml, by its section. A key that isn't here is a typo, which
 # would keep the default unnoticed.
 CONFIG_KEYS: dict[str, dict[str, Key]] = {
@@ -439,6 +448,9 @@ CONFIG_KEYS: dict[str, dict[str, Key]] = {
         "max_issues": Key("max_issues", int),
         "max_discussions": Key("max_discussions", int),
         "max_analyzed": Key("max_analyzed", int),
+        "reading": Key(
+            "reading", str, form=READING_SETTING, described="cleaned, rendered or empty"
+        ),
     },
     "attachments": {"images": Key("read_images", bool)},
     "related": {"repositories": Key("related_repositories", list, tuple)},

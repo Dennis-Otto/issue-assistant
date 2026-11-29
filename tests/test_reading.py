@@ -62,15 +62,109 @@ def comment_key(number, comment):
 
 
 @pytest.mark.parametrize(
-    ("given", "taken"),
-    [(None, CLEANED), ("", CLEANED), (CLEANED, CLEANED), (RENDERED, RENDERED)],
+    ("given", "setting", "taken"),
+    [
+        (None, "", CLEANED),
+        ("", "", CLEANED),
+        (CLEANED, "", CLEANED),
+        (RENDERED, "", RENDERED),
+        # [context] reading where the input names none, and the input before it.
+        (None, RENDERED, RENDERED),
+        ("", RENDERED, RENDERED),
+        ("", CLEANED, CLEANED),
+        (CLEANED, RENDERED, CLEANED),
+        (RENDERED, CLEANED, RENDERED),
+    ],
 )
-def test_the_switch_takes_only_its_two_values(monkeypatch, given, taken):
+def test_the_input_comes_first_then_the_setting_then_the_default(
+    monkeypatch, capsys, given, setting, taken
+):
     if given is None:
         monkeypatch.delenv("READING", raising=False)
     else:
         monkeypatch.setenv("READING", given)
-    assert assistant.reading_of("triage") == taken
+    assert assistant.reading_of("triage", setting) == taken
+    assert capsys.readouterr().out == ""
+
+
+def set_reading(root, value):
+    """[context] reading = value in config.toml of `root`, whose sample has no
+    section [context]."""
+    settings = root / assistant.SETTINGS / "config.toml"
+    text = settings.read_text("utf-8")
+    assert "[context]" not in text
+    settings.write_text(f'{text}\n[context]\nreading = "{value}"\n', "utf-8")
+
+
+@pytest.mark.parametrize(
+    ("given", "setting", "taken"),
+    [
+        # "" is the input of the action by default.
+        ("", None, CLEANED),
+        ("", CLEANED, CLEANED),
+        (CLEANED, None, CLEANED),
+        (CLEANED, RENDERED, CLEANED),
+        ("", RENDERED, RENDERED),
+        (RENDERED, None, RENDERED),
+        (RENDERED, CLEANED, RENDERED),
+    ],
+)
+def test_the_setting_chooses_the_reading_where_the_input_names_none(
+    monkeypatch, tmp_path, root, config, given, setting, taken
+):
+    """context reads config.toml of its checkout: cleaned, from the input or from
+    the setting, asks for no rendering and writes, byte for byte, what a run
+    without either writes."""
+    folder = root / assistant.CONTEXT
+    monkeypatch.delenv("READING", raising=False)
+    github = world(config)
+    code, _, _ = run_main(
+        monkeypatch, tmp_path, root, github, "context", ISSUE="12", MODE="triage"
+    )
+    assert code == 0
+    before, files = github.calls, files_of(folder)
+    if setting:
+        set_reading(root, setting)
+    github = world(config)
+    code, _, _ = run_main(
+        monkeypatch,
+        tmp_path,
+        root,
+        github,
+        "context",
+        ISSUE="12",
+        MODE="triage",
+        READING=given,
+    )
+    assert code == 0
+    if taken == CLEANED:
+        assert github.calls == before and files_of(folder) == files
+    else:
+        assert first_step(github) == before
+        assert len(github.calls) > len(before)
+        assert "Old _one_" in files_of(folder)
+
+
+def test_check_refuses_any_other_reading(monkeypatch, tmp_path, root, capsys):
+    set_reading(root, "raw")
+    problem = (
+        f"{assistant.SETTINGS / 'config.toml'}: [context] reading must be cleaned, "
+        "rendered or empty"
+    )
+    with pytest.raises(assistant.SettingsError) as refused:
+        assistant.load_config(root, REPOSITORY)
+    assert refused.value.problems == [problem]
+    code, _, _ = run_main(monkeypatch, tmp_path, root, None, "check")
+    assert code == 1
+    assert f"::error::{problem}\n" in capsys.readouterr().out
+    # The form of the key takes the readings of the switch, and empty for the
+    # default.
+    key = assistant.CONFIG_KEYS["context"]["reading"]
+    assert [value for value in (*assistant.READINGS, "") if key.fits(value)] == [
+        *assistant.READINGS,
+        "",
+    ]
+    assert not [value for value in ("Rendered", " cleaned", "html") if key.fits(value)]
 
 
 @pytest.mark.parametrize("given", ["Rendered", "html", " cleaned"])
@@ -128,13 +222,38 @@ def test_a_discussion_mode_reads_cleaned(monkeypatch, config, root, capsys):
     # Also when write_context is given rendered, a discussion asks for none.
     assistant.write_context(github, 12, "discussion-answer", config, reading=RENDERED)
     assert not [call for call in github.calls if call[0] == "RENDERINGS"]
+    # So does [context] reading = "rendered", where the input names none.
+    monkeypatch.setenv("READING", "")
+    assert assistant.reading_of("discussion-answer", RENDERED) == CLEANED
+    assert capsys.readouterr().out.startswith("::notice::discussion-answer reads")
+    # The input cleaned, which the discussion workflow passes, shows no notice.
+    monkeypatch.setenv("READING", CLEANED)
+    assert assistant.reading_of("discussion-answer", RENDERED) == CLEANED
+    assert capsys.readouterr().out == ""
+
+
+def test_the_discussion_assistant_passes_cleaned_to_each_step_that_reads():
+    """Its runs show no notice of reading_of, whatever [context] reading says."""
+    path = assistant.TOOL / ".github/workflows/reusable-discussion-assistant.yml"
+    workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+    reading = [
+        step
+        for job in workflow["jobs"].values()
+        for step in job.get("steps", [])
+        if (step.get("with") or {}).get("command") in assistant.READING_COMMANDS
+    ]
+    assert reading
+    for step in reading:
+        assert step["with"]["reading"] == CLEANED, step["name"]
 
 
 def test_the_action_hands_the_switch_to_the_command_line():
     action = yaml.safe_load((assistant.TOOL / "action.yml").read_text(encoding="utf-8"))
     given = action["inputs"]["reading"]
     assert given["description"].startswith("Experimental:")
-    assert given["default"] == CLEANED and not given["required"]
+    # Empty by default: [context] reading, and cleaned without it.
+    assert given["default"] == "" and not given["required"]
+    assert "empty for [context] reading of config.toml" in given["description"]
     (run,) = (step for step in action["runs"]["steps"] if step.get("id") == "run")
     assert run["env"][assistant.READING_VARIABLE] == "${{ inputs.reading }}"
 

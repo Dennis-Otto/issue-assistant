@@ -55,9 +55,9 @@ on:
         type: boolean
         default: false
       reading:
-        description: "Experimental: how the jobs attachments and analyze read the texts for the AI: cleaned, from their sources as written, or rendered, from GitHub's renderings, each text without one left out, with a note in its place"
+        description: "Experimental: how the jobs attachments and analyze read the texts for the AI: cleaned, from their sources as written, or rendered, from GitHub's renderings, each text without one left out, with a note in its place; empty for [context] reading of config.toml, and cleaned without it"
         type: string
-        default: cleaned
+        default: ""
       backlog_issue:
         description: Only for a run by hand with the task backlog; the issue of the backlog that this call gives its first analysis, one of those that the output backlog of the call before named
         type: number

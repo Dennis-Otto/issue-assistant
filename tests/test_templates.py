@@ -497,11 +497,12 @@ def test_each_template_calls_its_reusable_workflow_with_what_its_jobs_need(name)
         assert inputs.pop(BACKLOG_INPUT)["description"].startswith(
             "Only for a run by hand with the task backlog"
         )
-        # The experimental switch of #521, which no template passes: its default
-        # reads as before.
+        # The experimental switch of #521, which no template passes: empty by
+        # default, so that [context] reading of config.toml decides (#585).
         reading = inputs.pop(READING_INPUT)
         assert reading["description"].startswith("Experimental:")
-        assert (reading["type"], reading["default"]) == ("string", "cleaned")
+        assert "empty for [context] reading of config.toml" in reading["description"]
+        assert (reading["type"], reading["default"]) == ("string", "")
     for own in own_inputs:
         given = inputs.pop(own)
         assert given["type"] == "boolean" and given["default"] is False
@@ -2015,9 +2016,11 @@ def test_the_reading_dry_run_starts_only_by_hand_with_the_inputs_of_the_event():
     assert reading["options"] == ["cleaned", "rendered"]
     assert reading["default"] == "cleaned"
     assert reading["description"].startswith("Experimental:")
-    # The reusable workflow takes the reading, with the same default.
+    # The reusable workflow takes the reading. Its own default is empty, for
+    # [context] reading of config.toml, and a dry run always names one of the two.
     called = load(reusable("issue-assistant.yml"))[True]["workflow_call"]["inputs"]
-    assert called["reading"]["default"] == reading["default"]
+    assert called["reading"]["type"] == "string"
+    assert called["reading"]["default"] == ""
 
 
 def test_the_reading_dry_run_stops_a_run_off_the_default_branch(tmp_path):
@@ -2251,7 +2254,7 @@ def without_attachments(job):
     """A job of the AI of the issues without what only the issues have: the job
     attachments that it needs, the step that takes its files, and GitHub's results
     service for them on the runner in reserve (decision 0033), and the switch
-    reading of #521, which the discussions don't take yet. Discussions have no
+    reading of #521, for which the discussions pass cleaned. Discussions have no
     attachments yet."""
     steps = [
         dict(
@@ -2264,7 +2267,7 @@ def without_attachments(job):
             },
         )
         if step.get("uses", "").startswith(HARDEN_RUNNER)
-        else dict(step, **{"with": without_reading(step["with"])})
+        else dict(step, **{"with": with_the_discussions_reading(step["with"])})
         if "with" in step and READING_INPUT in step["with"]
         else step
         for step in job["steps"]
@@ -2276,11 +2279,13 @@ def without_attachments(job):
     return dict(job, needs="event", steps=steps, **{"if": condition})
 
 
-def without_reading(given):
-    """The inputs of a step of the action without the switch reading, which must
-    pass on the input of the reusable workflow as it is."""
+def with_the_discussions_reading(given):
+    """The inputs of a step of the action with the reading of the discussions in
+    place of the issues': the issues' step passes on the input of the reusable
+    workflow as it is, and the discussions' passes cleaned, so that [context]
+    reading of config.toml gives none of their runs a notice of reading_of (#585)."""
     assert given[READING_INPUT] == f"${{{{ inputs.{READING_INPUT} }}}}"
-    return {name: value for name, value in given.items() if name != READING_INPUT}
+    return {**given, READING_INPUT: assistant.READING_CLEANED}
 
 
 def without_the_canary(job):
