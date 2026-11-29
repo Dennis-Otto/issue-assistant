@@ -444,6 +444,8 @@ SLOW_TEXTS = {
         ("x <!-- a ---> b --> <b>c</b> ", 2_340)
     ],
     "three dashes before one late comment end": [("x <!-- a ---> b ", 4_096), "-->"],
+    "tag-like starts before comments": [("x <x <!-- > y --> ", 3_640)],
+    "open values before comments in tag starts": [('<a x=" <!-- ', 5_461), "-->"],
 }
 
 # Each text of SLOW_TEXTS whose depth reaches the cut early, so that the reading of
@@ -1202,9 +1204,12 @@ def test_html_is_removed_as_github_hides_it():
     assert assistant.strip_html(shown) == shown.replace("<b>end</b>", "end")
     assert assistant.strip_html("a <!-- b --> c <!-- d\n<!-- e") == "a  c <!-- d\n"
     # A tag ends on its own line; tag starts that nothing closes stay text, and a
-    # comment after them still goes.
+    # comment after them still goes. A tag start that a `<!--` follows goes with it:
+    # an HTML block reads the `<!--` as a part of the tag, a paragraph as a comment.
     assert assistant.strip_html("<a <b\n<i>x</i> 1 < 2") == "<a <b\nx 1 < 2"
-    assert assistant.strip_html("<a <!-- x\n--> y") == "<a  y"
+    assert assistant.strip_html("<a <!-- x\n--> y") == " y"
+    assert assistant.strip_html("x <a <!-- > y --> z") == "x  z"
+    assert assistant.strip_html("<!--><a y<!-->") == ""
 
 
 @pytest.mark.parametrize(
@@ -7602,6 +7607,53 @@ def test_what_the_assistant_decides_reads_nothing_that_a_bang_comment_hides(conf
     assert not assistant.box_ticked(body.replace("[X]", "[ ]"), CONFIG)
 
 
+TAG_LIKE_COMMENT_SEARCH = json.loads(
+    (Path(__file__).with_name("fixtures") / "tag-like-comments.json").read_text("utf-8")
+)
+
+
+@pytest.mark.parametrize(
+    "case",
+    TAG_LIKE_COMMENT_SEARCH["texts"],
+    ids=range(len(TAG_LIKE_COMMENT_SEARCH["texts"])),
+)
+def test_the_engine_reads_of_each_searched_tag_like_comment_what_github_shows(case):
+    """CommonMark reads no tag with a `<` outside its quoted values: in `<x <!-- >`,
+    `<https://x/<!--x>` and `(<https://x/<!--x>)`, GitHub starts a comment at the
+    `<!--` and hides up to the next `-->`, and no reader reads what it hides."""
+    reads_what_github_shows(case)
+
+
+# A start of a tag that CommonMark reads as none, before a comment.
+TAG_LIKE = "<x <!-- >"
+
+
+def test_what_the_assistant_decides_reads_nothing_after_a_tag_like_start(config):
+    """The search, the language, the area and the denial of a fix read nothing of a
+    comment that starts in a start of a tag that CommonMark reads as none, and the
+    box stays as it is ticked."""
+    terms = assistant.search_terms(
+        make_issue(body=f"Fails with TypeError {TAG_LIKE} ValueError ECONNRESET -->")
+    )
+    assert "typeerror" in terms
+    assert "valueerror" not in terms
+    assert "econnreset" not in terms
+    german = (
+        "Das Programm stürzt jedes Mal ab, wenn ich die Karte öffne, und ich weiß"
+        " nicht warum"
+    )
+    body = f"It does not work. {TAG_LIKE} {german} -->"
+    assert assistant.issue_language(make_issue(body=body), []) == "en"
+    area = f"### Area\n\n{TAG_LIKE}Live card<b -->\n\n### Version\n\n1.9.0"
+    assert assistant.form_labels(make_issue(body=area), config) == []
+    denial = f"Fixes #12 {TAG_LIKE} this does not fix #12 -->"
+    assert not assistant.denies_closing(denial, "owner/project", 12)
+    box = f"- [X] {TAG_LIKE} a --> Don't let the AI assistant read this issue.\n"
+    body = f"{BUG_BODY}\n### Automated analysis\n\n{box}"
+    assert assistant.box_ticked(body, CONFIG)
+    assert not assistant.box_ticked(body.replace("[X]", "[ ]"), CONFIG)
+
+
 @pytest.mark.parametrize(
     ("text", "runs_on"),
     [
@@ -7648,6 +7700,12 @@ def reads_what_github_shows(case):
     """Whether every reader reads of a searched text the markers that the page shows,
     but for those that the file lists as taken out, and none that it hides."""
     text, cut = case["text"], case.get("the cleaning takes out", [])
+    reply = {
+        "user": {"login": "reporter"},
+        "author_association": "NONE",
+        "created_at": "2026-11-23T00:00:00Z",
+        "body": text,
+    }
     discussion = {
         "number": 7,
         "title": "Title",
@@ -7658,11 +7716,12 @@ def reads_what_github_shows(case):
         "answered": False,
         "created_at": "2026-11-23T00:00:00Z",
         "body": text,
-        "comments": [],
-        "comment_count": 0,
+        "comments": [{**reply, "replies": [reply]}],
+        "comment_count": 1,
     }
     for read in (
         assistant.shown_text(text)[0],
+        assistant.excerpt(text, 1500),
         assistant.excerpt(text, assistant.MAX_TEXT),
         assistant.render_issue(make_issue(body=text), []),
         assistant.render_issue(
