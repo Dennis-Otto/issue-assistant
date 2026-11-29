@@ -20,6 +20,7 @@ from .renderings import (
     CAP,
     COMMENT,
     ISSUE,
+    NULL_ANSWER,
     Limits,
     RenderingKey,
     Renderings,
@@ -183,17 +184,21 @@ class GitHub:
         the run: a text without a rendering is left out (#585).
 
         The texts of a fixture exist nowhere on GitHub: they are never asked for, and
-        each takes the `body_html` that the fixture records for it, if any."""
+        each takes the `body_html` that the fixture records for it. One without it
+        is left out and counted, as a text that GitHub answered null for, so that no
+        text of a fixture reads its cleaned source on `rendered`."""
         texts = list(texts)
         recorded = self.recorded_renderings()
         found = read_renderings(
             [text for text in texts if text.key not in recorded], limits, self._render
         )
         for text in texts:
-            html = recorded.get(text.key)
-            if html is None:
+            if text.key not in recorded:
                 continue
-            if size_of(html) > CAP:
+            html = recorded[text.key]
+            if html is None:
+                found.fall(text.key, NULL_ANSWER)
+            elif size_of(html) > CAP:
                 found.fall(text.key, ARRIVED_TOO_LARGE)
             else:
                 found.html[text.key] = html

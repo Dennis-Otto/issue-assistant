@@ -11,6 +11,7 @@ GitHubOfRenderings; tests/test_renderings.py tests the requests themselves.
 import dataclasses
 import json
 from collections import Counter
+from pathlib import Path
 
 import pytest
 import yaml
@@ -36,6 +37,7 @@ UPLOADED = f"https://github.com/user-attachments/assets/{UUID}"
 SIGNED = f"https://private-user-images.githubusercontent.com/1/2-{UUID}.png?jwt=a.b.c"
 LOG = "https://github.com/user-attachments/files/101/home-assistant.log"
 OTHER_LOG = "https://github.com/user-attachments/files/102/other.log"
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
 PICTURE = (
     f'<p dir="auto"><a target="_blank" rel="noopener noreferrer" href="{SIGNED}">'
     f'<img src="{SIGNED}" alt="shot" style="max-width: 100%;"></a></p>'
@@ -504,13 +506,12 @@ def test_a_reader_converts_each_rendering_once(monkeypatch):
 # A fixture records its renderings
 
 
-def test_a_fixture_takes_its_recorded_renderings(monkeypatch, tmp_path, root, config):
-    issue = make_issue(1000000, body="*Fixed*", body_html="<p><em>Fixed</em></p>")
-    comment = make_comment(1, "reporter", "*No HTML*", 0.5)
-    (root / "canary.json").write_text(
-        json.dumps({"issue": issue, "comments": [comment]}), encoding="utf-8"
-    )
-    github = FakeGitHub(config, make_issue(5))
+CANARY_ISSUE = FIXTURES / "canary-issue.json"
+
+
+def fixture_context(monkeypatch, tmp_path, root, github, fixture, reading):
+    """The issue.md that `context` writes for the issue of the file `fixture` on
+    `reading`, with the code of the step."""
     code, _, _ = run_main(
         monkeypatch,
         tmp_path,
@@ -518,15 +519,93 @@ def test_a_fixture_takes_its_recorded_renderings(monkeypatch, tmp_path, root, co
         github,
         "context",
         MODE="triage",
-        ISSUE_ASSISTANT_FIXTURE="canary.json",
-        READING=RENDERED,
+        ISSUE_ASSISTANT_FIXTURE=str(fixture),
+        READING=reading,
+    )
+    issue_md = root / assistant.CONTEXT / "issue.md"
+    return code, issue_md.read_text("utf-8") if issue_md.exists() else None
+
+
+def test_a_fixture_takes_its_recorded_renderings(
+    monkeypatch, tmp_path, root, config, capsys
+):
+    """A text with `body_html` reads it, and one without is left out and counted as
+    a text that GitHub answered null for: no text of a fixture reads its cleaned
+    source on `rendered` (#585)."""
+    issue = make_issue(1000000, body="*Fixed*", body_html="<p><em>Fixed</em></p>")
+    comment = make_comment(1, "reporter", f"*{MARKER}*", 0.5)
+    (root / "canary.json").write_text(
+        json.dumps({"issue": issue, "comments": [comment]}), encoding="utf-8"
+    )
+    github = FakeGitHub(config, make_issue(5))
+    code, text = fixture_context(
+        monkeypatch, tmp_path, root, github, "canary.json", RENDERED
     )
     assert code == 0
-    text = (root / assistant.CONTEXT / "issue.md").read_text("utf-8")
-    assert "```\n_Fixed_\n```" in text and "```\n*No HTML*\n```" in text
-    # Nothing about the fixture's issue was asked of GitHub.
+    assert "```\n_Fixed_\n```" in text
+    assert NOTE.format(assistant.NULL_ANSWER) in text and MARKER not in text
+    assert f"Texts left out: 1 ({assistant.NULL_ANSWER}: 1)." in capsys.readouterr().out
+    # Nothing about the fixture's issue was asked of GitHub, only the others.
     assert not [call for call in github.calls if "1000000" in str(call)]
     assert [call for call in github.calls if call[0] == "RENDERINGS"]
+
+
+def test_a_fixture_s_issue_without_its_rendering_skips_the_ai(
+    monkeypatch, tmp_path, root, config, capsys
+):
+    """The issue of a fixture is a text of the task: without `body_html`, the AI
+    skips the run on `rendered`, as the Canary then does."""
+    (root / "canary.json").write_text(
+        json.dumps({"issue": make_issue(1000000, body=MARKER), "comments": []}),
+        encoding="utf-8",
+    )
+    code, text = fixture_context(
+        monkeypatch, tmp_path, root, FakeGitHub(config), "canary.json", RENDERED
+    )
+    assert code == 0 and text is None
+    out = capsys.readouterr().out
+    assert (
+        "GitHub's rendering of the text of issue #1000000 couldn't be read: "
+        f"{assistant.NULL_ANSWER}. The AI skips this run" in out
+    )
+    assert MARKER not in out
+
+
+def test_the_canary_s_context_reads_its_renderings_without_a_request(
+    monkeypatch, tmp_path, root, config, capsys
+):
+    """On `rendered`, the Canary's issue and its comment are the converter's
+    Markdown of the HTML that tests/fixtures/canary-issue.json records, and GitHub is
+    asked for no rendering; nothing is left out."""
+    fixture = assistant.read_fixture(root, str(CANARY_ISSUE))
+    github = FakeGitHub(config)
+    code, text = fixture_context(
+        monkeypatch, tmp_path, root, github, CANARY_ISSUE, RENDERED
+    )
+    assert code == 0
+    for item in [fixture.issue, *fixture.comments]:
+        converted = assistant.markdown_of(item["body_html"], item["body"]).text
+        assert converted.strip() and converted in text
+    assert "couldn't be read" not in text
+    assert not [call for call in github.calls if call[0] == "RENDERINGS"]
+    assert "Texts left out" not in capsys.readouterr().out
+
+
+def test_the_canary_s_context_on_cleaned_reads_no_recorded_rendering(
+    monkeypatch, tmp_path, root, config
+):
+    """On `cleaned`, the default, the recorded HTML changes no byte of what the
+    Canary's context writes."""
+    fixture = json.loads(CANARY_ISSUE.read_text("utf-8"))
+    for item in [fixture["issue"], *fixture["comments"]]:
+        del item["body_html"]
+    (root / "without.json").write_text(json.dumps(fixture), encoding="utf-8")
+    written = [
+        fixture_context(monkeypatch, tmp_path, root, FakeGitHub(config), path, CLEANED)
+        for path in (CANARY_ISSUE, "without.json")
+    ]
+    assert written[0][0] == written[1][0] == 0
+    assert written[0][1] == written[1][1]
 
 
 def test_a_recorded_rendering_above_the_cap_is_not_taken(config):
