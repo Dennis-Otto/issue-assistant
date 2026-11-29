@@ -1414,13 +1414,17 @@ def test_a_run_without_a_closed_issue_to_replay_keeps_and_publishes_nothing():
     its numbers."""
     replay = step_named("replay", "Replay the closed issues")
     assert replay["id"] == "replay"
-    assert replay["run"].endswith(
+    assert (
         'if [[ -f "$RUNNER_TEMP/accuracy/report.md" ]]; then\n'
-        '  echo "report=true" >> "$GITHUB_OUTPUT"\n'
-        "fi\n"
-    )
+        '    echo "report=true" >> "$GITHUB_OUTPUT"\n'
+        "  fi\n"
+        "  exit 0\n"
+    ) in replay["run"]
     jobs = EVALUATE["jobs"]
-    assert jobs["replay"]["outputs"] == {"report": "${{ steps.replay.outputs.report }}"}
+    assert jobs["replay"]["outputs"] == {
+        "report": "${{ steps.replay.outputs.report }}",
+        "paired": "${{ steps.replay.outputs.paired }}",
+    }
     keep = step_named("replay", "Keep the report for the job publish")
     assert keep["if"] == "steps.replay.outputs.report == 'true'"
     # The condition, not a laxer upload, leaves out a report that doesn't exist.
@@ -1440,6 +1444,183 @@ def test_evaluate_takes_the_reading_and_publishes_only_the_cleaned_one():
     replay = step_named("replay", "Replay the closed issues")
     assert replay["env"]["READING"] == "${{ inputs.reading }}"
     assert "inputs.reading == 'cleaned'" in EVALUATE["jobs"]["publish"]["if"]
+
+
+def test_the_evaluate_workflow_takes_a_paired_run_and_keeps_its_files():
+    """A paired run is a choice of its own, no by default, with the issues to skip;
+    its step stops before the job does, so that the files of a run that runs out of
+    time are kept, also when a step failed, and its numbers never reach the page."""
+    inputs = EVALUATE[True]["workflow_dispatch"]["inputs"]
+    assert inputs["paired"]["type"] == "choice"
+    assert inputs["paired"]["options"] == ["no", *assistant.PAIRED_ARMS]
+    assert inputs["paired"]["default"] == "no"
+    assert inputs["paired"]["description"].startswith("Experimental:")
+    assert (inputs["skip"]["type"], inputs["skip"]["default"]) == ("string", "")
+    assert inputs["skip"]["required"] is False
+    assert f"at most {assistant.MOST_PAIRED}" in inputs["issues"]["description"]
+    replay = step_named("replay", "Replay the closed issues")
+    assert replay["env"]["PAIRED"] == "${{ inputs.paired }}"
+    assert replay["env"]["SKIP"] == "${{ inputs.skip }}"
+    job = EVALUATE["jobs"]["replay"]
+    assert replay["timeout-minutes"] == 330
+    # The steps before the replays and the uploads after them fit into the rest.
+    before = sum(
+        step.get("timeout-minutes", 0)
+        for step in steps_of("replay")[: steps_of("replay").index(replay)]
+    )
+    assert replay["timeout-minutes"] + before + 10 <= job["timeout-minutes"]
+    keep = step_named("replay", "Keep the files of the paired run")
+    steps = steps_of("replay")
+    assert steps.index(keep) == steps.index(replay) + 2
+    assert keep["if"] == "always() && inputs.paired != 'no'"
+    assert (
+        keep["uses"]
+        == (step_named("replay", "Keep the report for the job publish")["uses"])
+    )
+    assert keep["with"] == {
+        "name": "paired",
+        "path": "${{ runner.temp }}/paired/paired.json\n"
+        "${{ runner.temp }}/paired/paired.md\n",
+        "if-no-files-found": "warn",
+        "retention-days": 7,
+    }
+    # publish waits for report, which a paired run never sets.
+    assert "paired" not in EVALUATE["jobs"]["publish"]["if"]
+    assert "report" in EVALUATE["jobs"]["publish"]["if"]
+
+
+def run_replay(tmp_path, write=True, **inputs):
+    """The exit code and output of the step that replays the issues, what it wrote
+    to GITHUB_OUTPUT, and the arguments of the evaluate that it ran, or None, with a
+    python3 that writes the report when `write`."""
+    folder = tmp_path / "bin"
+    folder.mkdir()
+    called = tmp_path / "called"
+    fake = folder / "python3"
+    fake.write_text(
+        "#!/usr/bin/env bash\n"
+        f"printf '%s\\n' \"$@\" > '{called.as_posix()}'\n"
+        'while [ "$#" -gt 0 ]; do\n'
+        f'  if [ "$1" = --report ] && [ -n "{"yes" if write else ""}" ]; then '
+        'touch "$2"; fi\n'
+        "  shift\n"
+        "done\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    fake.chmod(0o755)
+    output = tmp_path / "output"
+    output.touch()
+    given = {"ISSUES": "20", "READING": "cleaned", "PAIRED": "no", "SKIP": ""}
+    result = subprocess.run(
+        [
+            shutil.which("bash"),
+            "-e",
+            "-c",
+            step_named("replay", "Replay the closed issues")["run"],
+        ],
+        env={
+            **{
+                name: value
+                for name, value in os.environ.items()
+                if not name.startswith(("GITHUB_", "ANTHROPIC_", "CLAUDE_"))
+            },
+            **given,
+            **inputs,
+            "CLAUDE_CODE_OAUTH_TOKEN": "token",
+            "GITHUB_OUTPUT": str(output),
+            "PATH": os.pathsep.join([str(folder), os.environ["PATH"]]),
+            "RUNNER_TEMP": tmp_path.as_posix(),
+        },
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
+    arguments = (
+        called.read_text(encoding="utf-8").splitlines() if called.exists() else None
+    )
+    return result, output.read_text(encoding="utf-8"), arguments
+
+
+@pytest.mark.mutation_unsafe
+@pytest.mark.parametrize(
+    ("paired", "skip", "flags"),
+    [
+        ("AAD", "", ["--paired", "AAD", "--skip", ""]),
+        ("AD", "12,345", ["--paired", "AD", "--skip", "12,345"]),
+    ],
+)
+def test_a_paired_run_replays_in_pairs_and_sets_paired_in_place_of_report(
+    tmp_path, paired, skip, flags
+):
+    result, output, arguments = run_replay(tmp_path, PAIRED=paired, SKIP=skip)
+    assert result.returncode == 0, result.stdout + result.stderr
+    report = f"{tmp_path.as_posix()}/paired/paired.md"
+    assert arguments == [
+        "-m",
+        "issue_assistant",
+        "evaluate",
+        "--engine",
+        "claude",
+        "--issues",
+        "20",
+        *flags,
+        "--report",
+        report,
+    ]
+    assert output == "paired=true\n"
+
+
+@pytest.mark.mutation_unsafe
+def test_a_paired_run_without_a_report_sets_no_output(tmp_path):
+    """Without a closed issue to replay, or when the replays stopped, there is no
+    report, and nothing is set; the artifact keeps what is there."""
+    result, output, arguments = run_replay(tmp_path, write=False, PAIRED="AD")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert arguments is not None
+    assert output == ""
+
+
+@pytest.mark.mutation_unsafe
+def test_a_run_of_the_page_takes_no_flag_of_a_paired_run(tmp_path):
+    result, output, arguments = run_replay(tmp_path)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert arguments == [
+        "-m",
+        "issue_assistant",
+        "evaluate",
+        "--engine",
+        "claude",
+        "--issues",
+        "20",
+        "--report",
+        f"{tmp_path.as_posix()}/accuracy/report.md",
+    ]
+    assert output == "report=true\n"
+
+
+@pytest.mark.mutation_unsafe
+@pytest.mark.parametrize(
+    ("inputs", "error"),
+    [
+        ({"SKIP": "12"}, "The input skip leaves issues out of a paired run"),
+        ({"PAIRED": "AAD", "SKIP": "12, 34"}, "The input skip takes issue numbers"),
+        ({"PAIRED": "AAD", "SKIP": "12,"}, "The input skip takes issue numbers"),
+        ({"PAIRED": "AD", "SKIP": "1;touch x"}, "The input skip takes issue numbers"),
+        ({"PAIRED": "AD", "SKIP": "12345678901"}, "The input skip takes issue numbers"),
+        ({"PAIRED": "AD", "READING": "rendered"}, "A paired run reads both readings"),
+    ],
+)
+def test_the_inputs_of_a_paired_run_are_checked_before_any_replay(
+    tmp_path, inputs, error
+):
+    result, output, arguments = run_replay(tmp_path, **inputs)
+    assert result.returncode == 1
+    (message,) = re.findall(r"^::error::(.+)$", result.stdout, re.MULTILINE)
+    assert message.startswith(error)
+    assert arguments is None
+    assert output == ""
 
 
 def test_the_command_line_of_the_evaluate_workflow_comes_from_its_lock_file():
@@ -2182,11 +2363,15 @@ def in_paired_order(numbers):
 def paired(root, config, github, engine, arms="AD", count=3, skip=()):
     """A paired run, its file and its report."""
     report = root.parent / "project-paired.md"
-    lines = assistant.evaluate_paired(
+    lines, tables = assistant.evaluate_paired(
         github, config, count, arms, frozenset(skip), report, engine, DAY
     )
     run = json.loads(report.with_suffix(".json").read_text("utf-8"))
-    return lines, run, report.read_text("utf-8")
+    text = report.read_text("utf-8")
+    # The summary of the job shows the tables of the measures as the report has them.
+    assert tables.startswith("### Type\n\n| Pair |")
+    assert f"\n{tables}\n\n## Duplicates and questions\n" in text
+    return lines, run, text
 
 
 def searched(github):
@@ -2704,10 +2889,11 @@ def test_a_paired_run_takes_at_most_100_issues_and_refuses_the_reading_rendered(
 
 def test_a_paired_run_without_a_sample_ends_with_a_notice(config, capsys):
     github = FakeGitHub(config)
-    lines = assistant.evaluate_paired(
+    lines, tables = assistant.evaluate_paired(
         github, config, 3, "AD", frozenset(), Path("unused.md"), None, DAY
     )
     assert lines[-1] == assistant.REPLAYED
+    assert tables == ""
     assert "::notice::Nothing to replay" in capsys.readouterr().out
 
 
@@ -2739,6 +2925,10 @@ def test_the_evaluate_command_replays_in_pairs(
     assert run.skipped == tuple(sorted(skipped))
     assert report.read_text("utf-8").startswith("# Paired replays of the issue")
     assert summary.startswith("### Paired replays on owner/project\n\n- Replayed 1 ")
+    # The tables of the measures follow, for the summary of the job.
+    tables = report.read_text("utf-8").split("\n## The measures\n")[1]
+    tables = tables.split("\n### Type\n")[1].split("\n## Duplicates")[0].rstrip()
+    assert summary.rstrip().endswith(f"\n\n### Type\n{tables}")
     assert github.writes == []
 
 

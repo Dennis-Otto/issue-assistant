@@ -999,20 +999,36 @@ def skip_lines(runs: list[PairedRun]) -> list[str]:
     return lines
 
 
-def render_paired_report(runs: list[PairedRun]) -> str:
-    """The report of one or more paired runs of one engine and model, from their
-    numbers alone. It computes the bounds and decides no pass."""
-    samples = pooled(runs)
-    arms = [
+def arms_of(runs: list[PairedRun]) -> list[str]:
+    """The arms that any of the runs has, in the order of AAD."""
+    return [
         arm
         for arm in PAIRED_ARMS["AAD"]
         if any(arm in PAIRED_ARMS[run.arms] for run in runs)
     ]
-    groups = [
-        group
-        for group in SCORED_GROUPS
-        if group == "type" or any(sample.people[group] for _, sample in samples)
-    ]
+
+
+def measure_tables(samples: list[Pooled], arms: list[str]) -> list[str]:
+    """The table of each measure, each followed by an empty line: Type always, the
+    others where people chose a label of theirs."""
+    lines: list[str] = []
+    for group in SCORED_GROUPS:
+        if group == "type" or any(sample.people[group] for _, sample in samples):
+            lines += [*measure_rows(samples, group, arms), ""]
+    return lines
+
+
+def paired_tables(runs: list[PairedRun]) -> str:
+    """The tables of the measures of the report of `runs`, for the summary of the
+    job: numbers alone, as in the report."""
+    return "\n".join(measure_tables(pooled(runs), arms_of(runs))).rstrip("\n")
+
+
+def render_paired_report(runs: list[PairedRun]) -> str:
+    """The report of one or more paired runs of one engine and model, from their
+    numbers alone. It computes the bounds and decides no pass."""
+    samples = pooled(runs)
+    arms = arms_of(runs)
     engine = ENGINES[runs[0].engine]
     days = sorted({run.day for run in runs})
     repositories = ", ".join(sorted({run.repository for run in runs}))
@@ -1049,10 +1065,7 @@ def render_paired_report(runs: list[PairedRun]) -> str:
         "bound passes a worse D more often than 5 % of the time. The report "
         "decides no pass: the margin is the maintainer's.",
         "",
-    ]
-    for group in groups:
-        lines += [*measure_rows(samples, group, arms), ""]
-    lines += [
+        *measure_tables(samples, arms),
         "## Duplicates and questions",
         "",
         "By agreement only: graded where the issue was closed as a duplicate of an "

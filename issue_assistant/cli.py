@@ -594,9 +594,11 @@ def evaluate_command(
             "may write to."
         )
     work = Path(tempfile.mkdtemp(prefix="issue-assistant-"))
+    # The tables of the measures of a paired run, which its summary shows.
+    tables = ""
     try:
         if arguments.paired:
-            lines = evaluate_paired(
+            lines, tables = evaluate_paired(
                 github,
                 config,
                 arguments.issues,
@@ -620,7 +622,7 @@ def evaluate_command(
     finally:
         shutil.rmtree(work, ignore_errors=True)
     title = "Paired replays" if arguments.paired else "Accuracy"
-    summary(f"{title} on {repository}", lines, False)
+    summary(f"{title} on {repository}", lines, False, sections=tables)
     return 0
 
 

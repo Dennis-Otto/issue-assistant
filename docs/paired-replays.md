@@ -4,7 +4,7 @@ description: How paired replays of evaluate compare the reading rendered with to
 
 # Paired replays
 
-Is the experimental [reading `rendered`](security/rendered-reading.md) better or worse than today's `cleaned`? Two runs of `evaluate`, one for each reading, can't tell: their samples differ, and the engine doesn't answer the same context the same way twice. A paired run replays each sample in two or three ways, its *arms*, with the same memo and the same moment: **A** with today's reading, **A′** with A again, which shows how often the engine changes its answer by itself, and **D** with the reading `rendered`, as [#545](https://github.com/Dennis-Otto/issue-assistant/issues/545) describes. `evaluate --paired` runs one on your computer; its input in the workflow Evaluate comes in the next step of #545.
+Is the experimental [reading `rendered`](security/rendered-reading.md) better or worse than today's `cleaned`? Two runs of `evaluate`, one for each reading, can't tell: their samples differ, and the engine doesn't answer the same context the same way twice. A paired run replays each sample in two or three ways, its *arms*, with the same memo and the same moment: **A** with today's reading, **A′** with A again, which shows how often the engine changes its answer by itself, and **D** with the reading `rendered`, as [#545](https://github.com/Dennis-Otto/issue-assistant/issues/545) describes. `evaluate --paired` runs one on your computer, and [the input `paired` of the workflow Evaluate](#in-the-workflow-evaluate) on GitHub.
 
 ## A paired run
 
@@ -20,6 +20,23 @@ PYTHONPATH=path/to/issue-assistant python3 -P -m issue_assistant evaluate --pair
 - **The renderings.** They are asked for once, before the first replay, by number as [the reading `rendered`](security/rendered-reading.md) reads them: the issue and the comments of every sample, with the other issues and the discussions. D asks later only for what that read doesn't hold, such as an older issue that its own search finds, within the same limits of Evaluate, which count each sample once whatever the arms; A and A′ ask for none. When not one text got a rendering, or GitHub failed on the texts so that none was asked for, the run stops before its first replay, with the texts by reason, since D would read what A reads.
 - **The files.** `NAME-paired.json` and the report `NAME-paired.md` go next to the checkout, or where `--report` names the report, with the file beside it. The file is written anew after each sample, `complete` false until the last, so a run that stops keeps the samples it finished. An arm that fails is counted by its kind, such as `stopped at max_turns` or `met an error of GitHub`, never by its message; any other error ends the run by the name of its type alone. `--paired` refuses `READING=rendered`, since it reads both.
 - **The cost.** Each arm is a run of the engine's command line, so a paired run costs two or three times what `evaluate` does: about $0.23 and 42 s a replay with Opus on 2026-11-09, so about $14 and 42 minutes for 20 issues on `AAD`.
+
+## In the workflow Evaluate
+
+The workflow Evaluate of this repository runs a paired run on GitHub, in the job `replay` with its runner, its firewall, its read-only token and the secret of the environment `issue-assistant`, as [How the numbers get here](accuracy.md#how-the-numbers-get-here) describes. A maintainer starts it under *Actions → Evaluate → Run workflow*, or from a terminal:
+
+```sh
+gh workflow run evaluate.yml --repo Dennis-Otto/issue-assistant \
+  -f repository=Dennis-Otto/paperless-sync -f issues=20 -f paired=AAD
+```
+
+- **The inputs.** `paired` is `no` by default, a measurement of the accuracy page, or `AAD` or `AD`; `issues` takes at most 100 then; `reading` stays `cleaned`, since a paired run reads both; and `skip` takes the issue numbers to leave out, separated by commas without spaces, such as the line of an earlier report for that repository. The step checks `skip` and `reading` before the first replay, and refuses `skip` without `paired`.
+- **The time.** The step *Replay the closed issues* stops after 330 minutes, below the 350 of the job, so that the files of a run that runs out of time are still kept. 100 issues on `AAD` take about 3.5 hours, with up to 20 minutes for the renderings.
+- **The artifact `paired`** keeps `paired.json` and `paired.md` for 7 days, also when the step failed or ran out of time: `paired.json` then holds the samples finished before, with `complete` false, and `paired-report paired.json` writes their report. It warns when an earlier step failed before anything was written.
+- **The summary of the job** gives the lines of the run and the tables of the measures, as the report has them.
+- **No paired number reaches the accuracy page.** The step sets the output `paired` in place of `report`, so the job `publish` doesn't run.
+- **The cost.** Each issue costs two replays on `AD` and three on `AAD`, about $0.23 each with Opus on 2026-11-09, and at most $1.00, the limit of a replay. So 2 issues on `AD` cost about $1, 20 on `AAD` about $14 and 42 minutes, and 100 on `AAD` about $68, at most $300. A run of each repository may go side by side, since only runs of one repository wait for each other.
+- **A first run.** 2 issues on `AD` in one repository show the texts by reason that fell back, and the requests and the points of the renderings, before a larger run. Then one run for each repository, and `paired-report` with all of their files pools them: download the artifacts, such as with `gh run download RUN --repo Dennis-Otto/issue-assistant --name paired --dir RUN`, and give `paired-report` each `paired.json`.
 
 ## The file and the report
 
