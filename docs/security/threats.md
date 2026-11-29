@@ -8,6 +8,8 @@ description: What an issue can try to make the AI of the issue assistant do, wit
 
 What an issue can try to make the AI do or write, with the countermeasure and the evidence of each.
 
+On `rendered`, the default since [#585](https://github.com/Dennis-Otto/issue-assistant/issues/585), the AI reads [GitHub's rendering](rendered-reading.md) through the converter's closed list; a row that cleans a source describes `cleaned` and the discussions.
+
 | Threat | Countermeasure | Evidence |
 | --- | --- | --- |
 | An issue tells the AI to run a command, read a secret or reach a server | Each engine runs with only tools that read, as [the boundary of each engine](engines.md#the-boundary-of-each-engine) shows, with a read-only token or none, and the egress firewall allows only the hosts of the engine of `config.toml`, which a step proves before the AI runs: the job stops when a host outside the policy answers | `test_each_engine_can_only_read_the_checkout`, `test_only_the_analyze_job_runs_an_engine_and_only_with_read_permissions`, `test_the_firewall_template_allows_only_named_hosts`, `test_the_ai_runs_only_once_the_network_block_holds` in `tests/test_templates.py` |

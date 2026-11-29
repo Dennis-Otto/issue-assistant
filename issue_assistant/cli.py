@@ -123,17 +123,18 @@ def event_payload(number: int) -> dict[str, Any]:
 
 def reading_of(mode: str | None, setting: str = "") -> str:
     """The reading of the run (#521, #585): the input reading, which the action hands
-    on as READING, else `setting`, [context] reading of config.toml, else `cleaned`.
+    on as READING, else `setting`, [context] reading of config.toml, else the default,
+    the first of READINGS, which is `rendered`.
     Any value of the input but the two is an error; load_config stops on any other
     value of the setting, and `check` names it. A task of the discussions reads
     `cleaned` in this step, with a notice."""
     given = os.environ.get(READING_VARIABLE, "")
     if given and given not in READINGS:
         raise AssistantError(
-            f"The input reading takes {READING_CLEANED} or {READING_RENDERED}, "
+            f"The input reading takes {READING_RENDERED} or {READING_CLEANED}, "
             f"not {given!r}."
         )
-    value = given or setting or READING_CLEANED
+    value = given or setting or READINGS[0]
     if value == READING_RENDERED and mode in DISCUSSION_MODES:
         command(
             "notice",
@@ -260,7 +261,7 @@ SCRIPT_OPTIONS: dict[str, dict[str, dict[str, Any]]] = {
         },
         "--paired": {
             "choices": tuple(PAIRED_ARMS),
-            "help": "replay each closed issue with today's reading (A), with it again "
+            "help": "replay each closed issue with the reading cleaned (A), with it again "
             "(A') for AAD, and with the reading rendered (D), taken at random from "
             "the pool, and write NAME-paired.json beside the report",
         },
@@ -584,6 +585,12 @@ def evaluate_command(
     config = evaluated_config(config, arguments.engine, arguments.model)
     if arguments.skip and not arguments.paired:
         raise AssistantError("--skip leaves issues out of a paired run: add --paired.")
+    if arguments.paired and os.environ.get(READING_VARIABLE):
+        raise AssistantError(
+            f"--paired reads both readings, {READING_CLEANED} for A and "
+            f"{READING_RENDERED} for D, so it takes no {READING_VARIABLE}: leave it "
+            "empty."
+        )
     name = "paired" if arguments.paired else "accuracy"
     written = (arguments.report or root.parent / f"{github.name}-{name}.md").resolve()
     if arguments.paired and written.suffix.lower() == ".json":
@@ -616,7 +623,6 @@ def evaluate_command(
                 written,
                 local_engine(config, work),
                 datetime.now(UTC).date(),
-                reading,
             )
         else:
             lines = evaluate(

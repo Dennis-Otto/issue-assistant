@@ -1,0 +1,172 @@
+{
+ "about": "Twelve texts with math, as GitHub's bodyHTML of an issue holds them when it is read by number, with the elements math-renderer that GitHub writes for inline math, block math and a fence of math (2026-11-29): plain inline math, inline math in backticks, in a cell and in a list item, block math, a fence of math, math that the page draws transparent or white, with a phantom, with a comment and of a tiny size, and an address and a \\href that GitHub links as text in place of math. Plain math stays as its TeX; math that TEX_THAT_HIDES of the converter matches, a backslash, a % or a &, becomes the note of math, also where the page shows its words, and no word that the page hides reaches the Markdown. Each text names the TeX that stays and how many notes of math it gives.",
+ "texts": [
+  {
+   "text": "Zqa before $x^2 + Zqinline$ Zqb after\n",
+   "github shows": [
+    "Zqa",
+    "Zqinline",
+    "Zqb"
+   ],
+   "github hides": [],
+   "math that stays as its TeX": [
+    "$x^2 + Zqinline$"
+   ],
+   "notes of math": 0,
+   "html": "<p dir=\"auto\">Zqa before <math-renderer class=\"js-inline-math\" style=\"display: inline-block\" data-run-id=\"f41ea8a7b1aa620b52f291c1ff685ec6\">$x^2 + Zqinline$</math-renderer> Zqb after</p>"
+  },
+  {
+   "text": "Zqa before\n\n$$\n\\text{Zqblock} + \\frac{1}{2}\n$$\n\nZqb after\n",
+   "github shows": [
+    "Zqa",
+    "Zqblock",
+    "Zqb"
+   ],
+   "github hides": [],
+   "the converter takes out": {
+    "Zqblock": "math whose TeX can hide a word, which the converter writes as its note"
+   },
+   "math that stays as its TeX": [],
+   "notes of math": 1,
+   "html": "<p dir=\"auto\">Zqa before</p>\n<p dir=\"auto\"><math-renderer class=\"js-display-math\" style=\"display: block\" data-run-id=\"11d9c4c08c1772d1b3dbb5ae8071b6c4\">$$\n\\text{Zqblock} + \\frac{1}{2}\n$$</math-renderer></p>\n<p dir=\"auto\">Zqb after</p>"
+  },
+  {
+   "text": "Zqa before\n\n```math\nZqfence = \\sqrt{2}\n```\n\nZqb after\n",
+   "github shows": [
+    "Zqa",
+    "Zqfence",
+    "Zqb"
+   ],
+   "github hides": [],
+   "the converter takes out": {
+    "Zqfence": "math whose TeX can hide a word, which the converter writes as its note"
+   },
+   "math that stays as its TeX": [],
+   "notes of math": 1,
+   "html": "<p dir=\"auto\">Zqa before</p>\n<math-renderer class=\"js-display-math\" style=\"display: block\" data-run-id=\"3104f3cb96dcdf0c8edde163301a309b\">$$Zqfence = \\sqrt{2}$$</math-renderer>\n<p dir=\"auto\">Zqb after</p>"
+  },
+  {
+   "text": "Zqa before $`Zqtick + 1`$ Zqb after\n",
+   "github shows": [
+    "Zqa",
+    "Zqtick",
+    "Zqb"
+   ],
+   "github hides": [],
+   "math that stays as its TeX": [
+    "$Zqtick + 1$"
+   ],
+   "notes of math": 0,
+   "html": "<p dir=\"auto\">Zqa before <math-renderer class=\"js-inline-math\" style=\"display: inline-block\" data-run-id=\"0077b615356f5a479a7c34933eb41f87\">$Zqtick + 1$</math-renderer> Zqb after</p>"
+  },
+  {
+   "text": "Zqa before $\\color{transparent}{Zqtransparent}$ Zqb after\n",
+   "github shows": [
+    "Zqa",
+    "Zqb"
+   ],
+   "github hides": [
+    "Zqtransparent"
+   ],
+   "math that stays as its TeX": [],
+   "notes of math": 1,
+   "html": "<p dir=\"auto\">Zqa before <math-renderer class=\"js-inline-math\" style=\"display: inline-block\" data-run-id=\"87644292ae43dda5c11131a67e0f68cb\">$\\color{transparent}{Zqtransparent}$</math-renderer> Zqb after</p>"
+  },
+  {
+   "text": "Zqa before $x \\phantom{Zqphantom} y$ Zqb after\n",
+   "github shows": [
+    "Zqa",
+    "Zqb"
+   ],
+   "github hides": [
+    "Zqphantom"
+   ],
+   "math that stays as its TeX": [],
+   "notes of math": 1,
+   "html": "<p dir=\"auto\">Zqa before <math-renderer class=\"js-inline-math\" style=\"display: inline-block\" data-run-id=\"92302d50f17516ea47a8421ba66087b4\">$x \\phantom{Zqphantom} y$</math-renderer> Zqb after</p>"
+  },
+  {
+   "text": "Zqa before\n\n$$\nx = 1 % Zqcomment\n$$\n\nZqb after\n",
+   "github shows": [
+    "Zqa",
+    "Zqb"
+   ],
+   "github hides": [
+    "Zqcomment"
+   ],
+   "math that stays as its TeX": [],
+   "notes of math": 1,
+   "html": "<p dir=\"auto\">Zqa before</p>\n<p dir=\"auto\"><math-renderer class=\"js-display-math\" style=\"display: block\" data-run-id=\"9a2240174ce4743b8f16961297932aa2\">$$\nx = 1 % Zqcomment\n$$</math-renderer></p>\n<p dir=\"auto\">Zqb after</p>"
+  },
+  {
+   "text": "Zqa before $\\textcolor{white}{Zqwhite}$ Zqb after\n",
+   "github shows": [
+    "Zqa",
+    "Zqb"
+   ],
+   "github hides": [
+    "Zqwhite"
+   ],
+   "math that stays as its TeX": [],
+   "notes of math": 1,
+   "html": "<p dir=\"auto\">Zqa before <math-renderer class=\"js-inline-math\" style=\"display: inline-block\" data-run-id=\"66c936881d2ea9cd6a3d270de1b4f02d\">$\\textcolor{white}{Zqwhite}$</math-renderer> Zqb after</p>"
+  },
+  {
+   "text": "Zqa before $\\text{https://github.com/user-attachments/files/1/Zqmathtext.log}$ Zqb after\n",
+   "github shows": [
+    "Zqa",
+    "Zqmathtext",
+    "Zqb"
+   ],
+   "github hides": [],
+   "math that stays as its TeX": [],
+   "notes of math": 0,
+   "html": "<p dir=\"auto\">Zqa before $\\text{<a href=\"https://github.com/user-attachments/files/1/Zqmathtext.log%7D$\">https://github.com/user-attachments/files/1/Zqmathtext.log}$</a> Zqb after</p>"
+  },
+  {
+   "text": "Zqa before $https://github.com/user-attachments/files/1/Zqmathbare.log$ Zqb after\n",
+   "github shows": [
+    "Zqa",
+    "Zqmathbare",
+    "Zqb"
+   ],
+   "github hides": [],
+   "math that stays as its TeX": [],
+   "notes of math": 0,
+   "html": "<p dir=\"auto\">Zqa before $<a href=\"https://github.com/user-attachments/files/1/Zqmathbare.log$\">https://github.com/user-attachments/files/1/Zqmathbare.log$</a> Zqb after</p>"
+  },
+  {
+   "text": "| a | b |\n|---|---|\n| $Zqcell^2$ | Zqplain |\n\n- item $Zqitem_1$\n- Zqlast\n",
+   "github shows": [
+    "Zqcell",
+    "Zqplain",
+    "Zqitem",
+    "Zqlast"
+   ],
+   "github hides": [],
+   "math that stays as its TeX": [
+    "$Zqcell^2$",
+    "$Zqitem_1$"
+   ],
+   "notes of math": 0,
+   "html": "<markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><math-renderer class=\"js-inline-math\" style=\"display: inline-block\" data-run-id=\"ab2a5624a33dab227833dc6b2015560f\">$Zqcell^2$</math-renderer></td>\n<td>Zqplain</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>\n<ul dir=\"auto\">\n<li>item <math-renderer class=\"js-inline-math\" style=\"display: inline-block\" data-run-id=\"ab2a5624a33dab227833dc6b2015560f\">$Zqitem_1$</math-renderer>\n</li>\n<li>Zqlast</li>\n</ul>"
+  },
+  {
+   "text": "Zqa before $\\tiny{Zqtiny}$ and $\\href{https://example.com/Zqhref}{Zqshown}$ Zqb after\n",
+   "github shows": [
+    "Zqa",
+    "Zqtiny",
+    "Zqhref",
+    "Zqshown",
+    "Zqb"
+   ],
+   "github hides": [],
+   "the converter takes out": {
+    "Zqtiny": "math whose TeX can hide a word, which the converter writes as its note"
+   },
+   "math that stays as its TeX": [],
+   "notes of math": 1,
+   "html": "<p dir=\"auto\">Zqa before <math-renderer class=\"js-inline-math\" style=\"display: inline-block\" data-run-id=\"d7c128d06fae6fee21056e5d540c8db6\">$\\tiny{Zqtiny}$</math-renderer> and $\\href{<a href=\"https://example.com/Zqhref%7D%7BZqshown%7D$\" rel=\"nofollow\">https://example.com/Zqhref}{Zqshown}$</a> Zqb after</p>"
+  }
+ ]
+}

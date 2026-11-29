@@ -946,14 +946,20 @@ def test_the_report_has_each_measure_and_a_line_for_each_issue(config):
         assistant.Outcome(sample(25), error="Claude failed: a | b"),
     ]
     text = assistant.render_evaluation(
-        config, assistant.ENGINES["claude"], run, date(2026, 10, 17), outcomes, 40
+        config,
+        assistant.ENGINES["claude"],
+        run,
+        date(2026, 10, 17),
+        outcomes,
+        40,
+        assistant.READING_RENDERED,
     )
     link = "https://github.com/owner/project/issues"
     assert text == (
         "# How accurate the issue assistant is on owner/project\n"
         "\n"
-        "Measured on 2026-10-17 with Claude, `claude-opus-5-5`, on the 6 newest of "
-        "40 closed issues read that people labelled or closed as a duplicate of an "
+        "Measured on 2026-10-17 with Claude, `claude-opus-5-5`, reading rendered, on "
+        "the 6 newest of 40 closed issues read that people labelled or closed as a duplicate of an "
         "older issue, and that the assistant never analyzed. It analyzed each as it "
         "was a minute after it was opened, with the issues, discussions and releases "
         "of that moment, and compared its choices with what the maintainers "
@@ -1007,6 +1013,7 @@ def test_a_report_without_failures_or_costs_says_neither(config):
         date(2026, 10, 17),
         [outcome(sample(20, type={"bug"}), type={"bug"}, asks=True)],
         1,
+        assistant.READING_CLEANED,
     )
     assert "failed" not in text and "cost" not in text
     assert (
@@ -1018,7 +1025,7 @@ def test_a_report_without_failures_or_costs_says_neither(config):
 # The numbers of the accuracy page, from a report
 
 
-def report_of(*outcomes, engine="claude"):
+def report_of(*outcomes, engine="claude", reading=assistant.READING_RENDERED):
     """A report as `evaluate` writes it, of outcomes or of one of each kind."""
     config = assistant.load_config(ROOT / "tests" / "sample", REPOSITORY)
     return assistant.render_evaluation(
@@ -1039,6 +1046,7 @@ def report_of(*outcomes, engine="claude"):
             assistant.Outcome(sample(25), error="Claude failed: a | b"),
         ],
         40,
+        reading,
     )
 
 
@@ -1076,13 +1084,14 @@ def test_the_accuracy_section_has_the_numbers_of_the_report():
         ),
         1,
         "0.30",
+        "rendered",
     )
     assert assistant.accuracy_section(found) == (
         "### [owner/project](https://github.com/owner/project)\n"
         "\n"
-        "Measured on 2026-10-17 with Claude, `claude-opus-5-5`, on the 3 newest of 40 "
-        "closed issues read that people labelled or closed as a duplicate of an older "
-        "issue, and that the assistant never analyzed. 1 of the 3 analyses failed; "
+        "Measured on 2026-10-17 with Claude, `claude-opus-5-5`, reading rendered, on "
+        "the 3 newest of 40 closed issues read that people labelled or closed as a "
+        "duplicate of an older issue, and that the assistant never analyzed. 1 of the 3 analyses failed; "
         "they count in no measure. The analyses cost $0.30 at the prices of the API. "
         "Small numbers vary: with few issues, one more found or missed moves a share a "
         "lot, so each share names its counts, and each measure the issues that it "
@@ -1121,6 +1130,30 @@ def test_an_accuracy_section_without_failures_or_costs_says_neither():
     section = assistant.accuracy_section(found)
     assert "failed" not in section and "cost" not in section
     assert "never analyzed. Small numbers vary" in section
+
+
+def test_the_accuracy_page_takes_the_line_with_its_reading_and_the_one_before_it():
+    """A report names the reading of its replays since #585, and so does the section
+    of the page. A report without it, as those of 2026-11-09 were, still fits, and
+    the page keeps an older section as it stands until its repository is measured
+    again."""
+    new = report_of(reading=assistant.READING_CLEANED)
+    found = assistant.measurement_of(new)
+    assert found.reading == "cleaned"
+    assert "`claude-opus-5-5`, reading cleaned, on the 3 newest of 40 closed" in (
+        assistant.accuracy_section(found)
+    )
+    old = new.replace(", reading cleaned, on the", ", on the")
+    assert old != new
+    before = assistant.measurement_of(old)
+    assert before == dataclasses.replace(found, reading=None)
+    assert "`claude-opus-5-5`, on the 3 newest of 40 closed" in (
+        assistant.accuracy_section(before)
+    )
+    other = assistant.measurement_of(old.replace("owner/project", "owner/other"))
+    page = assistant.page_with_numbers(assistant.page_with_numbers(PAGE, other), found)
+    assert assistant.accuracy_section(other) in page
+    assert assistant.accuracy_section(found) in page
 
 
 def accuracy_page_arguments(report):
@@ -1172,6 +1205,8 @@ GOOD_ROW = "| Type | 100 % (1 of 1) | 100 % (1 of 1) | 1 |"
         ("2026-10-17", "2026-13-40", "is no day"),
         ("2026-10-17", "yesterday", "its head"),
         ("with Claude,", "with Skynet,", "the engine Skynet"),
+        ("reading rendered,", "reading raw,", "its head"),
+        ("reading rendered,", "reading rendered", "its head"),
         ("`claude-opus-5-5`", "`a` <img src=x> `b`", "its head"),
         ("The analyses cost $0.30", "The analyses cost $free", "its head"),
         ("1 of the 3 analyses failed", "many of the 3 analyses failed", "its head"),
@@ -1432,20 +1467,26 @@ def test_a_run_without_a_closed_issue_to_replay_keeps_and_publishes_nothing():
     # The condition, not a laxer upload, leaves out a report that doesn't exist.
     assert keep["with"]["if-no-files-found"] == "error"
     assert jobs["publish"]["if"] == (
-        "needs.replay.outputs.report == 'true' && inputs.reading == 'cleaned'"
+        "needs.replay.outputs.report == 'true' && inputs.reading == 'repository'"
     )
 
 
-def test_evaluate_takes_the_reading_and_publishes_only_the_cleaned_one():
-    """The input reading of a run by hand reaches evaluate as READING; a replay on
-    the experimental reading rendered keeps its report as the artifact of the run,
-    and the page keeps its numbers."""
+def test_evaluate_takes_the_reading_and_publishes_only_the_repository_s():
+    """The first choice of the input reading, and its default, is the repository's:
+    READING stays empty, so that evaluate reads [context] reading of the config.toml
+    of the repository that it measures, and rendered without it, as the repository's
+    own runs read (#585). Only that choice publishes; a replay on another reading
+    keeps its report as the artifact of the run, and the page keeps its numbers."""
     given = EVALUATE[True]["workflow_dispatch"]["inputs"]["reading"]
-    assert given["description"].startswith("Experimental:")
-    assert (given["options"], given["default"]) == (list(assistant.READINGS), "cleaned")
+    assert given["description"].startswith("How the replays read the texts")
+    assert "xperimental" not in given["description"]
+    assert given["options"] == ["repository", *assistant.READINGS]
+    assert given["default"] == "repository"
     replay = step_named("replay", "Replay the closed issues")
-    assert replay["env"]["READING"] == "${{ inputs.reading }}"
-    assert "inputs.reading == 'cleaned'" in EVALUATE["jobs"]["publish"]["if"]
+    assert replay["env"]["READING"] == (
+        "${{ inputs.reading != 'repository' && inputs.reading || '' }}"
+    )
+    assert "inputs.reading == 'repository'" in EVALUATE["jobs"]["publish"]["if"]
 
 
 def test_the_evaluate_workflow_takes_a_paired_run_and_keeps_its_files():
@@ -1456,7 +1497,9 @@ def test_the_evaluate_workflow_takes_a_paired_run_and_keeps_its_files():
     assert inputs["paired"]["type"] == "choice"
     assert inputs["paired"]["options"] == ["no", *assistant.PAIRED_ARMS]
     assert inputs["paired"]["default"] == "no"
-    assert inputs["paired"]["description"].startswith("Experimental:")
+    assert inputs["paired"]["description"].startswith(
+        "Replay each issue with the reading cleaned (A)"
+    )
     assert (inputs["skip"]["type"], inputs["skip"]["default"]) == ("string", "")
     assert inputs["skip"]["required"] is False
     assert f"at most {assistant.MOST_PAIRED}" in inputs["issues"]["description"]
@@ -1513,7 +1556,8 @@ def run_replay(tmp_path, write=True, **inputs):
     fake.chmod(0o755)
     output = tmp_path / "output"
     output.touch()
-    given = {"ISSUES": "20", "READING": "cleaned", "PAIRED": "no", "SKIP": ""}
+    # The input reading repository, the default, gives an empty READING.
+    given = {"ISSUES": "20", "READING": "", "PAIRED": "no", "SKIP": ""}
     result = subprocess.run(
         [
             shutil.which("bash"),
@@ -1612,6 +1656,7 @@ def test_a_run_of_the_page_takes_no_flag_of_a_paired_run(tmp_path):
         ({"PAIRED": "AD", "SKIP": "1;touch x"}, "The input skip takes issue numbers"),
         ({"PAIRED": "AD", "SKIP": "12345678901"}, "The input skip takes issue numbers"),
         ({"PAIRED": "AD", "READING": "rendered"}, "A paired run reads both readings"),
+        ({"PAIRED": "AAD", "READING": "cleaned"}, "A paired run reads both readings"),
     ],
 )
 def test_the_inputs_of_a_paired_run_are_checked_before_any_replay(
@@ -2034,9 +2079,17 @@ def fake_claude(answers):
     return run
 
 
+@pytest.mark.parametrize("setting", [None, "cleaned"])
 def test_the_evaluate_command_writes_the_report_next_to_the_checkout(
-    monkeypatch, tmp_path, root, config, github
+    monkeypatch, tmp_path, root, config, github, setting
 ):
+    """evaluate reads as the repository that it measures: [context] reading of its
+    config.toml, and the default, rendered, without it (#585); the report names the
+    reading."""
+    if setting:
+        settings = root / assistant.SETTINGS / "config.toml"
+        text = settings.read_text("utf-8")
+        settings.write_text(f'{text}\n[context]\nreading = "{setting}"\n', "utf-8")
     monkeypatch.setattr(assistant.cli, "datetime", Frozen)
     monkeypatch.setattr(assistant.shutil, "which", lambda name: f"/usr/bin/{name}")
     monkeypatch.setattr(
@@ -2057,11 +2110,14 @@ def test_the_evaluate_command_writes_the_report_next_to_the_checkout(
     assert (code, outputs) == (0, "")
     report = tmp_path / "project-accuracy.md"
     text = report.read_text("utf-8")
+    reading = setting or "rendered"
     assert text.startswith(
         "# How accurate the issue assistant is on owner/project\n\nMeasured on "
-        "2026-10-07 with Claude, `claude-opus-5-5`, on the 2 newest of 6 closed "
-        "issues read"
+        f"2026-10-07 with Claude, `claude-opus-5-5`, reading {reading}, on the 2 "
+        "newest of 6 closed issues read"
     )
+    asked = [call for call in github.calls if call[0] == "RENDERINGS"]
+    assert bool(asked) == (reading == "rendered")
     assert "| Sure duplicates | 100 % (1 of 1) | 100 % (1 of 1) | 1 |" in text
     assert "The analyses cost $1.00 at the prices of the API." in text
     assert summary == (
@@ -2235,7 +2291,7 @@ def test_the_evaluate_command_writes_nothing_on_github(
 def test_the_replays_read_their_renderings_within_one_budget_of_evaluate(
     root, config, github
 ):
-    """On the experimental reading rendered (#521), the replays share Evaluate's
+    """On the reading rendered (#521), the replays share Evaluate's
     limits, which grow with its samples, in place of those of each context; on
     cleaned, none asks for a rendering."""
     samples, _ = assistant.choose_samples(github, config, 3)
@@ -2892,24 +2948,39 @@ def test_the_paired_json_is_written_after_each_sample(root, config, github):
 
 
 @pytest.mark.parametrize(
-    ("count", "reading", "error"),
-    [
-        (0, "cleaned", "from 1 to 100, not 0."),
-        (101, "cleaned", "from 1 to 100, not 101."),
-        (
-            1,
-            "rendered",
-            "--paired reads both readings, so it takes no READING=rendered",
-        ),
-    ],
+    ("count", "error"),
+    [(0, "from 1 to 100, not 0."), (101, "from 1 to 100, not 101.")],
 )
-def test_a_paired_run_takes_at_most_100_issues_and_refuses_the_reading_rendered(
-    config, github, count, reading, error
-):
+def test_a_paired_run_takes_at_most_100_issues(config, github, count, error):
     with pytest.raises(assistant.AssistantError, match=re.escape(error)):
         assistant.evaluate_paired(
-            github, config, count, "AD", frozenset(), Path("x.md"), None, DAY, reading
+            github, config, count, "AD", frozenset(), Path("x.md"), None, DAY
         )
+    assert github.calls == []
+
+
+@pytest.mark.parametrize("given", ["cleaned", "rendered"])
+def test_a_paired_run_refuses_any_reading_of_the_input(
+    monkeypatch, tmp_path, root, github, capsys, given
+):
+    """A paired run reads A on cleaned and D on rendered, whatever the reading of
+    the repository, so READING, which the input names, stops it before any replay;
+    the input repository of Evaluate leaves READING empty (#585)."""
+    code, _, _ = run_main(
+        monkeypatch,
+        tmp_path,
+        root,
+        github,
+        "evaluate",
+        "--paired",
+        "AD",
+        READING=given,
+    )
+    assert code == 1
+    assert (
+        "::error::--paired reads both readings, cleaned for A and rendered for D, so "
+        "it takes no READING: leave it empty." in capsys.readouterr().out
+    )
     assert github.calls == []
 
 

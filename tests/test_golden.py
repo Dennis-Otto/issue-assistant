@@ -226,7 +226,7 @@ LOG = "https://github.com/user-attachments/files/101/home-assistant.log"
 
 @pytest.mark.usefixtures("root")
 def test_the_context_on_the_reading_rendered_reads_as_its_golden_file(config):
-    """A first analysis on the experimental reading rendered (#521): each text that
+    """A first analysis on the reading rendered (#521), the default (#585): each text that
     GitHub rendered is the converter's Markdown of it, the fields of a form as rows
     of `### label` and an uploaded picture at the address of its source, never the
     signed one of the rendering; a comment that GitHub shows collapsed is never

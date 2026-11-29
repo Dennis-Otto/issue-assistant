@@ -607,7 +607,7 @@ problem = """The job with the AI of the Evaluate workflow stopped before it had 
 the log of the failed step says why, such as a repository without
 `.github/labels.toml`, an environment without the engine's secret, or a number of
 issues outside 1 to 200. A paired run also stops on an input `skip` that isn't issue
-numbers separated by commas, on the reading `rendered`, on more than 100 issues, and
+numbers separated by commas, on an input `reading` other than `repository`, on more than 100 issues, and
 before its first replay when not one text got a rendering; the artifact `paired` keeps
 the samples that it finished. Only a run by hand starts it, on `main`."""
 why = """The numbers of `docs/accuracy.md` show how far the analyses can be trusted, and

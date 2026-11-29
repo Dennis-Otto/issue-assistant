@@ -1140,8 +1140,8 @@ def render_paired_report(runs: list[PairedRun]) -> str:
         f"# Paired replays of the issue assistant on {repositories}",
         "",
         f"Replayed from {days[0].isoformat()} to {days[-1].isoformat()} with "
-        f"{engine.name}, `{runs[0].model}`: each sample with today's reading "
-        "(A), "
+        f"{engine.name}, `{runs[0].model}`: each sample with the reading "
+        "cleaned (A), "
         + ("with it again (A′) where the run has it, " if ARM_AGAIN in arms else "")
         + "and with the reading rendered (D), all with one memo and the same "
         "moment."

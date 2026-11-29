@@ -1,5 +1,5 @@
 """`evaluate --paired` (#545): each sample replayed in the arms of a paired run, A
-with today's reading `cleaned`, A' with A again and D with the reading `rendered`,
+with the reading `cleaned`, A' with A again and D with the reading `rendered`,
 all through one Then of the sample with the same memo and the same moment, and the
 file of the run written anew after each sample.
 
@@ -408,7 +408,6 @@ def evaluate_paired(
     report: Path,
     answer: Callable[[], Answered],
     day: date,
-    reading: str = READING_CLEANED,
 ) -> tuple[list[str], str]:
     """Replay `count` samples in the arms of `arms`, write the file of the run next
     to `report` after each sample, then the report, and return the lines of the
@@ -417,12 +416,9 @@ def evaluate_paired(
     The renderings are asked for once, before the first replay, through the memo
     of Evaluate and within its limits, which count each sample once, whatever the
     arms; a replay of D asks only for what the memo doesn't hold yet. Any error but
-    a failure of an arm ends the run by its type alone."""
-    if reading == READING_RENDERED:
-        raise AssistantError(
-            "--paired reads both readings, so it takes no READING=rendered and no "
-            '[context] reading = "rendered": set READING to cleaned.'
-        )
+    a failure of an arm ends the run by its type alone. A and A' read cleaned and D
+    rendered, whatever the reading of the repository: the command line refuses
+    READING for a paired run."""
     if not 1 <= count <= MOST_PAIRED:
         raise AssistantError(
             f"--issues of a paired run must be a whole number from 1 to {MOST_PAIRED}, "
