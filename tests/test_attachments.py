@@ -1496,7 +1496,7 @@ def test_the_answer_that_repeats_a_secret_of_a_file_is_never_posted(config):
 # On the experimental reading rendered (#521)
 
 
-def test_the_job_downloads_what_the_renderings_show(config, root, opener):
+def test_the_job_downloads_what_the_renderings_show(config, root, opener, capsys):
     """On rendered, the job takes the links of the renderings of the issue and of
     its reporter's comments, and asks for no other comment's: the issue first, a
     text of the task, then the reporter's comment."""
@@ -1522,6 +1522,8 @@ def test_the_job_downloads_what_the_renderings_show(config, root, opener):
     # One window of the reporter's comment, after the cursor of the maintainer's.
     assert cursors == assistant.CURSORS
     assert "w0: comments(first: 1, after: $w0)" in request
+    # One notice of what the converter took out, after the cleaned run printed none.
+    assert capsys.readouterr().out.count("What the converter took out") == 1
 
 
 def test_the_job_downloads_nothing_of_a_text_left_out(config, root, opener, capsys):

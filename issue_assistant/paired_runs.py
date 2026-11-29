@@ -27,6 +27,7 @@ from .applying import questions
 from .attachments import ATTACHMENTS, attachments_of, read_index
 from .constants import MOST_PAIRED, PAIRED_SEED
 from .context import REMOVED, ContextCounts, write_context
+from .converter import TAKEN_OUT
 from .engines import ENGINES, engine_named
 from .errors import AssistantError, GitHubError
 from .evaluation import (
@@ -306,6 +307,9 @@ def replay_arm(
             "points": renderings.points if renderings else 0,
             "seconds": round(renderings.seconds, 3) if renderings else 0.0,
         },
+        counted.reader.taken.by_kind()
+        if counted.reader
+        else dict.fromkeys(TAKEN_OUT, 0),
     )
     return ArmRead(replay, files, renderings)
 
