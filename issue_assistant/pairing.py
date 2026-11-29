@@ -70,9 +70,11 @@ PAIRED_FAILURES = {
     "parse": "gave an answer that doesn't parse",
     "context": "had a context that failed",
     "github": "met an error of GitHub",
+    # D left out the sample's own text, so the AI didn't answer it (#585).
+    "left_out": "left out its own text",
 }
-# Why a text was read from its cleaned source in D, by the key that a file holds,
-# with the reason of the reading rendered.
+# Why a text was left out in D, by the key that a file holds, with the reason of
+# the reading rendered.
 FALLBACK_REASONS = dict(
     zip(
         ("estimate", "arrival", "request", "null", "changed", "time", "limit"),
@@ -141,8 +143,8 @@ class ArmReplay:
     cost: float | None
     seconds: float
     turns: int | None
-    # The texts of its context read from their rendering, and those read from their
-    # cleaned source, by the keys of FALLBACK_REASONS.
+    # The texts of its context read from their rendering, and those left out, by
+    # the keys of FALLBACK_REASONS.
     rendered: int
     fallbacks: dict[str, int]
     # The sums of NOTICE_TITLES, and the calls of CALL_TITLES.
@@ -168,8 +170,8 @@ class PairedSample:
     # Whether its issue.md, and whether any file of its context, differs in D.
     own_text: bool
     context: bool
-    # A key of FALLBACK_REASONS when its own text was read from its cleaned source
-    # in D, else empty.
+    # A key of FALLBACK_REASONS when its own text was left out in D, which then
+    # didn't answer it, else empty.
     fallback: str
     order: tuple[str, ...]
     arms: dict[str, ArmReplay]
@@ -911,13 +913,13 @@ def resting_lines(
         f"- **Their own text changed in D:** {sum(s.own_text for _, s in samples)}; "
         "only their context changed: "
         f"{sum(s.context and not s.own_text for _, s in samples)}.",
-        f"- **Their own text fell back to its cleaned source in D:** {len(reasons)}"
+        f"- **Their own text was left out in D:** {len(reasons)}"
         + "".join(
             f"; {reasons.count(key)} as {reason}"
             for key, reason in FALLBACK_REASONS.items()
             if key in reasons
         )
-        + ". They count in every measure.",
+        + ". D didn't answer them, so no pair with D grades them.",
         *(
             f"- **Renderings before the first replay on {run.repository}:** "
             + ", ".join(
@@ -934,7 +936,8 @@ def resting_lines(
             "Texts of the contexts",
             {"rendered": "From their rendering"}
             | {
-                key: f"Cleaned, as {reason}" for key, reason in FALLBACK_REASONS.items()
+                key: f"Left out, as {reason}"
+                for key, reason in FALLBACK_REASONS.items()
             },
             arm_sums(
                 samples, arms, lambda arm: {"rendered": arm.rendered} | arm.fallbacks
@@ -967,7 +970,7 @@ def figure(value: float | None) -> str:
 def own_text(sample: PairedSample) -> str:
     """What D did with the sample's own text and with the rest of its context."""
     if sample.fallback:
-        return f"fell back: {FALLBACK_REASONS[sample.fallback]}"
+        return f"left out: {FALLBACK_REASONS[sample.fallback]}"
     if sample.own_text:
         return "changed"
     return "context only" if sample.context else "same"

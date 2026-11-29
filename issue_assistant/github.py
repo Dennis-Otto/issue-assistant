@@ -180,7 +180,7 @@ class GitHub:
     def renderings(self, texts: Iterable[Text], limits: Limits) -> Renderings:
         """GitHub's HTML of each text of the first step, read by its number in a
         second step within the limits of the command (#521). No failure of it fails
-        the run: a text without a rendering is read from its cleaned source.
+        the run: a text without a rendering is left out (#585).
 
         The texts of a fixture exist nowhere on GitHub: they are never asked for, and
         each takes the `body_html` that the fixture records for it, if any."""

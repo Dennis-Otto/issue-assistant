@@ -410,9 +410,11 @@ def test_a_failed_arm_takes_its_sample_out_of_that_pair_only():
     assert "failed: stopped at max_turns" in text
 
 
-def test_a_sample_whose_text_falls_back_is_counted_by_reason_and_still_counts():
+def test_a_sample_whose_own_text_is_left_out_is_counted_by_reason_and_not_graded():
+    """D didn't answer a sample whose own text it left out (#585): the report lists
+    it, counts it in a row of its own by its reason, and grades no pair with D."""
     samples = [
-        triple(number, own_text=True, context=True, fallback=key)
+        triple(number, d=failed("left_out"), fallback=key)
         for number, key in enumerate(assistant.FALLBACK_REASONS, start=1)
     ]
     samples.append(triple(20, own_text=True, context=True))
@@ -420,12 +422,18 @@ def test_a_sample_whose_text_falls_back_is_counted_by_reason_and_still_counts():
     samples.append(triple(22))
     text = assistant.render_paired_report([paired_run(samples)])
     assert (
-        "- **Their own text changed in D:** 8; only their context changed: 1." in text
+        "- **Their own text changed in D:** 1; only their context changed: 1." in text
     )
-    assert "fell back to its cleaned source in D:** 7; 1 as its estimate" in text
+    assert (
+        "- **Their own text was left out in D:** 7; 1 as its estimate is above the "
+        "cap; " in text
+    )
+    assert "D didn't answer them, so no pair with D grades them." in text
     for reason in assistant.REASONS:
-        assert f"fell back: {reason}" in text
-    assert "| D against A | 10* |" in text
+        assert f"| left out: {reason} | " in text
+    assert "| D | 10 | 7 (7 left out its own text) |" in text
+    assert "| D against A | 3* |" in text
+    assert "| A′ against A | 10* |" in text
     assert (
         "| [owner/project#21](https://github.com/owner/project/issues/21) | context only |"
         in text
@@ -443,7 +451,7 @@ def test_the_sums_of_each_arm_and_the_renderings_before_the_first_replay():
         "1 failed, 9 counted points, 4990 lowest remaining, 2.5 seconds." in text
     )
     assert "| From their rendering | 0 | 0 | 7 |" in text
-    assert "| Cleaned, as its request failed | 0 | 0 | 1 |" in text
+    assert "| Left out, as its request failed | 0 | 0 | 1 |" in text
     assert "| Attachments shown and not downloaded | 0 | 0 | 2 |" in text
     assert "| Seconds of renderings | 0 | 0 | 1.5 |" in text
     assert "- **Opened by a maintainer:** 1 of 2 samples." in text

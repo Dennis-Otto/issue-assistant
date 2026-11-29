@@ -2,12 +2,13 @@
 
 On `cleaned`, the default, nothing is asked for and every reader gives the bytes it
 gave before; the golden files of tests/golden/context hold them. On `rendered`, each
-reader takes the converter's Markdown of GitHub's rendering of a text, and the
-cleaned source of a text without one. FakeGitHub answers the requests of renderings
-from its stores through GitHubOfRenderings; tests/test_renderings.py tests the
-requests themselves.
+reader takes the converter's Markdown of GitHub's rendering of a text, and leaves
+out a text without one, for each of the seven reasons, with a note in its place
+(#585). FakeGitHub answers the requests of renderings from its stores through
+GitHubOfRenderings; tests/test_renderings.py tests the requests themselves.
 """
 
+import dataclasses
 import json
 
 import pytest
@@ -19,6 +20,7 @@ from support import (
     SHAPES,
     FakeGitHub,
     at,
+    done,
     files_of,
     make_comment,
     make_discussion,
@@ -214,28 +216,43 @@ def test_the_cleaned_reading_asks_for_no_rendering(config):
     github = world(config)
     assistant.write_context(github, 12, "triage", config, reading=RENDERED)
     assert first_step(github) == cleaned
-    # The issue and its comment first, then the rest: two requests.
-    assert len(github.calls) - len(cleaned) == 2
+    # The issue alone first, the text of the task, then its comment, then the rest:
+    # three requests.
+    assert len(github.calls) - len(cleaned) == 3
     assert "Old _one_" in files_of(folder)
 
 
-@pytest.mark.usefixtures("root")
-def test_a_rendering_failure_never_fails_the_run(config, capsys):
-    """With every request failing, each text is its cleaned source: the files are
-    byte for byte those of cleaned, and the notice counts why."""
-    folder = config.root / assistant.CONTEXT
-    github = world(config)
-    assistant.write_context(github, 12, "triage", config)
-    cleaned = files_of(folder)
-    capsys.readouterr()
+def test_a_rendering_failure_never_fails_the_run(
+    monkeypatch, tmp_path, root, config, capsys
+):
+    """With every request failing, the issue's own text has no rendering: the step
+    passes and writes no task, so the AI skips the run and nothing is posted, and
+    the notices say why, with counts alone."""
     for shape in SHAPES.values():
         github = world(config)
         github.rendering.failing = lambda aliases, request, shape=shape: shape
-        assistant.write_context(github, 12, "triage", config, reading=RENDERED)
-        assert files_of(folder) == cleaned
+        code, outputs, _ = run_main(
+            monkeypatch,
+            tmp_path,
+            root,
+            github,
+            "context",
+            ISSUE="12",
+            MODE="triage",
+            READING=RENDERED,
+        )
+        assert (code, outputs) == (0, "")
         out = capsys.readouterr().out
-        assert "::notice::Renderings of GitHub: 0 read;" in out
-        assert "(its request failed: 5)." in out
+        # The issue and its comment, each in a request of its own; nothing else.
+        assert "::notice::Renderings of GitHub: 0 read; requests: 2, failed: 2;" in out
+        assert "Texts left out: 2 (its request failed: 2)." in out
+        assert (
+            "::notice::GitHub's rendering of the text of issue #12 couldn't be read: "
+            "its request failed. The AI skips this run, so nothing is posted; a run "
+            "by hand starts it again.\n"
+        ) in out
+        assert "Text with a picture" not in out
+        assert not (root / assistant.CONTEXT / "issue.md").exists()
 
 
 @pytest.mark.usefixtures("root")
@@ -253,9 +270,9 @@ def test_the_renderings_of_a_context_share_the_limits_of_the_command(config):
     assistant.write_context(github, 12, "triage", config, reading=RENDERED)
     first, second = seen
     assert first == assistant.CONTEXT_RENDERING_LIMITS
-    assert second.requests == first.requests - 1
-    assert second.points == first.points - 1
-    assert second.seconds <= first.seconds and second.lowest == 4999
+    assert second.requests == first.requests - 2
+    assert second.points == first.points - 2
+    assert second.seconds <= first.seconds and second.lowest == 4998
 
 
 @pytest.mark.usefixtures("root")
@@ -268,8 +285,14 @@ def test_a_reply_task_reads_the_issue_and_its_comments_alone(config):
         }
     )
     assistant.write_context(github, 12, "maintainer-reply", config, 3, reading=RENDERED)
-    (request,) = [call for call in github.calls if call[0] == "RENDERINGS"]
-    assert "i7" not in request[1] and "d104" not in request[1]
+    requests = [call[1] for call in github.calls if call[0] == "RENDERINGS"]
+    assert not [request for request in requests if "i7" in request or "d104" in request]
+    # The texts of the task first, the issue and the judged comment, whose window
+    # needs the cursor of the comment before it; then that comment.
+    cursors, task, rest = requests
+    assert cursors == assistant.CURSORS
+    assert "i12: issue(number: 12)" in task and "after: $w0" in task
+    assert "i12" not in rest and "w0: comments(first: 1)" in rest
     judged = (config.root / assistant.CONTEXT / "comment.md").read_text("utf-8")
     assert "Which _one_?" in judged
 
@@ -292,7 +315,7 @@ def test_issue_md_takes_the_rendering_of_each_text():
     )
     text = assistant.render_issue(issue, comments, reader=reader)
     assert "```\n**Bold**\n```" in text and "```\n_Mine_\n```" in text
-    # A text without a rendering is its cleaned source.
+    # A text that no read asked for, nor left out, is its cleaned source.
     assert "```\n*Not rendered*\n```" in text
 
 
@@ -525,3 +548,305 @@ def test_a_fixture_takes_body_html_only_as_a_string(tmp_path):
         assistant.AssistantError, match="issue.body_html must be a string"
     ):
         assistant.read_fixture(tmp_path, "canary.json")
+
+
+# A text without a rendering is left out (#585)
+
+# A word that only the sources of the texts left out hold, a name of an error so
+# that the search would take it: no file, excerpt, attachment or search shows it.
+MARKER = "MarkerwordError"
+NOTE = "(GitHub's rendering of this text couldn't be read: {}; its text isn't shown.)"
+FAILING = SHAPES["a 504 with an HTML page"]
+
+
+def leaving_out(reason, *keys):
+    """A reader on `rendered` that left out the texts of `keys` for `reason`."""
+    reader = reader_of({})
+    for key in keys:
+        reader.renderings.fall(key, reason)
+    return reader
+
+
+@pytest.mark.parametrize("reason", assistant.REASONS)
+def test_a_text_left_out_is_a_note_in_each_file(tmp_path, reason):
+    """For each reason, the script's note stands in place of the text, outside any
+    fence, as for a collapsed comment: in issue.md, comment.md, the file and the
+    excerpt of another issue, the excerpts of a discussion and its answer, and
+    attachments.md. No word of its source is in any of them, its links give no
+    attachment, and its words give the search none."""
+    note = NOTE.format(reason)
+    issue = make_issue(title="Card", body=f"{MARKER} [log]({LOG})")
+    comment = make_comment(2, "reporter", f"{MARKER} [log]({OTHER_LOG})", 1)
+    older = make_issue(7, body=f"Old {MARKER}")
+    discussion = {
+        "number": 104,
+        "title": "Testers",
+        "body": MARKER,
+        "answer": {"body": MARKER, "isMinimized": False},
+    }
+    reader = leaving_out(
+        reason,
+        issue_key(12),
+        comment_key(12, 2),
+        issue_key(7),
+        (REPOSITORY, assistant.DISCUSSION, 104, ""),
+        (REPOSITORY, assistant.ANSWER, 104, ""),
+    )
+    issue_md = assistant.render_issue(issue, [comment], reader=reader)
+    assert f"## Text of the issue\n\n{note}\n" in issue_md
+    assert issue_md.endswith(f"(reporter), {comment['created_at'][:10]}\n\n{note}\n")
+    judged = assistant.render_judged(issue, [comment], comment, reader)
+    assert judged.endswith(f"\n\n{note}\n")
+    visible = assistant.Visible()
+    assistant.write_related(tmp_path, [older], [discussion], visible, reader)
+    other = (tmp_path / "issues" / "7.md").read_text("utf-8")
+    assert other.endswith(f"\n\n{note}\n")
+    (line,) = (tmp_path / "issues.jsonl").read_text("utf-8").splitlines()
+    assert json.loads(line)["excerpt"] == note
+    (line,) = (tmp_path / "discussions.jsonl").read_text("utf-8").splitlines()
+    assert (json.loads(line)["excerpt"], json.loads(line)["answer"]) == (note, note)
+    assert assistant.attachments_of(issue, [comment], REPOSITORY, reader) == []
+    attached = assistant.render_attachments(
+        tmp_path, issue, [comment], REPOSITORY, visible, reader=reader
+    )
+    assert attached.endswith(
+        f"## Texts left out\n\n- The text of the issue: {note} Its links name no "
+        f"attachment.\n- Comment 1 by @reporter (reporter): {note} Its links name "
+        "no attachment.\n"
+    )
+    assert assistant.search_terms(issue, reader) == ["card"]
+    written = issue_md + judged + attached + files_of(tmp_path)
+    assert MARKER not in written and "home-assistant.log" not in written
+    assert "other.log" not in written
+    # On cleaned, the same texts are their sources.
+    assert MARKER in assistant.render_issue(issue, [comment])
+    assert assistant.search_terms(issue) == ["markerworderror", "card"]
+
+
+def test_no_text_left_out_leaves_attachments_md_as_it_was(tmp_path):
+    """Without attachments and without a text left out, there is no attachments.md,
+    on either reading; a collapsed comment of the reporter is never asked for, so
+    it is left out of nothing."""
+    issue = make_issue(body="Text")
+    spam = make_comment(2, "reporter", MARKER, 1, minimized={"reason": "SPAM"})
+    for reader in (assistant.CLEANED_READER, reader_of({issue_key(12): "<p>x</p>"})):
+        found = assistant.render_attachments(
+            tmp_path, issue, [spam], REPOSITORY, assistant.Visible(), reader=reader
+        )
+        assert found is None
+
+
+def leave_out_seven(github, reason):
+    """Have the context leave out the older issue #7 for `reason`, each as GitHub
+    or the limits of the command cause it; the issue, its comment and the
+    discussion are read."""
+    github.store[7]["body"] = f"Old {MARKER}"
+    if reason == assistant.ESTIMATED_TOO_LARGE:
+        github.store[7]["body"] = "[^1]" * 3000 + f" {MARKER}"
+    elif reason == assistant.ARRIVED_TOO_LARGE:
+        github.store[7]["body_html"] = "<p>" + "x" * assistant.CAP + "</p>"
+    elif reason == assistant.FAILED:
+        github.rendering.failing = lambda aliases, request: (
+            FAILING if "i7" in aliases else None
+        )
+    elif reason == assistant.NULL_ANSWER:
+        gone = {
+            "data": {
+                "repository": {"i7": None},
+                "rateLimit": {"cost": 1, "remaining": 4990},
+            },
+            "errors": [
+                {"type": "NOT_FOUND", "path": ["repository", "i7"], "message": "x"}
+            ],
+        }
+        github.rendering.failing = lambda aliases, request: (
+            done(gone, "gh: no such issue", 1)
+            if aliases == {"i7"}
+            else FAILING
+            if "i7" in aliases
+            else None
+        )
+    elif reason == assistant.CHANGED:
+
+        def edited(aliases, request):
+            if "i7" in aliases:
+                github.rendering.issues[(REPOSITORY, 7)] = "Edited"
+
+        github.rendering.failing = edited
+    elif reason == assistant.OUT_OF_TIME:
+        real, reads = github.renderings, []
+
+        def renderings(texts, limits):
+            reads.append(limits)
+            if len(reads) == 2:
+                limits = dataclasses.replace(limits, seconds=0.0)
+            return real(texts, limits)
+
+        github.renderings = renderings
+    else:
+        # The two requests of the issue and its comment leave 299 points, below
+        # the reserve, which holds back the second read.
+        github.rendering.remaining = 301
+
+
+@pytest.mark.usefixtures("root")
+@pytest.mark.parametrize("reason", assistant.REASONS)
+def test_a_context_leaves_out_a_text_for_each_reason(config, capsys, reason):
+    """Each of the seven reasons, as GitHub or the limits of the command cause it,
+    leaves the older issue out of the context of a first analysis: its file and its
+    excerpt hold the note and no word of its source, and the notice counts it by
+    its reason; the rest of the context is read, and the AI runs."""
+    folder = config.root / assistant.CONTEXT
+    github = world(config)
+    leave_out_seven(github, reason)
+    assistant.write_context(github, 12, "triage", config)
+    assert MARKER in files_of(folder)
+    capsys.readouterr()
+    github = world(config)
+    leave_out_seven(github, reason)
+    written = assistant.write_context(github, 12, "triage", config, reading=RENDERED)
+    assert written["task"]
+    files = files_of(folder)
+    note = NOTE.format(reason)
+    assert MARKER not in files
+    assert (folder / "issues" / "7.md").read_text("utf-8").endswith(f"\n\n{note}\n")
+    assert json.loads((folder / "issues.jsonl").read_text("utf-8"))["excerpt"] == note
+    assert "```\nSee [log]" in files and LOG in files
+    # The limits of the command leave out every text of its second read.
+    count = 3 if reason in (assistant.OUT_OF_TIME, assistant.OTHER_LIMIT) else 1
+    assert f"Texts left out: {count} ({reason}: {count})." in capsys.readouterr().out
+
+
+@pytest.mark.usefixtures("root")
+def test_a_failing_comment_never_delays_the_text_of_the_issue(config, capsys):
+    """The issue goes first, in a request of its own, so a comment whose request
+    fails can't hold it back: the comment is left out, and the issue is read."""
+    github = world(config)
+    github.rendering.failing = lambda aliases, request: (
+        FAILING if "c12" in aliases else None
+    )
+    assistant.write_context(github, 12, "triage", config, reading=RENDERED)
+    asked = [call[1] for call in github.calls if call[0] == "RENDERINGS"]
+    assert "i12: issue(number: 12)" in asked[0] and "comments" not in asked[0]
+    assert "c12" in asked[1] and "i12:" not in asked[1]
+    text = (config.root / assistant.CONTEXT / "issue.md").read_text("utf-8")
+    assert "Text with a picture" in text and "TypeError" in text
+    assert text.endswith(f"\n\n{NOTE.format(assistant.FAILED)}\n")
+    assert LOG not in files_of(config.root / assistant.CONTEXT)
+    assert "Texts left out: 1 (its request failed: 1)." in capsys.readouterr().out
+
+
+@pytest.mark.usefixtures("root")
+def test_the_reserve_holds_back_the_second_request_but_not_the_first(config):
+    """Below the reserve of points, the requests of the texts of the task still go,
+    also after the cursors that their window needs, and every other request is
+    held back: here a reply task, whose judged comment comes second."""
+    github = world(config)
+    github.comment_store[12].append(
+        {
+            **make_comment(3, "maintainer", "Which *one*?", 0.5, "OWNER"),
+            "body_html": '<p dir="auto">Which <em>one</em>?</p>',
+        }
+    )
+    github.rendering.remaining = 250
+    assistant.write_context(github, 12, "maintainer-reply", config, 3, reading=RENDERED)
+    cursors, task = [call[1] for call in github.calls if call[0] == "RENDERINGS"]
+    assert cursors == assistant.CURSORS and "i12:" in task and "after: $w0" in task
+    folder = config.root / assistant.CONTEXT
+    assert "Which _one_?" in (folder / "comment.md").read_text("utf-8")
+    issue_md = (folder / "issue.md").read_text("utf-8")
+    assert "Text with a picture" in issue_md
+    assert f"\n\n{NOTE.format(assistant.OTHER_LIMIT)}\n\n## Comment 2" in issue_md
+
+
+@pytest.mark.usefixtures("root")
+@pytest.mark.parametrize(
+    ("mode", "event", "failing", "what"),
+    [
+        ("triage", None, "i12", "the text of issue #12"),
+        ("follow-up", 2, "c12", "the comment that started this task"),
+        ("maintainer-reply", 3, "c12", "the comment that started this task"),
+    ],
+)
+def test_a_task_whose_own_text_is_left_out_skips_the_ai(
+    config, capsys, mode, event, failing, what
+):
+    """A text of the task itself without a rendering, the issue or the comment that
+    started a follow-up or a reply: nothing is written, and the error names the text
+    and the reason, never a word of it; the notice of the renderings comes first."""
+    github = world(config)
+    github.comment_store[12].append(
+        make_comment(3, "maintainer", f"{MARKER}?", 0.5, "OWNER")
+    )
+    github.rendering.failing = lambda aliases, request: (
+        FAILING if failing in aliases else None
+    )
+    with pytest.raises(assistant.LeftOutTask) as raised:
+        assistant.write_context(github, 12, mode, config, event, reading=RENDERED)
+    assert str(raised.value) == (
+        f"GitHub's rendering of {what} couldn't be read: its request failed. The AI "
+        "skips this run, so nothing is posted; a run by hand starts it again."
+    )
+    assert raised.value.reason == assistant.FAILED
+    assert "::notice::Renderings of GitHub:" in capsys.readouterr().out
+    assert not (config.root / assistant.CONTEXT / "issue.md").exists()
+
+
+@pytest.mark.usefixtures("root")
+def test_a_reply_task_whose_cursors_fail_skips_the_ai(config):
+    """The judged comment after the first one needs the cursors of the comments
+    before it, read once: when that read fails, the comment is left out, and the AI
+    skips the run, as the cost in rendered-reading.md says."""
+    github = world(config)
+    github.comment_store[12].append(
+        make_comment(3, "maintainer", f"{MARKER}?", 0.5, "OWNER")
+    )
+    github.rendering.failing = lambda aliases, request: (
+        FAILING if request["query"] == assistant.CURSORS else None
+    )
+    with pytest.raises(assistant.LeftOutTask) as raised:
+        assistant.write_context(
+            github, 12, "maintainer-reply", config, 3, reading=RENDERED
+        )
+    assert raised.value.reason == assistant.FAILED
+    requests = [call[1] for call in github.calls if call[0] == "RENDERINGS"]
+    assert requests.count(assistant.CURSORS) == 1
+    assert not (config.root / assistant.CONTEXT / "comment.md").exists()
+
+
+@pytest.mark.usefixtures("root")
+def test_a_follow_up_by_hand_has_no_comment_of_its_task(config):
+    """Without the comment of an event, a follow-up reads the issue alone as the text
+    of its task: a comment left out is a note in issue.md, and the AI runs."""
+    github = world(config)
+    github.rendering.failing = lambda aliases, request: (
+        FAILING if "c12" in aliases else None
+    )
+    written = assistant.write_context(github, 12, "follow-up", config, reading=RENDERED)
+    assert written["task"]
+    text = (config.root / assistant.CONTEXT / "issue.md").read_text("utf-8")
+    assert text.endswith(f"\n\n{NOTE.format(assistant.FAILED)}\n")
+    # An event's comment that is gone is no text of the task either.
+    github = world(config)
+    assert assistant.write_context(
+        github, 12, "follow-up", config, 99, reading=RENDERED
+    )["task"]
+
+
+def test_the_texts_of_the_task_are_marked_first():
+    issue = make_issue(body="Issue")
+    comments = [make_comment(2, "reporter", "Mine", 1), make_comment(3, "x", "Y", 1)]
+    texts = assistant.issue_texts(REPOSITORY, issue, comments, task="3")
+    assert [text.first for text in texts] == [True, False, True]
+    assert [text.first for text in assistant.issue_texts(REPOSITORY, issue, [])] == [
+        True
+    ]
+    assert not assistant.other_texts(REPOSITORY, [issue])[0].first
+
+
+def test_cleaned_leaves_nothing_out():
+    """On cleaned, no text is left out: every reader reads its cleaned source."""
+    reader = assistant.TextReader(REPOSITORY)
+    issue = make_issue(body=MARKER)
+    assert reader.left_out(assistant.issue_texts(REPOSITORY, issue, [])) is None
+    assert MARKER in assistant.render_issue(issue, [], reader=reader)

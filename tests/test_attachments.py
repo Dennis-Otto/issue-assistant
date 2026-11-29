@@ -19,6 +19,7 @@ import pytest
 import issue_assistant as assistant
 from support import (
     REPOSITORY,
+    SHAPES,
     FakeGitHub,
     make_answer,
     make_comment,
@@ -1497,7 +1498,8 @@ def test_the_answer_that_repeats_a_secret_of_a_file_is_never_posted(config):
 
 def test_the_job_downloads_what_the_renderings_show(config, root, opener):
     """On rendered, the job takes the links of the renderings of the issue and of
-    its reporter's comments, and asks for no other comment's."""
+    its reporter's comments, and asks for no other comment's: the issue first, a
+    text of the task, then the reporter's comment."""
     issue = make_issue(body=f"[log]({LOG}) [json]({JSON})")
     issue["body_html"] = f'<p dir="auto"><a href="{LOG}">log</a> json</p>'
     github = FakeGitHub(config, issue)
@@ -1513,10 +1515,40 @@ def test_the_job_downloads_what_the_renderings_show(config, root, opener):
         github, 12, root, "token", reading=assistant.READING_RENDERED
     )
     assert [entry["url"] for entry in index] == [LOG]
-    cursors, request = [call[1] for call in github.calls if call[0] == "RENDERINGS"]
+    first, cursors, request = [
+        call[1] for call in github.calls if call[0] == "RENDERINGS"
+    ]
+    assert "i12: issue(number: 12)" in first and "comments" not in first
     # One window of the reporter's comment, after the cursor of the maintainer's.
     assert cursors == assistant.CURSORS
     assert "w0: comments(first: 1, after: $w0)" in request
+
+
+def test_the_job_downloads_nothing_of_a_text_left_out(config, root, opener, capsys):
+    """On rendered, the links of a text without a rendering give no attachment, and
+    the notice counts it (#585); the comment of the event, a text of the task, goes
+    in the first request with the issue."""
+    issue = make_issue(body=f"[json]({JSON})")
+    github = FakeGitHub(config, issue)
+    github.public = lambda: True
+    github.comment_store[12] = [
+        {
+            **make_comment(3, "reporter", f"[log]({LOG})", 0.5),
+            "body_html": f'<p dir="auto"><a href="{LOG}">log</a></p>',
+        }
+    ]
+    github.rendering.failing = lambda aliases, request: (
+        SHAPES["a 504 with an HTML page"] if "i12" in aliases else None
+    )
+    opener({LOG: b"ERROR\n", JSON: b"{}"})
+    rendered = assistant.READING_RENDERED
+    index = assistant.fetch(github, 12, root, "token", reading=rendered)
+    assert [entry["url"] for entry in index] == [LOG]
+    assert "Texts left out: 1 (its request failed: 1)." in capsys.readouterr().out
+    asked = len(github.calls)
+    assert assistant.attachments_command(github, 12, root, "token", True, rendered, 3)
+    first = next(call[1] for call in github.calls[asked:] if call[0] == "RENDERINGS")
+    assert "i12: issue(number: 12)" in first and "c12" in first
 
 
 def test_attachments_follow_the_text_of_the_context_step(config, root, capsys):

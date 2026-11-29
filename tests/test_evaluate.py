@@ -628,8 +628,9 @@ def test_then_passes_the_renderings_through(config, github):
     each in the memo of the replays, by repository, kind and number or comment id.
     It never asks again for a text that it holds with the same source, not even one
     whose request failed, whose reason it counts again; a comment that it holds
-    stays in its place, so that the window of a newer one starts after it. A
-    related repository's renderings share the memo (#521)."""
+    stays in its place, so that the window of a newer one starts after it. The
+    issue of the sample, a text of its task, goes first in a request of its own
+    (#585). A related repository's renderings share the memo (#521)."""
     memo = {}
     then = assistant.Then(github, sample(), memo)
     github.store[7] |= {"body": "Seven", "body_html": "<p>Seven <em>now</em></p>"}
@@ -655,24 +656,25 @@ def test_then_passes_the_renderings_through(config, github):
     assert found.html[(REPOSITORY, "issue", 7, "")] == "<p>Seven <em>now</em></p>"
     assert found.reasons == {(REPOSITORY, "issue", 21, ""): assistant.FAILED}
     assert aliases_asked(github.rendering) == [
-        ["i20", "i7", "i21", "c20", "w0"],
-        ["i20", "c20", "w0"],
+        ["i20"],
+        ["i7", "i21", "c20", "w0"],
+        ["c20", "w0"],
         ["i7", "i21"],
         ["i7"],
         ["i21"],
     ]
-    assert (held.left.requests, held.left.failures) == (60 - 5, 10 - 3)
+    assert (held.left.requests, held.left.failures) == (60 - 6, 10 - 3)
     # Within what is left of the budget, not the limits passed in: an edited issue,
     # and a new comment after the two that it holds.
     github.store[20]["body"] = "Edited"
     github.comment_store[20].append(make_comment(4, "someone", "Newer", 1))
     again = then.renderings(texts(), assistant.Limits(0.0))
-    assert aliases_asked(github.rendering)[5:] == [["i20", "c20", "w0"]]
+    assert aliases_asked(github.rendering)[6:] == [["i20"], ["c20", "w0"]]
     asked = github.rendering.requests[-1]
     assert "comments(first: 1, after: $w0)" in asked["query"]
     assert asked["variables"]["w0"] == "cursor:3"
-    # The cursors of the comments, then the request.
-    assert again.requests == 2
+    # The issue, the cursors of the comments, then the request.
+    assert again.requests == 3
     assert again.html == found.html | {
         (REPOSITORY, "issue", 20, ""): "<p>Edited</p>",
         (REPOSITORY, "comment", 20, "4"): "<p>Newer</p>",
@@ -2264,7 +2266,8 @@ def test_evaluate_reads_each_rendering_once(root, config, github, capsys):
     """On rendered, Evaluate asks first for the renderings of the issue and the
     comments of every sample, packed with the other issues and the discussions that
     the replays read; each replay then asks only for what it doesn't hold yet, such
-    as the results of its own search, and its context has every rendering (#521)."""
+    as the results of its own search, and its context has every rendering (#521).
+    The issues of the samples, the texts of their tasks, go first (#585)."""
     github.comment_store[21] = [make_comment(9, "reporter", "More detail", 11.9999)]
     github.store[7] |= {"body": "Seven", "body_html": "<p>Seven <em>now</em></p>"}
     answer = {"body": "In the settings.", "createdAt": at(45), "isMinimized": False}
@@ -2286,7 +2289,8 @@ def test_evaluate_reads_each_rendering_once(root, config, github, capsys):
     )
     assert [outcome.error for outcome in outcomes] == ["", "", ""]
     assert aliases_asked(github.rendering) == [
-        ["i22", "i21", "i20", "i7", "d5", "a5", "c21", "w0"],
+        ["i22", "i21", "i20"],
+        ["i7", "d5", "a5", "c21", "w0"],
         ["i3"],
     ]
     for number in (22, 21, 20):
@@ -2294,7 +2298,7 @@ def test_evaluate_reads_each_rendering_once(root, config, github, capsys):
     assert "In the settings." in engine.read[20]["discussions.jsonl"]
     # A replay counts what it read itself apart from what an earlier read held.
     out = capsys.readouterr().out
-    assert "::notice::Renderings of GitHub: 7 read; requests: 1," in out
+    assert "::notice::Renderings of GitHub: 7 read; requests: 2," in out
     assert ": 1 read, 6 held from an earlier replay; requests: 1," in out
 
 
@@ -2610,9 +2614,9 @@ def test_a_paired_run_without_a_single_rendering_stops_before_its_first_replay(
             github, config, 3, "AD", frozenset(), report, engine, DAY
         )
     assert str(raised.value).startswith(
-        "Not one text of the 3 samples got a rendering, so D would read what A reads. "
-        "The paired run stopped before its first replay. Texts read from their "
-        "cleaned source: "
+        "Not one text of the 3 samples got a rendering, so D would leave out every "
+        "text that A reads. The paired run stopped before its first replay. Texts "
+        "left out: "
     )
     assert f"({assistant.NULL_ANSWER}: " in str(raised.value)
     assert engine.read == [] and not report.with_suffix(".json").exists()
@@ -2625,19 +2629,28 @@ def test_a_paired_run_without_a_single_rendering_stops_before_its_first_replay(
     assert engine.read == []
 
 
-def test_a_sample_whose_text_falls_back_is_counted_by_reason(root, config, github):
-    """Its own text read from its cleaned source in D, here since its request
-    failed, also alone: it still counts in every measure."""
+def test_a_sample_whose_own_text_is_left_out_in_d_is_counted_and_not_graded(
+    root, config, github
+):
+    """Its own text left out in D, here since its request failed, also alone: D
+    doesn't answer it, so no engine runs for D, the arm fails as left out, and the
+    report lists the sample, counts it by its reason and grades no pair with D
+    (#585)."""
     github.rendering.failing = lambda aliases, request: (
         SHAPES["a 504 with an HTML page"] if "i20" in aliases else None
     )
-    engine = ArmsEngine(root, replies(20, times=2))
+    engine = ArmsEngine(root, replies(20, times=1))
     _, run, report = paired(root, config, github, engine, count=1, skip=(21, 22))
     (sample,) = run["samples"]
     assert sample["fallback"] == "request"
     assert sample["arms"]["D"]["fallbacks"]["request"] == 1
-    assert sample["arms"]["D"]["choices"] == sample["arms"]["A"]["choices"]
-    assert f"fell back: {assistant.FAILED}" in report
+    assert sample["arms"]["D"]["failed"] == "left_out"
+    assert [number for number, _ in engine.read] == [20]
+    assert f"left out: {assistant.FAILED}" in report
+    assert "failed: left out its own text" in report
+    assert "own text was left out in D:** 1; 1 as its request failed" in report
+    # Not one pair with D is graded.
+    assert "No issue is graded on Type in D against A" in report
     assert {assistant.FALLBACK_KEYS[reason] for reason in assistant.REASONS} == set(
         assistant.FALLBACK_REASONS
     )
@@ -2795,8 +2808,8 @@ def test_a_late_rendering_of_d_draws_on_the_same_limits(
     root, config, github, monkeypatch
 ):
     """A result of D's search that the memo doesn't hold is asked for by its number
-    in its replay, within the limits of the run, and read from its cleaned source
-    once they are spent."""
+    in its replay, within the limits of the run, and left out once they are spent:
+    the first read takes two requests, the issue of the sample and the rest."""
     searched(github)
     found = closed(3, 60) | {"body": "Three"}
     github.search = lambda query: [
@@ -2815,8 +2828,8 @@ def test_a_late_rendering_of_d_draws_on_the_same_limits(
     assert (arm["calls"]["requests"], arm["fallbacks"]["limit"]) == (1, 0)
     assert "i3: issue(number: 3)" in github.rendering.requests[-1]["query"]
     asked = len(github.rendering.requests)
-    arm = run_with(assistant.Limits(60.0, requests=1))
-    assert len(github.rendering.requests) == asked + 1
+    arm = run_with(assistant.Limits(60.0, requests=2))
+    assert len(github.rendering.requests) == asked + 2
     assert (arm["calls"]["requests"], arm["fallbacks"]["limit"]) == (0, 1)
 
 

@@ -2195,33 +2195,53 @@ def test_the_canary_runs_in_this_repository_alone_and_sees_its_variable(
 
 
 def test_the_canary_fails_where_a_repository_s_run_skips_the_ai():
-    """A repository's run skips apply without the engine's secret or without an
-    answer; the canary fails, last in the job analyze, since either is what it
-    watches for."""
+    """A repository's run skips apply without the engine's secret, without a task
+    or without an answer; the canary fails, last in the job analyze, since each is
+    what it watches for."""
     step = canary_step("analyze")
     assert step is ANALYZE["steps"][-1]
     assert step["env"] == {
         "READY": "${{ steps.engine.outputs.ready }}",
         "ENGINE": "${{ steps.engine.outputs.engine }}",
+        "TASK": "${{ steps.context.outputs.task != '' }}",
         "ANSWER": ANALYZE["outputs"]["answer"],
     }
 
 
 @pytest.mark.parametrize(
-    ("ready", "answer", "code", "says"),
+    ("ready", "task", "answer", "code", "says"),
     [
-        ("true", '{"summary": "A cause"}', 0, "The engine answered with 22 characters"),
+        (
+            "true",
+            "true",
+            '{"summary": "A cause"}',
+            0,
+            "The engine answered with 22 characters",
+        ),
         # No secret reached the job: it expired, or the caller no longer passes it.
-        ("false", "", 1, "::error::The job analyze got no secret of the engine claude"),
+        (
+            "false",
+            "false",
+            "",
+            1,
+            "::error::The job analyze got no secret of the engine claude",
+        ),
+        # On rendered, a text of the task had no rendering, so the engine didn't run.
+        ("true", "false", "", 1, "::error::The step context wrote no task"),
         # A renamed output of the engine's action, or an engine that failed.
-        ("true", "", 1, "::error::The engine gave no structured answer"),
+        ("true", "true", "", 1, "::error::The engine gave no structured answer"),
     ],
 )
 def test_the_canary_checks_that_the_engine_answered(
-    tmp_path, ready, answer, code, says
+    tmp_path, ready, task, answer, code, says
 ):
     result, _ = run_step(
-        canary_step("analyze"), tmp_path, READY=ready, ENGINE="claude", ANSWER=answer
+        canary_step("analyze"),
+        tmp_path,
+        READY=ready,
+        ENGINE="claude",
+        TASK=task,
+        ANSWER=answer,
     )
     assert result.returncode == code, result.stdout + result.stderr
     assert says in result.stdout
@@ -2802,9 +2822,12 @@ def test_every_engine_has_rules_a_step_and_credentials():
     for engine, rules in ENGINE_RULES.items():
         step = STEPS[engine]
         assert step["uses"].split("@")[0] == rules["action"]
+        # No engine runs without a task: on rendered, the context step writes none
+        # when a text of the task has no rendering (#585).
         assert step["if"] == (
             "steps.engine.outputs.ready == 'true' && "
-            f"steps.engine.outputs.engine == '{engine}'"
+            f"steps.engine.outputs.engine == '{engine}' && "
+            "steps.context.outputs.task != ''"
         )
         secrets = " || ".join(f"secrets.{secret} != ''" for secret in rules["secrets"])
         # install --setup asks for the first of them.
