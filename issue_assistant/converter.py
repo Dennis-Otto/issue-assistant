@@ -1112,7 +1112,7 @@ class HtmlWalk:
 
     def picture(self, element: HtmlElement, link: str) -> None:
         """A picture with the first address that the source holds of its own, of its
-        `src` and of its link."""
+        `src` and of its link; its `alt` keeps the whole words within LONGEST_ALT."""
         attributes = element.attributes
         alt = BLANK_RUN.sub(" ", attributes.get("alt", "").replace("\n", " ")).strip()
         if len(alt) > LONGEST_ALT:
