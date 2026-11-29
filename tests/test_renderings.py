@@ -7,6 +7,7 @@ documents against GitHub's schema, and the tests of GitHub.renderings run gh's
 stand-in on the answers that GitHub gave to two real requests.
 """
 
+import dataclasses
 import itertools
 import json
 import re
@@ -68,7 +69,9 @@ def comments(
 
 
 def read(github: GitHubOfRenderings, texts: list[Any], limits: Any = LIMITS) -> Any:
-    return assistant.read_renderings(texts, limits, github.send, github.clock)
+    return assistant.read_renderings(
+        texts, limits, github.send, github.clock, github.wait
+    )
 
 
 def rendered(renderings: Any, texts: list[Any]) -> list[str | None]:
@@ -393,6 +396,236 @@ def test_a_text_that_fails_alone_is_read_from_its_cleaned_source():
     renderings = read(github, [text])
     assert renderings.of(text) is None and len(github.requests) == 1
     assert renderings.fallbacks == {assistant.FAILED: 1}
+
+
+# One more try for a text of the task (#598)
+
+
+def task(text: Any) -> Any:
+    """The text as one of the task: the issue, or the comment that started it."""
+    return dataclasses.replace(text, first=True)
+
+
+def failing_once(answer: Any, picked: Any = lambda request: True) -> Any:
+    """A `failing` of GitHubOfRenderings that gives the answer to the first request
+    that `picked` picks, and GitHub's own to every other."""
+    left = [answer]
+
+    def failing(aliases: set[str], request: dict[str, Any]) -> Any:
+        return left.pop() if left and picked(request) else None
+
+    return failing
+
+
+def is_cursors(request: dict[str, Any]) -> bool:
+    return bool(request["query"] == assistant.CURSORS)
+
+
+@pytest.mark.parametrize("shape", SHAPES)
+def test_a_text_of_the_task_that_fails_alone_goes_once_more(shape):
+    """The issue of a new issue, alone in its request: one failure in any shape
+    that isn't a rate limit, then GitHub's answer after the pause, which the clock
+    of the command counts."""
+    github = GitHubOfRenderings()
+    text = task(issue(github, 12))
+    github.failing = failing_once(SHAPES[shape])
+    renderings = read(github, [text])
+    assert renderings.of(text) == html_of("Issue 12.")
+    assert (renderings.requests, renderings.failed) == (2, 1)
+    assert not renderings.fallbacks
+    assert renderings.points == 1 + assistant.FAILED_POINTS
+    assert github.waits == [assistant.RETRY_SECONDS]
+    assert github.now == 0.5 + assistant.RETRY_SECONDS + 0.5
+
+
+def test_a_text_of_the_task_that_fails_twice_is_left_out():
+    github = GitHubOfRenderings()
+    text = task(issue(github, 12))
+    github.failing = lambda aliases, request: SHAPES["a 504 with an HTML page"]
+    renderings = read(github, [text])
+    assert renderings.of(text) is None
+    assert renderings.fallbacks == {assistant.FAILED: 1}
+    assert (renderings.requests, renderings.failed) == (2, 2)
+    assert renderings.points == 2 * assistant.FAILED_POINTS
+    assert github.waits == [assistant.RETRY_SECONDS]
+
+
+def test_the_split_of_a_request_of_the_task_is_its_one_more_try():
+    """The issue and the comment of the task fail together, then the issue fails
+    alone: the split already tried it again, so it doesn't go a third time. Texts
+    of the task packed many to a request, as Evaluate's samples, get the tries of
+    their splits, and no more."""
+    github = GitHubOfRenderings()
+    texts = [task(issue(github, 12)), task(comments(github, 12, ["a"])[0])]
+    github.failing = lambda aliases, request: (
+        SHAPES["a 504 with an HTML page"] if "i12" in aliases else None
+    )
+    renderings = read(github, texts)
+    assert asked(github) == [2, 1, 1]
+    assert rendered(renderings, texts) == [None, html_of("a")]
+    assert renderings.fallbacks == {assistant.FAILED: 1} and not github.waits
+    github = GitHubOfRenderings()
+    texts = [task(issue(github, number)) for number in range(1, 9)]
+    github.failing = lambda aliases, request: (
+        SHAPES["a body cut off"] if "i6" in aliases else None
+    )
+    renderings = read(github, texts)
+    assert asked(github) == [8, 4, 4, 2, 1, 1, 2]
+    assert renderings.fallbacks == {assistant.FAILED: 1} and not github.waits
+
+
+def reply_task(github: GitHubOfRenderings, count: int, place: int) -> list[Any]:
+    """The issue and its comments in the order of the first step, with the issue
+    and the comment at `place` (from 1) as the texts of the task."""
+    held = comments(github, 12, [f"c{index}" for index in range(count)])
+    held[place - 1] = task(held[place - 1])
+    return [task(issue(github, 12)), *held]
+
+
+@pytest.mark.parametrize(
+    ("count", "place", "after"),
+    [(3, 3, None), (151, 150, None), (151, 150, 99)],
+    ids=["third", "on the second page, its first fails", "its second fails"],
+)
+def test_the_cursors_of_a_comment_of_the_task_go_once_more(count, place, after):
+    """The window of the comment of the task needs the cursor of the comment before
+    it; the page of the cursors that fails once goes once more after the pause."""
+    github = GitHubOfRenderings()
+    texts = reply_task(github, count, place)
+    wanted = None if after is None else f"cursor:{texts[1 + after].comment}"
+    github.failing = failing_once(
+        SHAPES["errors and no data"],
+        lambda request: is_cursors(request) and request["variables"]["after"] == wanted,
+    )
+    renderings = read(github, texts)
+    pages = [
+        request["variables"]["after"]
+        for request in github.requests
+        if is_cursors(request)
+    ]
+    assert pages.count(wanted) == 2 and len(pages) == (count - 1) // 100 + 2
+    assert all(renderings.of(text) == html_of(text.body) for text in texts[1:])
+    assert renderings.of(texts[0]) == html_of("Issue 12.")
+    assert renderings.failed == 1 and not renderings.fallbacks
+    assert github.waits == [assistant.RETRY_SECONDS]
+
+
+def test_the_cursors_of_a_comment_of_the_task_that_fail_twice_leave_it_out():
+    """Both reads of the cursors fail: the comment of the task is left out as
+    before the second try, and the issue is read."""
+    github = GitHubOfRenderings()
+    texts = reply_task(github, 3, 3)
+    github.failing = lambda aliases, request: (
+        SHAPES["a body cut off"] if is_cursors(request) else None
+    )
+    renderings = read(github, texts)
+    assert [is_cursors(request) for request in github.requests[:2]] == [True, True]
+    assert renderings.of(texts[0]) == html_of("Issue 12.")
+    assert renderings.of(texts[3]) is None
+    assert renderings.fallbacks == {assistant.FAILED: 1}
+    assert renderings.failed == 2 and github.waits == [assistant.RETRY_SECONDS]
+
+
+def test_no_other_text_goes_once_more():
+    """A lone other issue, and the cursors of a later comment that isn't of the
+    task, each fail once and are each sent once."""
+    github = GitHubOfRenderings()
+    text = issue(github, 7)
+    github.failing = failing_once(SHAPES["a 504 with an HTML page"])
+    renderings = read(github, [text])
+    assert renderings.fallbacks == {assistant.FAILED: 1}
+    assert len(github.requests) == 1 and not github.waits
+    github = GitHubOfRenderings()
+    texts = [
+        task(issue(github, 12)),
+        *comments(github, 12, ["a", "b", "c"], hidden=frozenset({1})),
+    ]
+    github.failing = failing_once(SHAPES["a body cut off"], is_cursors)
+    renderings = read(github, texts)
+    assert [is_cursors(request) for request in github.requests].count(True) == 1
+    assert rendered(renderings, texts) == [
+        html_of("Issue 12."),
+        html_of("a"),
+        None,
+        None,
+    ]
+    assert renderings.fallbacks == {assistant.FAILED: 1} and not github.waits
+
+
+def test_no_text_of_the_task_goes_once_more_after_an_answer_that_was_taken():
+    """A rate limit ends the renderings; a rendering above the cap and a null for
+    NOT_FOUND are answers, which a second try wouldn't change."""
+    for limit in (SECONDARY, PRIMARY):
+        github = GitHubOfRenderings()
+        texts = reply_task(github, 3, 3)
+        github.failing = lambda aliases, request, limit=limit: limit
+        renderings = read(github, texts)
+        assert len(github.requests) == 1 and not github.waits
+        assert renderings.fallbacks == {assistant.OTHER_LIMIT: 4}
+        github = GitHubOfRenderings()
+        text = task(issue(github, 12))
+        github.failing = lambda aliases, request, limit=limit: limit
+        renderings = read(github, [text])
+        assert len(github.requests) == 1 and not github.waits
+        assert renderings.fallbacks == {assistant.OTHER_LIMIT: 1}
+    github = GitHubOfRenderings()
+    large = task(issue(github, 12, "Short, but rendered large."))
+    github.html[large.body] = "<p>" + "x" * assistant.CAP + "</p>"
+    gone = task(assistant.Text(REPOSITORY, assistant.ISSUE, 13, "Gone."))
+    for text, reason in (
+        (large, assistant.ARRIVED_TOO_LARGE),
+        (gone, assistant.NULL_ANSWER),
+    ):
+        github.requests.clear()
+        renderings = read(github, [text])
+        assert len(github.requests) == 1 and renderings.fallbacks == {reason: 1}
+    assert not github.waits
+
+
+def test_one_more_try_stays_inside_the_limits_of_the_command():
+    """The pause ends with the time of the command, and the try with the time that
+    is left; a limit that refuses the try leaves the text out with its reason; the
+    reserve doesn't hold the try back."""
+    github = GitHubOfRenderings(seconds=8.0)
+    text = task(issue(github, 12))
+    github.failing = failing_once(SHAPES["a 504 with an HTML page"])
+    renderings = read(github, [text], assistant.Limits(20.0))
+    assert [request["timeout"] for request in github.requests] == [20.0, 10.0]
+    assert renderings.of(text) == html_of("Issue 12.") and github.now == 18.0
+    github = GitHubOfRenderings(seconds=9.0)
+    github.failing = lambda aliases, request: SHAPES["a body cut off"]
+    renderings = read(github, [text], assistant.Limits(10.0))
+    assert len(github.requests) == 1 and github.waits == [1.0]
+    assert renderings.fallbacks == {assistant.OUT_OF_TIME: 1}
+    for limits in (
+        assistant.Limits(60.0, points=2 * assistant.FAILED_POINTS - 1),
+        assistant.Limits(60.0, failures=1),
+    ):
+        github = GitHubOfRenderings()
+        github.failing = lambda aliases, request: SHAPES["a body cut off"]
+        renderings = read(github, [text], limits)
+        assert len(github.requests) == 1 and not github.waits
+        assert renderings.fallbacks == {assistant.OTHER_LIMIT: 1}
+    github = GitHubOfRenderings()
+    text = task(issue(github, 12))
+    github.failing = failing_once(SHAPES["exit 0 and no answer"])
+    renderings = read(github, [text], assistant.Limits(60.0, lowest=100))
+    assert renderings.of(text) == html_of("Issue 12.") and len(github.requests) == 2
+
+
+def test_github_pauses_in_real_time_before_one_more_try(monkeypatch):
+    """GitHub.renderings pauses with time.sleep, never through the waits of _gh."""
+    slept = []
+    monkeypatch.setattr(assistant.time, "sleep", slept.append)
+
+    def run(command, **options):
+        raise subprocess.TimeoutExpired(command, options["timeout"])
+
+    monkeypatch.setattr(assistant.subprocess, "run", run)
+    text = assistant.Text(REPOSITORY, assistant.ISSUE, 1, "x", first=True)
+    renderings = assistant.GitHub(REPOSITORY).renderings([text], LIMITS)
+    assert slept == [assistant.RETRY_SECONDS]
+    assert renderings.fallbacks == {assistant.FAILED: 1} and renderings.failed == 2
 
 
 def test_a_partial_answer_keeps_the_other_renderings():

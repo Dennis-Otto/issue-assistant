@@ -375,8 +375,10 @@ def test_a_rendering_failure_never_fails_the_run(
         )
         assert (code, outputs) == (0, "")
         out = capsys.readouterr().out
-        # The issue and its comment, each in a request of its own; nothing else.
-        assert "::notice::Renderings of GitHub: 0 read; requests: 2, failed: 2;" in out
+        # The issue and its comment, each in a request of its own, and the issue,
+        # the text of the task, once more after the pause; nothing else.
+        assert "::notice::Renderings of GitHub: 0 read; requests: 3, failed: 3;" in out
+        assert github.rendering.waits == [assistant.RETRY_SECONDS]
         assert "Texts left out: 2 (its request failed: 2)." in out
         assert (
             "::notice::GitHub's rendering of the text of issue #12 couldn't be read: "
@@ -1129,13 +1131,22 @@ def test_a_task_whose_own_text_is_left_out_skips_the_ai(
     assert raised.value.reason == assistant.FAILED
     assert "::notice::Renderings of GitHub:" in capsys.readouterr().out
     assert not (config.root / assistant.CONTEXT / "issue.md").exists()
+    # The issue alone goes once more after a pause of the fake's clock, never of
+    # real time; a comment of the task shares its first request with the issue,
+    # whose split already tried it again.
+    if mode == "triage":
+        asked = [call for call in github.calls if call[0] == "RENDERINGS"]
+        assert sum("i12: " in call[1] for call in asked) == 2
+        assert github.rendering.waits == [assistant.RETRY_SECONDS]
+    else:
+        assert not github.rendering.waits
 
 
 @pytest.mark.usefixtures("root")
 def test_a_reply_task_whose_cursors_fail_skips_the_ai(config):
     """The judged comment after the first one needs the cursors of the comments
-    before it, read once: when that read fails, the comment is left out, and the AI
-    skips the run, as the cost in rendered-reading.md says."""
+    before it, read twice at most: when both reads fail, the comment is left out,
+    and the AI skips the run, as the cost in rendered-reading.md says."""
     github = world(config)
     github.comment_store[12].append(
         make_comment(3, "maintainer", f"{MARKER}?", 0.5, "OWNER")
@@ -1149,8 +1160,34 @@ def test_a_reply_task_whose_cursors_fail_skips_the_ai(config):
         )
     assert raised.value.reason == assistant.FAILED
     requests = [call[1] for call in github.calls if call[0] == "RENDERINGS"]
-    assert requests.count(assistant.CURSORS) == 1
+    assert requests.count(assistant.CURSORS) == 2
+    assert github.rendering.waits == [assistant.RETRY_SECONDS]
     assert not (config.root / assistant.CONTEXT / "comment.md").exists()
+
+
+@pytest.mark.usefixtures("root")
+def test_a_reply_task_whose_cursors_fail_once_is_read(config, capsys):
+    """One failed read of the cursors that the judged comment needs costs it
+    nothing: the second try after the pause reads them, the comment is written,
+    and the notice counts the failure with no text left out."""
+    github = world(config)
+    github.comment_store[12].append(
+        make_comment(3, "maintainer", f"{MARKER}?", 0.5, "OWNER")
+    )
+    failures = iter([FAILING])
+    github.rendering.failing = lambda aliases, request: (
+        next(failures, None) if request["query"] == assistant.CURSORS else None
+    )
+    written = assistant.write_context(
+        github, 12, "maintainer-reply", config, 3, reading=RENDERED
+    )
+    assert written["task"]
+    comment = (config.root / assistant.CONTEXT / "comment.md").read_text("utf-8")
+    assert f"{MARKER}?" in comment
+    requests = [call[1] for call in github.calls if call[0] == "RENDERINGS"]
+    assert requests.count(assistant.CURSORS) == 2
+    out = capsys.readouterr().out
+    assert ", failed: 1;" in out and "Texts left out: 0." in out
 
 
 @pytest.mark.usefixtures("root")

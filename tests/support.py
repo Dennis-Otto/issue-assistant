@@ -1352,6 +1352,11 @@ class FakeGitHub(assistant.GitHub):
             github.hold_renderings(self.rendering)
         return self.rendering.send(request, timeout)
 
+    def _pause(self, seconds):
+        """The pause before one more try of a text of the task, which waits no
+        real time: a step of the clock of the fake of the renderings."""
+        self.rendering.wait(seconds)
+
     def hold_renderings(self, fake):
         """Give the fake of the renderings the texts of this repository."""
         repository = self.repository
@@ -1711,9 +1716,15 @@ class GitHubOfRenderings:
         self.remaining = 5000
         self.now = 0.0
         self.requests: list[dict[str, Any]] = []
+        self.waits: list[float] = []
 
     def clock(self) -> float:
         return self.now
+
+    def wait(self, seconds: float) -> None:
+        """A pause of the command, which moves the clock on as a real one would."""
+        self.waits.append(seconds)
+        self.now += seconds
 
     def send(self, request: dict[str, Any], timeout: float) -> Any:
         self.requests.append({**request, "timeout": timeout})

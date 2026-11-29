@@ -7,8 +7,9 @@ as before, and `read_renderings` reads the HTML of each text afterwards by its
 number: `issue(number:)`, windows of the comments of an issue, and
 `discussion(number:)`, in requests that `rendering_estimate` packs, those of the
 texts of the task first and in a request of their own. A request that fails is
-split in halves, and a text without a rendering is left out, with a reason that the
-notice counts (#585). The limits of a command bound the time, the requests and the
+split in halves, a text of the task that fails alone and a page of the cursors that
+its window needs go once more after a pause (#598), and a text without a rendering
+is left out, with a reason that the notice counts (#585). The limits of a command bound the time, the requests and the
 points that the renderings take. The readers of `reading.py` take them when the
 switch `reading` says `rendered`.
 """
@@ -78,6 +79,11 @@ REQUEST_CELLS = 400_000
 REQUEST_TEXTS = 100
 # One call of gh: GitHub gives a request about 10 to 11 s.
 CALL_SECONDS = 30.0
+# The pause before the one more try of a failed read of a text of the task (#598):
+# as long as the first wait of `_gh` (SERVER_ERROR_WAITS), but a wait of its own,
+# inside the time of the command. Later reads of the same texts were 2 to 5 times
+# quicker in #488.
+RETRY_SECONDS = 2.0
 # The limits of a command: its time for renderings, its requests, its failed
 # requests and its counted points. A request counts 1 point, and FAILED_POINTS when
 # it failed or answered after more than SLOW_SECONDS, since the cost that GitHub
@@ -443,6 +449,7 @@ class Renderings:
 
 Send = Callable[[dict[str, Any], float], subprocess.CompletedProcess[str]]
 Clock = Callable[[], float]
+Wait = Callable[[float], None]
 RenderingKey = tuple[str, str, int, str]
 
 
@@ -688,15 +695,20 @@ def page_of(body: dict[str, Any] | None) -> Page | None:
 class Reading:
     """The renderings of the texts of one command, one request at a time."""
 
-    def __init__(self, limits: Limits, send: Send, clock: Clock) -> None:
+    def __init__(self, limits: Limits, send: Send, clock: Clock, wait: Wait) -> None:
         self.limits = limits
         self.send = send
         self.clock = clock
+        self.wait = wait
         self.start = clock()
         self.result = Renderings(lowest=limits.lowest)
         self.stop: str | None = None
         # Whether RESERVE holds the request back: not one of the texts of the task.
         self.reserved = True
+        # The texts that were in a request that failed: a text of the task that
+        # fails alone goes once more only when it isn't among them, since the split
+        # of a request already tried each of its texts again.
+        self.tried: set[RenderingKey] = set()
         # The place of each comment among those of its issue, and the REST id of
         # the comment at each place.
         self.positions: dict[tuple[str, str], int] = {}
@@ -749,11 +761,12 @@ class Reading:
     def call(
         self, request: dict[str, Any]
     ) -> tuple[dict[str, Any] | None, float | None]:
-        """GitHub's answer to the request, sent once, and the seconds it took; None
-        for no answer: gh failed or ran out of time, or the answer isn't JSON with
-        `data`. A rate limit, or the end of the time of the command, ends the
-        renderings of the command; the seconds are None for a request that the end
-        of the time kept from going."""
+        """GitHub's answer to the request, sent once by this call, and the seconds it
+        took; None for no answer: gh failed or ran out of time, or the answer isn't
+        JSON with `data`. A rate limit, or the end of the time of the command, ends
+        the renderings of the command; the seconds are None for a request that the
+        end of the time kept from going. The one more try of a text of the task is
+        a call of its own, with the time that is left."""
         left = self.limits.seconds - (self.clock() - self.start)
         if left <= 0:
             self.stop = OUT_OF_TIME
@@ -800,11 +813,22 @@ class Reading:
         result.failed += not answered
         result.points += 1 if answered and elapsed <= SLOW_SECONDS else FAILED_POINTS
 
+    def pause(self) -> None:
+        """Wait RETRY_SECONDS before one more try, within the time of the command,
+        whose clock counts the pause; not at all once a limit stops the command."""
+        if not self.stopped():
+            left = self.limits.seconds - (self.clock() - self.start)
+            self.wait(min(RETRY_SECONDS, left))
+
     def cursor_of(self, repository: str, number: int, comment: str) -> str | None:
         """The cursor of the comment, read with the cursors of its issue when they
-        aren't known yet; None when the read failed, stopped or didn't find it."""
+        aren't known yet; None when the read failed, stopped or didn't find it. A
+        page that the window of a text of the task needs goes once more after a
+        pause when it fails, but not after a rate limit or the end of the time;
+        only a second failure leaves its window out."""
         state = self.cursors.setdefault((repository, number), Cursors())
         owner, name = repository.split("/")
+        retried: set[str | None] = set()
         while comment not in state.found and state.more and not state.failed:
             if self.stopped():
                 return None
@@ -817,11 +841,15 @@ class Reading:
             body, elapsed = self.call({"query": CURSORS, "variables": variables})
             page = page_of(body)
             self.counted(elapsed, page is not None)
-            if page is None:
-                state.failed = True
-            else:
+            if page is not None:
                 state.found.update(page[0])
                 state.after, state.more = page[1], page[2]
+            elif self.stop is None and not self.reserved and state.after not in retried:
+                # `reserved` is False only for a request of the texts of the task.
+                retried.add(state.after)
+                self.pause()
+            else:
+                state.failed = True
         return state.found.get(comment)
 
     def placed(self, request: list[Text]) -> list[Text]:
@@ -862,9 +890,11 @@ class Reading:
     def run(self, texts: list[Text]) -> Renderings:
         """Ask for the renderings of the texts, request by request in their order. A
         request that fails is split in halves in the order of its texts, each sent
-        once, and a text that fails alone is left out. RESERVE holds back no request
-        of the texts of the task, which go first: a command reads them also when
-        other runs used up most of the hour."""
+        once, and a text that fails alone is left out. A text of the task that
+        fails alone, and wasn't in a request that failed before, goes once more
+        after a pause first: the split already tried the texts of a request again.
+        RESERVE holds back no request of the texts of the task, which go first: a
+        command reads them also when other runs used up most of the hour."""
         queue = deque(self.planned(texts))
         while queue:
             request = queue.popleft()
@@ -883,11 +913,19 @@ class Reading:
                     self.result.fall(key, reason)
             elif self.stop is not None:
                 self.fall(request, self.stop)
-            elif len(request) == 1:
-                self.fall(request, FAILED)
             else:
-                half = (len(request) + 1) // 2
-                queue.extendleft([request[half:], request[:half]])
+                again = len(request) == 1 and request[0].first
+                again = again and request[0].key not in self.tried
+                self.tried.update(text.key for text in request)
+                if again:
+                    # The next round leaves it out if a limit refuses the try.
+                    self.pause()
+                    queue.appendleft(request)
+                elif len(request) == 1:
+                    self.fall(request, FAILED)
+                else:
+                    half = (len(request) + 1) // 2
+                    queue.extendleft([request[half:], request[:half]])
         self.result.stopped = self.stop
         return self.result
 
@@ -916,8 +954,13 @@ def packed(asked: list[tuple[Text, Estimate]]) -> list[list[Text]]:
 
 
 def read_renderings(
-    texts: Iterable[Text], limits: Limits, send: Send, clock: Clock = time.monotonic
+    texts: Iterable[Text],
+    limits: Limits,
+    send: Send,
+    clock: Clock = time.monotonic,
+    wait: Wait = time.sleep,
 ) -> Renderings:
     """GitHub's HTML of each text, read by its number in requests that `send` sends,
-    within the limits of the command; see Reading."""
-    return Reading(limits, send, clock).run(list(texts))
+    within the limits of the command, whose time `clock` measures and `wait`
+    pauses in before one more try; see Reading."""
+    return Reading(limits, send, clock, wait).run(list(texts))
