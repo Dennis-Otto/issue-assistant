@@ -159,7 +159,7 @@ Die Action braucht Python 3.12 oder neuer als `python3`, mit `gh` und `git`; `ch
 
 ## Entwicklung
 
-Siehe [CONTRIBUTING.md](https://github.com/Dennis-Otto/issue-assistant/blob/main/CONTRIBUTING.md). Das Skript braucht nur Pythons Standardbibliothek, `gh` und `git`. Die Tests prüfen jede GraphQL-Anfrage gegen GitHubs Schema, [Probeläufe](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/architecture/dry-runs.md) spielen ein Issue durch die KI und jeden wiederverwendbaren Workflow durch, wie ein Repository sie aufruft.
+Siehe [CONTRIBUTING.md](https://github.com/Dennis-Otto/issue-assistant/blob/main/CONTRIBUTING.md). Das Skript nutzt nur Pythons Standardbibliothek, `gh` und `git`. Tests prüfen jede GraphQL-Anfrage gegen GitHubs Schema, [Probeläufe](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/architecture/dry-runs.md) spielen ein Issue durch die KI und jeden wiederverwendbaren Workflow durch, wie Repositorys sie aufrufen.
 
 ## Lizenz
 
