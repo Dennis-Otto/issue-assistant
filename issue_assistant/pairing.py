@@ -15,7 +15,7 @@ from __future__ import annotations
 import json
 import math
 import re
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -165,8 +165,11 @@ class ArmReplay:
     calls: dict[str, float]
     # What the converter took out of the texts of its context, by the kinds of
     # TAKEN_OUT; their names are in the notices of its log, so that the file holds
-    # no name that its reader can't check. A file of before #585 holds none.
-    taken: dict[str, int] = field(default_factory=lambda: dict.fromkeys(TAKEN_OUT, 0))
+    # no name that its reader can't check. None for an arm of a file of before #585,
+    # which counted nothing: that is not a count of 0.
+    taken: dict[str, int] | None = field(
+        default_factory=lambda: dict.fromkeys(TAKEN_OUT, 0)
+    )
 
     def right(self, group: str) -> bool:
         """Whether its one choice of a group is among those of people."""
@@ -254,8 +257,7 @@ def arm_json(arm: ArmReplay) -> dict[str, Any]:
         "fallbacks": arm.fallbacks,
         "notices": arm.notices,
         "calls": arm.calls,
-        "taken": arm.taken,
-    }
+    } | ({} if arm.taken is None else {"taken": arm.taken})
 
 
 def sample_json(sample: PairedSample) -> dict[str, Any]:
@@ -366,7 +368,9 @@ def arm_of(value: object, where: str) -> ArmReplay:
             else whole(calls[key], f"{where}.calls.{key}")
             for key in calls
         },
-        counts(found.get("taken", EMPTY_ARM.taken), f"{where}.taken", TAKEN_OUT),
+        counts(found["taken"], f"{where}.taken", TAKEN_OUT)
+        if "taken" in found
+        else None,
     )
 
 
@@ -898,10 +902,53 @@ def arm_sums(
     }
 
 
+def taken_lines(samples: list[Pooled], arms: list[str]) -> list[str]:
+    """The table of what the converter took out, summed over the replays that
+    counted it; a dash for an arm of which no replay counted, and a line that says
+    how many replays of a file of before #585 counted nothing."""
+    replays = [
+        (arm, sample.arms[arm].taken)
+        for _, sample in samples
+        for arm in arms
+        if arm in sample.arms
+    ]
+    sums: dict[str, dict[str, float | None]] = {
+        arm: {
+            kind: sum(
+                taken[kind]
+                for one, taken in replays
+                if one == arm and taken is not None
+            )
+            if any(one == arm and taken is not None for one, taken in replays)
+            else None
+            for kind in TAKEN_OUT
+        }
+        for arm in arms
+    }
+    uncounted = sum(taken is None for _, taken in replays)
+    return [
+        *sums_table(
+            "Taken out by the converter",
+            {kind: TAKEN_TITLES[kind] for kind in TAKEN_OUT},
+            sums,
+            arms,
+        ),
+        *(
+            [
+                "",
+                f"- **Not counted by the converter:** {uncounted} of {len(replays)} "
+                "replays, from files of before #585.",
+            ]
+            if uncounted
+            else []
+        ),
+    ]
+
+
 def sums_table(
     head: str,
     titles: dict[str, str],
-    sums: dict[str, dict[str, float]],
+    sums: Mapping[str, Mapping[str, float | None]],
     arms: list[str],
 ) -> list[str]:
     return [
@@ -974,12 +1021,7 @@ def resting_lines(
             arms,
         ),
         "",
-        *sums_table(
-            "Taken out by the converter",
-            {kind: TAKEN_TITLES[kind] for kind in TAKEN_OUT},
-            arm_sums(samples, arms, lambda arm: arm.taken),
-            arms,
-        ),
+        *taken_lines(samples, arms),
         "",
         *sums_table(
             "Calls of GitHub of the replays",

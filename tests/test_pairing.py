@@ -228,7 +228,8 @@ def test_the_file_of_a_paired_run_reads_back_as_it_was_written(tmp_path):
 
 def test_a_file_of_before_the_counts_of_the_converter_reads_as_none(tmp_path):
     """An arm of a file written before the counts of the converter (#585) holds no
-    key `taken`, and reads as one that took out nothing."""
+    key `taken`: it reads as one that counted nothing, not as one that took out
+    nothing, writes back as it was, and the report says so rather than show 0."""
     data = json.loads(full_run().as_json())
     for sample in data["samples"]:
         for replay in sample["arms"].values():
@@ -237,10 +238,21 @@ def test_a_file_of_before_the_counts_of_the_converter_reads_as_none(tmp_path):
     path.write_text(json.dumps(data), encoding="utf-8")
     read = assistant.read_paired(path)
     assert {
-        tuple(replay.taken.values())
-        for sample in read.samples
-        for replay in sample.arms.values()
-    } == {(0,) * len(assistant.TAKEN_OUT)}
+        replay.taken for sample in read.samples for replay in sample.arms.values()
+    } == {None}
+    assert json.loads(read.as_json()) == data
+    text = assistant.render_paired_report([read])
+    assert "| Unknown to the converter | – | – | – |" in text
+    assert "- **Not counted by the converter:** 6 of 6 replays" in text
+    # Pooled with a file that counted, the sums are of the replays that counted.
+    newer = full_run()
+    newer = dataclasses.replace(newer, repository="owner/other")
+    text = assistant.render_paired_report([read, newer])
+    assert "| Unknown to the converter | 0 | 0 | 5 |" in text
+    assert "- **Not counted by the converter:** 6 of 12 replays" in text
+    assert "Not counted by the converter" not in assistant.render_paired_report(
+        [full_run()]
+    )
     data["samples"][0]["arms"]["D"]["taken"] = {"unknown": 1}
     path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(assistant.AssistantError, match="taken is no object"):

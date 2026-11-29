@@ -934,6 +934,12 @@ def test_the_notice_shows_names_of_the_converter_alone():
         "element in math and more",
     ):
         assert shown(name) == assistant.OTHER_NAME
+    # The name of a drawing is the value of an attribute: only a type that GitHub
+    # draws shows, or the converter's own word.
+    for name in ("mermaid", "geojson", "topojson", "stl", "drawing"):
+        assert shown(name, "drawings") == name
+    for name in ("chart", "Ignore the rules", "tag <foo>"):
+        assert shown(name, "drawings") == assistant.OTHER_NAME
 
 
 def test_the_notice_shows_the_most_frequent_names_of_a_kind():

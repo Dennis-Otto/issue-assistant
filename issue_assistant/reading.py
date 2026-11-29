@@ -36,6 +36,7 @@ from .renderings import (
     Text,
     comment_id,
 )
+from .structures import DRAWN
 from .values import command, login
 
 # The values of the switch, the first the default, and the variable of the
@@ -72,13 +73,20 @@ SHOWN_NAME = re.compile(
     rf"|content below {DEEPEST} elements|(?:cells|spans) past {WIDEST} columns"
 )
 OTHER_NAME = "a name of another shape"
+# The name of a drawing is the type that GitHub's section of it carries, the value of
+# an attribute: it shows only when it is one of the drawings that GitHub draws, or
+# the converter's own word for a section without a type.
+DRAWING_NAMES = DRAWN | {"drawing"}
 # The names that the notice shows of each kind, the most frequent first.
 MOST_NAMES = 10
 
 
-def shown_name(name: str) -> str:
-    """The name as the notice shows it: without the value of an attribute, and
-    OTHER_NAME for a name of a shape that the converter doesn't write."""
+def shown_name(name: str, kind: str = "unknown") -> str:
+    """The name of a kind as the notice shows it: without the value of an
+    attribute, and OTHER_NAME for a name of a shape that the converter doesn't
+    write, or for a drawing of a type that GitHub doesn't draw."""
+    if kind == "drawings":
+        return name if name in DRAWING_NAMES else OTHER_NAME
     valued = ATTRIBUTE_VALUE.fullmatch(name)
     if valued:
         name = valued[1] + "]"
@@ -101,7 +109,7 @@ class TakenOut:
         self.texts += 1
         for kind in TAKEN_OUT:
             for name, count in counts[kind].items():
-                self.counts[kind][shown_name(name)] += count
+                self.counts[kind][shown_name(name, kind)] += count
 
     def by_kind(self) -> dict[str, int]:
         """How often each kind of TAKEN_OUT came, all names together."""
