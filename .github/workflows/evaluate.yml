@@ -13,6 +13,11 @@ name: Evaluate
 # repository to the one open pull request. A repository without a closed issue to
 # replay ends the run with a notice and no report, and publish doesn't run.
 # docs/accuracy.md describes it.
+#
+# A paired run (the input paired) replays each issue with today's reading, with it
+# again for AAD, and with the reading rendered, and keeps its file and its report as
+# the artifact paired: its numbers compare two readings, never reach the page, and
+# publish doesn't run. docs/paired-replays.md describes it.
 
 on:
   workflow_dispatch:
@@ -26,16 +31,27 @@ on:
           - Dennis-Otto/paperless-sync
           - Dennis-Otto/paperless-unified-search
       issues:
-        description: How many closed issues to replay, at about $0.20 each with Opus
+        description: How many closed issues to replay, at about $0.20 each with Opus; a paired run takes at most 100 and costs two or three times as much
         required: true
         type: number
         default: 30
       reading:
-        description: "Experimental: how the replays read the texts: cleaned, from their sources, or rendered, from GitHub's renderings"
+        description: "Experimental: how the replays read the texts: cleaned, from their sources, or rendered, from GitHub's renderings; a paired run reads both and takes cleaned"
         required: true
         type: choice
         options: [cleaned, rendered]
         default: cleaned
+      paired:
+        description: "Experimental: replay each issue with today's reading (A), with it again (A') and rendered (D) for AAD, without A' for AD; no measures the page"
+        required: true
+        type: choice
+        options: ["no", AAD, AD]
+        default: "no"
+      skip:
+        description: "For a paired run: the issue numbers to leave out, separated by commas, such as the line of an earlier paired report"
+        required: false
+        type: string
+        default: ""
 
 permissions: {}
 
@@ -63,9 +79,11 @@ jobs:
       issues: read
       discussions: read
     # Whether evaluate wrote a report: not for a repository without a closed issue to
-    # replay, whose run ends with a notice.
+    # replay, whose run ends with a notice. A paired run sets paired in place of
+    # report, so that its numbers never reach the page.
     outputs:
       report: ${{ steps.replay.outputs.report }}
+      paired: ${{ steps.replay.outputs.paired }}
     steps:
       # As in the job analyze of the reusable workflows: the AI runs only once a host
       # outside the firewall policy is out of reach, before any step that gets the
@@ -125,11 +143,16 @@ jobs:
           "$RUNNER_TEMP/bin/claude" --version
       - name: Replay the closed issues
         id: replay
+        # Below the job's, so that a paired run that runs out of time still keeps the
+        # samples that it finished.
+        timeout-minutes: 330
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ inputs.repository }}
           ISSUES: ${{ inputs.issues }}
           READING: ${{ inputs.reading }}
+          PAIRED: ${{ inputs.paired }}
+          SKIP: ${{ inputs.skip }}
           ISSUE_ASSISTANT_ROOT: ${{ github.workspace }}/target
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -144,13 +167,38 @@ jobs:
             echo "::error::The environment issue-assistant has neither CLAUDE_CODE_OAUTH_TOKEN nor ANTHROPIC_API_KEY, which the engine needs."
             exit 1
           fi
-          mkdir -p "$RUNNER_TEMP/accuracy"
+          if [[ "$PAIRED" == no ]]; then
+            if [[ -n "$SKIP" ]]; then
+              echo "::error::The input skip leaves issues out of a paired run: choose AAD or AD for paired, or leave skip empty."
+              exit 1
+            fi
+            mkdir -p "$RUNNER_TEMP/accuracy"
+            PATH="$RUNNER_TEMP/bin:$PATH" python3 -m issue_assistant evaluate \
+              --engine claude --issues "$ISSUES" --report "$RUNNER_TEMP/accuracy/report.md"
+            # Without a closed issue to replay, evaluate passes with a notice of why,
+            # and writes no report.
+            if [[ -f "$RUNNER_TEMP/accuracy/report.md" ]]; then
+              echo "report=true" >> "$GITHUB_OUTPUT"
+            fi
+            exit 0
+          fi
+          # Both are checked before the first replay, whose answers cost.
+          if [[ ! "$SKIP" =~ ^([0-9]{1,10}(,[0-9]{1,10})*)?$ ]]; then
+            echo "::error::The input skip takes issue numbers separated by commas, such as 12,34, without spaces."
+            exit 1
+          fi
+          if [[ "$READING" != cleaned ]]; then
+            echo "::error::A paired run reads both readings: set the input reading to cleaned."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/paired"
           PATH="$RUNNER_TEMP/bin:$PATH" python3 -m issue_assistant evaluate \
-            --engine claude --issues "$ISSUES" --report "$RUNNER_TEMP/accuracy/report.md"
-          # Without a closed issue to replay, evaluate passes with a notice of why, and
-          # writes no report.
-          if [[ -f "$RUNNER_TEMP/accuracy/report.md" ]]; then
-            echo "report=true" >> "$GITHUB_OUTPUT"
+            --engine claude --issues "$ISSUES" --paired "$PAIRED" --skip "$SKIP" \
+            --report "$RUNNER_TEMP/paired/paired.md"
+          # The report, beside paired.json, comes only at the end of the run; without
+          # a closed issue to replay, evaluate passes with a notice and writes neither.
+          if [[ -f "$RUNNER_TEMP/paired/paired.md" ]]; then
+            echo "paired=true" >> "$GITHUB_OUTPUT"
           fi
       - name: Keep the report for the job publish
         if: steps.replay.outputs.report == 'true'
@@ -159,6 +207,20 @@ jobs:
           name: accuracy
           path: ${{ runner.temp }}/accuracy/report.md
           if-no-files-found: error
+          retention-days: 7
+      # Also when the replays failed or ran out of time: the file of a paired run is
+      # written anew after each sample, so it keeps the samples finished before, and
+      # paired-report writes their report. Nothing is there yet when an earlier step
+      # failed.
+      - name: Keep the files of the paired run
+        if: always() && inputs.paired != 'no'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: paired
+          path: |
+            ${{ runner.temp }}/paired/paired.json
+            ${{ runner.temp }}/paired/paired.md
+          if-no-files-found: warn
           retention-days: 7
       # When the probe of the network block failed, nothing is checked out yet.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
