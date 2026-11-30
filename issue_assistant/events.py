@@ -185,7 +185,10 @@ def issue_by_hand(
     run workflows too: the role of the person is checked again here, before the AI
     runs, and the override is theirs only when they maintain the repository. A task
     that writes to the reporter and already has its comment runs again only with the
-    override; the summary of the run records each one.
+    override; the summary of the run records each one. A real run on a locked
+    issue, or on a closed one with a task other than release-reply, ends before the
+    AI and writes nothing, whatever the override; a dry run goes on to show what it
+    would post.
     """
     number = int(inputs["issue"])
     override = may_answer_again(github, inputs, actor)
@@ -198,10 +201,21 @@ def issue_by_hand(
     if mode not in MODES:
         raise AssistantError(f"Unknown mode {mode}.")
     instruction = instruction_of(inputs, mode)
-    add_form_labels(github, issue, config)
     notes = [f"Started by hand by @{actor}: {mode}."]
     if instruction:
         notes.append(f"The instruction of @{actor}: {instruction}")
+    if not github.dry_run and (
+        issue.get("locked") or (issue["state"] != "open" and mode != "release-reply")
+    ):
+        # apply_answer posts nothing on such an issue, and apply_release_reply
+        # reopens no locked one: the AI would run for nothing, and the override
+        # can't change it. A dry run goes on and shows what it would post.
+        notes.append(
+            f"#{number} is closed or locked, so the assistant would post nothing: "
+            "no AI run. A dry run shows what it would post."
+        )
+        return Plan(number, notes=notes)
+    add_form_labels(github, issue, config)
     if override:
         overridden = (
             f"Override of the one-comment rule by @{actor}: the assistant may "

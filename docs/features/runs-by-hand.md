@@ -26,6 +26,8 @@ Under *Actions → Issue assistant → Run workflow*, with these inputs:
 | `comment` | off | For `backlog`: post each first analysis as a comment, not only its labels |
 | `dry_run` | on | Only show in the summary what the assistant would post |
 
+A dry run shows the comment and the labels on a closed or locked issue too: the summary holds a line that a real run posts nothing there, followed by what it would post on an open issue, under the same rules, so an issue that has its answer still needs `override`. A real run on a closed or locked issue starts no AI and writes nothing, not even the labels of its form, and its summary says why; the override doesn't change that. Only a `release-reply` on a closed issue that isn't locked goes on, since it may reopen the issue.
+
 The same with the GitHub CLI, or with any tool that calls the REST API, such as a chat bot like Repo Pager:
 
 ```sh

@@ -555,8 +555,49 @@ def apply_answer(
         raise AssistantError(f"#{number} is a pull request, not an issue.")
     if mode == "release-reply":
         return apply_release_reply(github, issue, answer, config, comment_id)
-    if issue["state"] != "open" or issue.get("locked"):
+    shut = issue["state"] != "open" or issue.get("locked")
+    if shut and not github.dry_run:
         return [f"#{number} is closed or locked; nothing posted."]
+    # A dry run writes nothing anyway: on a closed or locked issue it goes the way of
+    # an open one, so that its summary shows the comment and the labels to check.
+    done = apply_open_issue(
+        github,
+        mode,
+        issue,
+        answer,
+        config,
+        sha,
+        engine,
+        comment_id,
+        backlog,
+        repeat=repeat,
+    )
+    if shut:
+        done.insert(
+            0,
+            f"#{number} is closed or locked: a real run posts nothing there; this "
+            "dry run shows what it would post on an open issue.",
+        )
+    return done
+
+
+def apply_open_issue(
+    github: GitHub,
+    mode: str,
+    issue: dict[str, Any],
+    answer: dict[str, Any],
+    config: Config,
+    sha: str,
+    engine: str,
+    comment_id: int | None,
+    backlog: BacklogRow | None,
+    *,
+    repeat: bool,
+) -> list[str]:
+    """What apply_answer does with a checked answer on an open issue, and in a dry
+    run on a closed or locked one too: the reply tasks, the one-comment rule, the
+    follow-up that is no longer due, spam, and the analysis."""
+    number = issue["number"]
     author = login(issue.get("user"))
     if mode == "maintainer-reply":
         return apply_maintainer_reply(github, issue, answer, config, comment_id)
