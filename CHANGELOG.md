@@ -6,13 +6,14 @@ All notable changes of the issue assistant. The complete notes of every version,
 
 ## [1.19.1](https://github.com/Dennis-Otto/issue-assistant/compare/v1.19.0...v1.19.1) (2026-11-30)
 
+### Changes
+
+- **License:** from this release on, the issue assistant is licensed under the GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later) instead of MIT. Earlier releases stay under the MIT license that they came with.
 
 ### Bug fixes
 
-* **deps:** update the Copilot CLI to 1.0.114 (was 1.0.112) ([#614](https://github.com/Dennis-Otto/issue-assistant/issues/614)) ([636cf90](https://github.com/Dennis-Otto/issue-assistant/commit/636cf9008ff149da06ac6b89bf2a347bbfc78c34))
-* **deps:** update the Gemini CLI to 0.70.0 (was 0.68.0) ([#618](https://github.com/Dennis-Otto/issue-assistant/issues/618)) ([e5adb08](https://github.com/Dennis-Otto/issue-assistant/commit/e5adb0890f46860f3ecaae4159857a8f965ef03e))
-* **forms:** the box of the opt-out counts in every way that GitHub shows it ticked ([#611](https://github.com/Dennis-Otto/issue-assistant/issues/611)) ([455d3aa](https://github.com/Dennis-Otto/issue-assistant/commit/455d3aa62c767e4a3cd306910daf48ab19f34875))
-* **reading:** on rendered, a text of the task gets one more try after a failed request ([#607](https://github.com/Dennis-Otto/issue-assistant/issues/607)) ([a709c91](https://github.com/Dennis-Otto/issue-assistant/commit/a709c911beff3f717442911cd34a50ae55ef11ca))
+- A single failed request to GitHub no longer costs a new issue its first analysis. When GitHub's rendering of the issue, or of the comment that started a follow-up or a reply, can't be read on the first try, or the read of the comments before that comment fails, the assistant tries once more after a pause of 2 seconds, inside the time and the other limits of the step, and only skips the AI when the second try fails as well. A rate limit still ends the reading at once, and no other text gets a second try.
+- The box "Automated analysis" now keeps the AI out of an issue in every common way in which GitHub shows it ticked, not only as GitHub writes it. Before, the AI still read an issue whose page showed the box ticked when the box was written with a backslash before a bracket, such as `- \[x]`, with `+` or a number as the mark of the item, in a quote, or with the mark alone on the row above, or when the heading of the field was written another way, such as `### Automated analysis ###`, `<h3>Automated analysis</h3>`, in another case or over two rows. A ticked box with the words of the box in your forms, such as `- [x] Don't let the AI assistant read this issue.`, keeps the AI out also when the heading of its field is missing. A click on such a box mutes the issue and still answers no question, and the reporter's `/assistant again` still ends the mute. Where the assistant can't tell, the AI stays out: a ticked list in code or in a row of text below the name of the field now counts as the box too.
 
 ## [1.19.0](https://github.com/Dennis-Otto/issue-assistant/compare/v1.18.1...v1.19.0) (2026-11-29)
 
