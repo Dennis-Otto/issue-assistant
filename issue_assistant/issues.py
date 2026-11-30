@@ -318,9 +318,11 @@ def opt_out_of(
     for number, row in enumerate(rows):
         bare = row.replace("\\", "")
         at, marked = after_marks(bare)
-        box = (marked or alone) and bare[at : at + 3] in ("[x]", "[X]")
+        state = bare[at : at + 3] if marked or alone else ""
+        box = state in ("[x]", "[X]")
         alone = marked and at == len(bare)
-        folded = "" if box else bare.casefold()
+        # A box names no field, ticked or not.
+        folded = "" if box or state == "[ ]" else bare.casefold()
         # A row without a word of the name adds none to a name.
         own = NAME_WORD.findall(folded) if any(w in folded for w in name) else []
         heading = row.startswith("###") and FORM_HEADING.match(row)

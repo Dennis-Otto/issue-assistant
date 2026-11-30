@@ -4950,6 +4950,14 @@ def test_the_field_of_the_box_is_read_however_its_heading_is_written():
     assert assistant.opt_out_of(
         "- [X] Automated analysis\n- [x] Other\n", "Automated analysis"
     )[:2] == (False, False)
+    # Nor is a box that is not ticked: the item below it is no answer of the field.
+    for box in ["[ ]", "[x]"]:
+        text = (
+            f"### Checklist\n\n- {box} I know the automated analysis may read this.\n"
+            "- [x] I searched the existing issues.\n\n### Automated analysis\n\n"
+            "- [ ] Don't let the AI assistant read this issue.\n"
+        )
+        assert assistant.opt_out_of(text, "Automated analysis")[:2] == (True, False)
     # A name without a word names the field only as GitHub writes its heading.
     assert assistant.opt_out_of("- [X] x\n", "")[:2] == (False, False)
     assert assistant.opt_out_of("### 🤖\n\n- [x] No AI\n", "🤖")[:2] == (True, True)
