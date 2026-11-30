@@ -4,6 +4,16 @@ All notable changes of the issue assistant. The complete notes of every version,
 
 ## Unreleased
 
+## [1.19.1](https://github.com/Dennis-Otto/issue-assistant/compare/v1.19.0...v1.19.1) (2026-11-30)
+
+
+### Bug fixes
+
+* **deps:** update the Copilot CLI to 1.0.114 (was 1.0.112) ([#614](https://github.com/Dennis-Otto/issue-assistant/issues/614)) ([636cf90](https://github.com/Dennis-Otto/issue-assistant/commit/636cf9008ff149da06ac6b89bf2a347bbfc78c34))
+* **deps:** update the Gemini CLI to 0.70.0 (was 0.68.0) ([#618](https://github.com/Dennis-Otto/issue-assistant/issues/618)) ([e5adb08](https://github.com/Dennis-Otto/issue-assistant/commit/e5adb0890f46860f3ecaae4159857a8f965ef03e))
+* **forms:** the box of the opt-out counts in every way that GitHub shows it ticked ([#611](https://github.com/Dennis-Otto/issue-assistant/issues/611)) ([455d3aa](https://github.com/Dennis-Otto/issue-assistant/commit/455d3aa62c767e4a3cd306910daf48ab19f34875))
+* **reading:** on rendered, a text of the task gets one more try after a failed request ([#607](https://github.com/Dennis-Otto/issue-assistant/issues/607)) ([a709c91](https://github.com/Dennis-Otto/issue-assistant/commit/a709c911beff3f717442911cd34a50ae55ef11ca))
+
 ## [1.19.0](https://github.com/Dennis-Otto/issue-assistant/compare/v1.18.1...v1.19.0) (2026-11-29)
 
 ### Features
