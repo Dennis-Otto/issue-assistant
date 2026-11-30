@@ -684,11 +684,42 @@ def test_a_reference_reads_only_what_the_source_holds(html, source, markdown, co
             "assets/1) ![zqc]()",
             {},
         ),
+        # A destination of words, which the page shows only on hover, stays by
+        # choice: in an `href`, in a `src`, which GitHub wraps in a link to the same
+        # address, and between `<` and `>`.
+        (
+            '<p dir="auto"><a href="any words">the log</a></p>',
+            '<a href="any words">the log</a>',
+            "[the log](<any words>)",
+            {},
+        ),
+        (
+            '<p dir="auto"><a target="_blank" rel="noopener noreferrer" href="any '
+            'words"><img src="any words" alt="a screenshot" style="max-width: 100%;">'
+            "</a></p>",
+            '<img src="any words" alt="a screenshot">',
+            "![a screenshot](<any words>)",
+            {},
+        ),
+        (
+            '<p dir="auto"><a target="_blank" rel="noopener noreferrer" href="any%20'
+            'words"><img src="any%20words" alt="a screenshot" style="max-width: 100%;'
+            '"></a></p>',
+            "![a screenshot](<any words>)",
+            "![a screenshot](<any words>)",
+            {},
+        ),
     ],
 )
 def test_a_link_and_a_picture_keep_only_an_address_that_the_source_holds(
     html, source, markdown, counts
 ):
+    """Every link and picture keeps the address that its source holds, also one of
+    words in an `href` or a `src`, which the page shows only on hover. On `rendered`
+    the AI reads such a destination by choice, as docs/security/issue-text.md says,
+    and on `cleaned`, as part of the same choice, a tag goes with its `href` or
+    `src`; a change of either is a decision, not an accident. test_reading.py holds
+    what reaches the readers and the search."""
     result = converted(html, source)
     assert result.text == markdown
     assert counted(result) == counts
