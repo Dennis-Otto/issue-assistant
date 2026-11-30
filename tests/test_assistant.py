@@ -8,6 +8,7 @@ import math
 import re
 import runpy
 import shlex
+import shutil
 import string
 import subprocess
 import sys
@@ -202,6 +203,17 @@ SLOW_TEXTS = {
     "blanks after a heading": ["### ", (" ", 65_000), "x"],
     "tabs after a heading": ["### ", ("\t", 65_000), "x"],
     "headings alone": [("### a\n", 10_922)],
+    "headings of the box": [("### Automated analysis\n- \\[x]\n", 2_500)],
+    "list marks before a box": [("- ", 32_000), "[x]"],
+    "numbers before a box": [("1. ", 21_000), "[x]"],
+    "backslashes before a box": ["### Automated analysis\n- ", ("\\", 65_000), "[x]"],
+    "names of the field in one row": [("Automated analysis ", 3_400)],
+    "names of the field over two rows": [("Automated\nanalysis\n", 3_600)],
+    "marks alone above boxes": [("### Automated analysis\n-\n  [x]\n", 2_000)],
+    "boxes of the option": [
+        ("- [x] Don't let the AI assistant read this issue.\n", 1_300)
+    ],
+    "words of the option after a box": ["- [ ] ", ("don't let the ai ", 3_800)],
     "unclosed comments": [("<!--", 16_384)],
     "unclosed tags": [("<a", 32_768)],
     "unclosed tags and comments": [("<a <!--\n", 8_192)],
@@ -665,6 +677,12 @@ def test_each_text_that_times_the_reading_has_an_eighth():
     assert built([("> " * 2 + "<", 16)], 8) == "> > <> > <"
 
 
+# The words of the box of the starter forms, as the command line reads them from the
+# forms of the checkout, and the settings that the timing reads the box with.
+STARTER_OPTIONS = ("Don't let the AI assistant read this issue.",)
+BOX_CONFIG = dataclasses.replace(CONFIG, opt_out_options=STARTER_OPTIONS)
+
+
 # What the timing reads of a text, each on its own: as an issue, three comments and
 # one that GitHub shows collapsed, which the readers leave out after one key.
 READINGS = {
@@ -681,7 +699,7 @@ READINGS = {
     ),
     "search_terms": lambda text, issue, comments: assistant.search_terms(issue),
     "form_labels": lambda text, issue, comments: assistant.form_labels(issue, CONFIG),
-    "box_ticked": lambda text, issue, comments: assistant.box_ticked(text, CONFIG),
+    "box_ticked": lambda text, issue, comments: assistant.box_ticked(text, BOX_CONFIG),
     "shown_links": lambda text, issue, comments: assistant.shown_links(text),
     "denies_closing": lambda text, issue, comments: assistant.denies_closing(
         text, "owner/project", 1
@@ -4648,6 +4666,344 @@ def test_a_click_that_unticks_the_box_lets_in_no_ai_by_itself(config):
     assert "assistant-muted" not in github.labels_of(12)
 
 
+# The whole bug form of the starter templates with the field of the opt-out written
+# in 89 ways, GitHub's HTML of each (`gh api -X POST markdown`, mode gfm) and what a
+# browser shows of it under the heading of the field: `ticked`, `unticked`, `no
+# box`, or one state for each box.
+OPT_OUT_BOXES = json.loads(
+    (Path(__file__).with_name("fixtures") / "opt-out-boxes.json").read_text("utf-8")
+)
+# The texts whose page shows no ticked box, which the assistant still counts as
+# ticked: where it can't tell, the AI stays out. Each is a price, counted here.
+BOX_PRICE = {
+    "t17": "five blanks after the hyphen: code in the list item",
+    "t19": "no blank after the box",
+    "t30": "a comment before the box on its row: an HTML block",
+    "t32": "the box inside <div> without blank rows",
+    "t36": "a box without its text",
+    "t37": "a box with only a blank after it",
+    "t41": "a backslash before the hyphen",
+    "t42": "four blanks before the hyphen: indented code",
+    "t44": "the box in fenced code",
+    "t45": "a zero-width space before the box",
+    "t48": "the box inside <details> without blank rows",
+    "t49": "a number other than 1 that can't start a list after text",
+    "t53": "a backslash before the x",
+    "n01": "the mark of an item alone, then the box not indented below it",
+    "n04": "a quoted mark of an item alone, then the box too little indented",
+}
+
+
+def with_starter_forms(config):
+    """The settings with the words of the box of the opt-out in the starter forms."""
+    return dataclasses.replace(config, opt_out_options=STARTER_OPTIONS)
+
+
+@pytest.mark.parametrize("case", OPT_OUT_BOXES, ids=lambda case: case["id"])
+def test_every_box_that_github_shows_ticked_keeps_the_ai_out(config, case):
+    config = with_starter_forms(config)
+    ticked = "ticked" in case["page"].split("/")
+    assert ticked or "checked" not in case["html"].split("Automated", 2)[-1]
+    kept_out = ticked or case["id"] in BOX_PRICE
+    assert assistant.box_ticked(case["text"], config) == kept_out
+    github, plan = opened_with(config, case["text"])
+    assert (plan.mode == "none") == kept_out
+
+
+def test_the_starter_forms_give_the_words_of_their_box(config):
+    starter = dataclasses.replace(config, root=assistant.TEMPLATES)
+    assert assistant.opt_out_options(starter) == STARTER_OPTIONS
+    # Another name of the field has other boxes, here none.
+    assert (
+        assistant.opt_out_options(dataclasses.replace(starter, opt_out_field="Other"))
+        == ()
+    )
+
+
+def test_a_form_that_can_t_be_read_gives_no_words_of_the_box(config, tmp_path):
+    forms = tmp_path / assistant.FORMS
+    forms.mkdir(parents=True)
+    (forms / "a.yml").write_text("body: [", encoding="utf-8")
+    (forms / "b.yml").write_text("- a list\n", encoding="utf-8")
+    (forms / "c.yml").write_text("body: a text\n", encoding="utf-8")
+    (forms / "d.yml").write_text(
+        "body:\n"
+        "  - a text\n"
+        "  - attributes: a text\n"
+        "  - attributes: {label: Automated analysis, options: a text}\n"
+        "  - attributes:\n"
+        "      label: Automated analysis\n"
+        "      options: [{required: false}, {label: '  '}, 3, Plain words, "
+        "{label: ' Keep it out. '}]\n",
+        encoding="utf-8",
+    )
+    (forms / "e.yaml").write_text(
+        "body:\n"
+        "  - attributes: {label: Automated analysis, options: [{label: Keep it out.}]}\n",
+        encoding="utf-8",
+    )
+    assert assistant.opt_out_options(dataclasses.replace(config, root=tmp_path)) == (
+        "Plain words",
+        "Keep it out.",
+    )
+
+
+def test_forms_without_a_reader_of_yaml_give_no_words_of_the_box(config, monkeypatch):
+    def unreadable(path, where=""):
+        raise assistant.AssistantError("Reading YAML needs PyYAML or yq")
+
+    monkeypatch.setattr(assistant.setup_check, "load_yaml", unreadable)
+    starter = dataclasses.replace(config, root=assistant.TEMPLATES)
+    assert assistant.opt_out_options(starter) == ()
+
+
+def test_the_box_of_the_option_counts_without_the_heading_of_its_field():
+    field = "Automated analysis"
+    for row in [
+        "- [x] Don't let the AI assistant read this issue.",
+        "- \\[X] don't let the ai assistant READ this issue",
+        "1. [x] Please: don't let the AI assistant read this issue!",
+        "> * [x] Don\\'t let the AI assistant read this issue.",
+    ]:
+        text = f"### Checklist\n\n- [X] I searched.\n\n{row}\n\n### After\n\nText\n"
+        named, ticked, kept = assistant.opt_out_of(text, field, STARTER_OPTIONS)
+        assert (named, ticked) == (True, True), row
+        # A click on it is no edit of the text.
+        assert kept == "### Checklist\n\n- [X] I searched.\n\n\n### After\n\nText\n"
+    # Unticked, it offers the box and ticks nothing.
+    unticked = "- [ ] Don't let the AI assistant read this issue.\n"
+    assert assistant.opt_out_of(unticked, field, STARTER_OPTIONS) == (True, False, "")
+    # Its words may go on to the row below, as the item does on the page.
+    for text, ticked in [
+        ("- [x] Don't let the AI\n  assistant read this issue.\n", True),
+        ("- [ ] Don't let the AI\nassistant read this issue.\n", False),
+    ]:
+        assert assistant.opt_out_of(text, field, STARTER_OPTIONS) == (
+            True,
+            ticked,
+            text.split("\n", 1)[1],
+        ), text
+    # The words one right after the other, after a box, and only words of a box.
+    for text in [
+        "- [x] Don't let the AI read this assistant issue.\n",
+        "Don't let the AI assistant read this issue.\n- [x] Other\n",
+        "- [ x] Don't let the AI assistant read this issue.\n",
+        "- [x] Let the AI assistant read this issue.\n",
+        "- [x] Don't let the AI\n- [x] assistant read this issue.\n",
+        "- [x] Don't let the AI\n\nassistant read this issue.\n",
+        "- [x] Don't let the\nAI\nassistant read this issue.\n",
+    ]:
+        assert assistant.opt_out_of(text, field, STARTER_OPTIONS) == (
+            False,
+            False,
+            text,
+        ), text
+    # Without the words of the forms, or with a box without a word, it stays unread.
+    text = "- [x] Don't let the AI assistant read this issue.\n"
+    assert assistant.opt_out_of(text, field)[:2] == (False, False)
+    assert assistant.opt_out_of(text, field, ("🤖", ""))[:2] == (False, False)
+
+
+def test_a_click_on_the_box_of_the_option_without_its_heading_answers_no_question(
+    config,
+):
+    config = with_starter_forms(config)
+    box = f"{BUG_BODY}\n- [{{}}] Don't let the AI assistant read this issue.\n"
+    waiting = ("bug", "needs-info", "stale")
+    github, plan = edited_box(config, box.format(" "), box.format("x"), labels=waiting)
+    assert (plan.mode, plan.notes) == ("none", [TICKED_NOTE])
+    assert github.labels_of(12) == {*waiting, "assistant-muted"}
+
+
+OPTION = "Don't let the AI assistant read this issue."
+
+
+# The box of the option in place of the field of the opt-out of the bug form, below
+# its checklist, and whether the page shows it ticked, as GitHub's renderer writes it
+# (`gh api -X POST markdown`, mode gfm): `price` where the page shows no ticked box
+# and the assistant still keeps the AI out, as it can't tell.
+@pytest.mark.parametrize(
+    ("box", "shown"),
+    [
+        (f"- [x] {OPTION}", "ticked"),
+        (f"- [X] {OPTION.lower()}", "ticked"),
+        (f"> - [x] {OPTION}", "ticked"),
+        (f"1. [x] {OPTION}", "ticked"),
+        (f"- \\[x] {OPTION}", "ticked"),
+        ("- [x] Don't let the AI assistant read <b>this</b> issue.", "ticked"),
+        ("- [x] Don't let the AI assistant read this&#32;issue.", "ticked"),
+        (f"- [x] [{OPTION}](https://example.com)", "ticked"),
+        (f"<details><summary>More</summary>\n\n- [x] {OPTION}\n\n</details>", "ticked"),
+        (f"- [x] {OPTION[:-1]}, please.", "ticked"),
+        ("- [x] Don't let the AI\n  assistant read this issue.", "ticked"),
+        (f"-\n  [x] {OPTION}", "ticked"),
+        ("- [x] **Don't** let the AI assistant read this issue.", "ticked"),
+        (f"- [x] {OPTION}<!-- -->", "ticked"),
+        ("- [x] Don’t let the AI assistant read this issue.", "ticked"),
+        (f"```\n- [x] {OPTION}\n```", "price"),
+        (f"<!--\n- [x] {OPTION}\n-->", "price"),
+        (f"| a |\n|---|\n| - [x] {OPTION} |", "no box"),
+        (f"- [ ] {OPTION}", "unticked"),
+        # Another box, which the page shows ticked: not the one of the opt-out.
+        ("- [x] Do let the AI assistant read this issue.", "another box"),
+    ],
+)
+def test_the_box_of_the_option_keeps_the_ai_out_where_github_shows_it(
+    config, box, shown
+):
+    config = with_starter_forms(config)
+    head = next(case for case in OPT_OUT_BOXES if case["id"] == "v11")["text"]
+    text = head.rpartition("\n- [x]")[0] + f"\n{box}\n\nThe end.\n"
+    assert assistant.box_ticked(text, config) == (shown in ("ticked", "price"))
+
+
+def test_the_event_command_reads_the_words_of_the_box_from_the_forms(
+    monkeypatch, tmp_path, root, config
+):
+    forms = root / assistant.FORMS
+    shutil.copy(
+        assistant.TEMPLATES / assistant.FORM_STARTERS["bug"], forms / "bug_report.yml"
+    )
+    case = next(case for case in OPT_OUT_BOXES if case["id"] == "v11")
+    issue = make_issue(labels=("bug",), body=case["text"])
+    payload = tmp_path / "event.json"
+    payload.write_text(json.dumps(event("opened", issue)), encoding="utf-8")
+    github = FakeGitHub(config, issue)
+    code, outputs, _ = run_main(
+        monkeypatch,
+        tmp_path,
+        root,
+        github,
+        "event",
+        GITHUB_EVENT_NAME="issues",
+        GITHUB_EVENT_PATH=str(payload),
+    )
+    assert code == 0
+    assert "mode=triage" not in outputs
+    assert "assistant-muted" in github.labels_of(12)
+
+
+def test_a_ticked_box_is_a_list_item_with_an_x_in_brackets():
+    for row in [
+        "- [x]",
+        "* [X] a",
+        "+ [x]",
+        "1. [x]",
+        "1) [x]",
+        "> - [x]",
+        ">- [x]",
+        " > 1. - [x]",
+        "-\t[x]",
+        "123456789. [x]",
+    ]:
+        assert assistant.ticked_row(row), row
+    # The box on the row below the mark of its item alone.
+    assert assistant.ticked_row("  [x] a", marked=True)
+    assert assistant.ticked_row("> [X]", marked=True)
+    assert not assistant.ticked_row("  [ ] a", marked=True)
+    for row in [
+        "[x] a",
+        "-[x]",
+        "- [ ]",
+        "- [ x]",
+        "See [x]",
+        "1234567890. [x]",
+        "a - [x]",
+        "- [x]",
+        "",
+    ]:
+        assert not assistant.ticked_row(row), row
+
+
+def test_the_field_of_the_box_is_read_however_its_heading_is_written():
+    for heading in [
+        "### Automated analysis",
+        "### Automated analysis ###",
+        "   ### Automated analysis",
+        "> ### Automated analysis",
+        "#### Automated analysis",
+        "### *Automated analysis*",
+        "<h3>Automated analysis</h3>",
+        "Automated analysis\n---",
+        "### Automated  analysis",
+        "**Automated analysis**",
+        "Automated\nanalysis\n---",
+        "**Automated\nanalysis**",
+        "### automated ANALYSIS",
+    ]:
+        text = f"{BUG_BODY}\n{heading}\n\n- \\[x] No AI\n"
+        named, ticked, _ = assistant.opt_out_of(text, "Automated analysis")
+        assert named and ticked, heading
+    # A heading of the form that names another field ends the field of the box, also
+    # right below the heading of the box.
+    for text in [
+        "### Automated analysis\n\n- [ ] No AI\n\n### Checklist\n\n- [X] Searched\n",
+        "### Automated analysis\n### Checklist\n- [X] Searched\n",
+    ]:
+        assert assistant.opt_out_of(text, "Automated analysis")[:2] == (True, False)
+    # A row that is a heading only without its backslash is text on the page, and
+    # ends no field.
+    for row in ["\\### Note", "#\\## Note", "###\\ Note"]:
+        text = f"### Automated analysis\n\n{row}\n\n- [x] No AI\n"
+        assert assistant.opt_out_of(text, "Automated analysis")[:2] == (True, True), row
+    # A box whose words name the field is no heading of it.
+    assert assistant.opt_out_of(
+        "- [X] Automated analysis\n- [x] Other\n", "Automated analysis"
+    )[:2] == (False, False)
+    # Nor is a box that is not ticked: the item below it is no answer of the field.
+    for box in ["[ ]", "[x]"]:
+        text = (
+            f"### Checklist\n\n- {box} I know the automated analysis may read this.\n"
+            "- [x] I searched the existing issues.\n\n### Automated analysis\n\n"
+            "- [ ] Don't let the AI assistant read this issue.\n"
+        )
+        assert assistant.opt_out_of(text, "Automated analysis")[:2] == (True, False)
+    # A name without a word names the field only as GitHub writes its heading.
+    assert assistant.opt_out_of("- [X] x\n", "")[:2] == (False, False)
+    assert assistant.opt_out_of("### 🤖\n\n- [x] No AI\n", "🤖")[:2] == (True, True)
+    assert assistant.opt_out_of("🤖\n\n- [x] No AI\n", "🤖")[:2] == (False, False)
+
+
+@pytest.mark.parametrize(
+    "heading",
+    [
+        "### Automated analysis ###",
+        "**Automated analysis**",
+        "Automated\nanalysis\n---",
+    ],
+)
+def test_a_click_on_a_box_under_another_heading_answers_no_question(config, heading):
+    box = f"{BUG_BODY}\n{heading}\n\n- [{{}}] No AI\n"
+    waiting = ("bug", "needs-info", "stale")
+    github, plan = edited_box(config, box.format(" "), box.format("x"), labels=waiting)
+    assert (plan.mode, plan.notes) == ("none", [TICKED_NOTE])
+    assert github.labels_of(12) == {*waiting, "assistant-muted"}
+    github, plan = edited_box(config, box.format("x"), box.format(" "), labels=waiting)
+    assert plan.notes == ["Unticking the box alone starts nothing."]
+
+
+def test_a_reporter_s_edit_to_a_box_with_a_backslash_mutes_as_a_click(config):
+    box = BUG_BODY + "\n### Automated analysis\n\n- {} Don't let the AI read it.\n"
+    waiting = ("bug", "needs-info", "stale")
+    github, plan = edited_box(
+        config, box.format("[ ]"), box.format("\\[x]"), labels=waiting
+    )
+    assert (plan.mode, plan.notes) == ("none", [TICKED_NOTE])
+    assert github.labels_of(12) == {*waiting, "assistant-muted"}
+
+
+def test_the_reporter_s_again_ends_the_mute_of_a_box_with_another_heading(config):
+    body = BUG_BODY + "\n### Automated analysis ###\n\n- \\[x] No AI\n"
+    github = FakeGitHub(
+        config, make_issue(labels=("bug", "needs-triage", "assistant-muted"), body=body)
+    )
+    plan, reactions = command_event(
+        config, github, "/assistant again", "reporter", "NONE"
+    )
+    assert (plan.mode, reactions) == ("triage", ["eyes"])
+    assert "assistant-muted" not in github.labels_of(12)
+
+
 def muted_by_the_box(config, *comments, **options):
     """#12 with the ticked box of its form, muted, and no analysis yet."""
     labels = options.pop("labels", ("bug", "needs-triage", "assistant-muted"))
@@ -6963,7 +7319,6 @@ def test_a_box_ticked_with_references_keeps_the_ai_out(box):
 @pytest.mark.parametrize(
     "box",
     [
-        "&#35;## Automated analysis\n\n- [x]",
         "### Automated analysis\n\n&#45; [x]",
         "### Automated analysis\n\n-&#32;[x]",
         "### Automated analysis\n\n  &#45; [x]",
@@ -6975,6 +7330,13 @@ def test_a_reference_makes_no_box_that_the_page_doesn_t_show(box):
     """The page shows these rows as text: no heading and no ticked box."""
     body = f"{box} Don't let the AI assistant read this issue."
     assert not assistant.box_ticked(body, CONFIG)
+
+
+def test_the_words_of_the_field_above_a_ticked_box_keep_the_ai_out():
+    """The page shows `### Automated analysis` as text, and a ticked box below it:
+    no heading, but the words of the field and the box, so the AI stays out."""
+    body = "&#35;## Automated analysis\n\n- [x] Don't let the AI assistant read this issue."
+    assert assistant.box_ticked(body, CONFIG)
 
 
 @pytest.mark.parametrize(

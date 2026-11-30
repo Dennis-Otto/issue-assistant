@@ -38,8 +38,12 @@ MARKER = re.compile(r"<!-- issue-assistant:([a-z-]+)((?: [a-z]+=[\w.+/-]+)*) -->
 # A heading of an issue form: GitHub writes the label of each field as `### Label`
 # above its answer.
 FORM_HEADING = re.compile(r"^###[ \t]+(.*)$", re.MULTILINE)
-# A ticked box of a form, as GitHub writes it into the text of the issue.
-TICKED_BOX = re.compile(r"^[ \t]*[-*][ \t]+\[[xX]\]", re.MULTILINE)
+# The mark of a list item, which GitHub shows as a box when `[x]` follows it: a
+# hyphen, an asterisk, a plus or a number with a dot or a parenthesis, and a blank
+# or the end of the row, as an item may start with its mark alone on its row.
+LIST_MARK = re.compile(r"(?:[-*+]|[0-9]{1,9}[.)])(?:[ \t\r]|$)")
+# A word of the name of a field, as box_ticked compares the rows with it.
+NAME_WORD = re.compile(r"\w+")
 
 
 def is_bot(user: dict[str, Any] | None) -> bool:
@@ -222,27 +226,175 @@ def box_ticked(body: str | None, config: Config) -> bool:
     text as GitHub stores it or as it shows it: a fence that a reporter leaves open
     can't hide a ticked box, and a box that the page doesn't show can't untick the
     one it does. So hidden text can only keep the AI out, never let it in.
+
+    It also reads the other ways of writing that GitHub shows as the box of the
+    field ticked (opt_out_of): the heading and the box need not be written as GitHub
+    writes them, since the page shows `- \\[x]`, `+ [x]`, `1. [x]` and `> - [x]` ticked
+    under `### Automated analysis ###` or `<h3>Automated analysis</h3>` all the
+    same. Where it can't tell, it counts the box as ticked. A ticked box whose row
+    holds the words of the box in the forms, Config.opt_out_options, counts without
+    any heading of its field above it, as the page shows it under the field before.
     """
     body = body or ""
+    # A text without `[x]` once its backslashes are out has no ticked box to read.
     return any(
-        label == config.opt_out_field and TICKED_BOX.search(answer) is not None
+        any(box in text.replace("\\", "") for box in ("[x]", "[X]"))
+        and opt_out_of(text, config.opt_out_field, config.opt_out_options)[1]
         for text in (body, as_shown(body))
-        for label, answer in form_parts(text)[1]
     )
+
+
+def offers_box(body: str | None, config: Config) -> bool:
+    """Whether a row of the text of an issue names the field of [forms]
+    opt_out_field or holds the box of its words, as box_ticked reads them, ticked or
+    not."""
+    body = body or ""
+    return any(
+        opt_out_of(text, config.opt_out_field, config.opt_out_options)[0]
+        for text in (body, as_shown(body))
+    )
+
+
+def ticked_row(row: str, marked: bool = False) -> bool:
+    """Whether the row is a list item that GitHub may show as a ticked box: after
+    the marks of quotes, blanks and at least one mark of a list, `[x]` or `[X]`.
+    `marked` when the row above held the marks of an item alone, as `-` above
+    `  [x]`. Each character is read once."""
+    at, marked = after_marks(row, marked)
+    return marked and row[at : at + 3] in ("[x]", "[X]")
+
+
+def after_marks(row: str, marked: bool = False) -> tuple[int, bool]:
+    """Where the marks of quotes and lists and the blanks at the start of the row
+    end, and whether a mark of a list is among them, or `marked`."""
+    at = after_quotes(row, 0)
+    while mark := LIST_MARK.match(row, at):
+        at = after_quotes(row, mark.end())
+        marked = True
+    return at, marked
+
+
+def after_quotes(row: str, at: int) -> int:
+    """Where the marks of quotes and the blanks from `at` on end in the row."""
+    while at < len(row) and row[at] in " \t\r>":
+        at += 1
+    return at
+
+
+def holds_name(words: list[str], name: list[str]) -> bool:
+    """Whether the words hold those of the name, one right after the other."""
+    return f" {' '.join(name)} " in f" {' '.join(words)} "
+
+
+def opt_out_of(
+    text: str, field: str, options: tuple[str, ...] = ()
+) -> tuple[bool, bool, str]:
+    """Whether a row of the text names the field; whether a row below such a row
+    is a ticked box, up to the next heading of a form; and the text without the
+    rows below the name up to that heading, to tell a click from an edit.
+
+    A box whose row holds the words of one of the `options`, the boxes of the field
+    in the forms, also names the field, counts when it is ticked and is left out of
+    the text, wherever it stands: the page shows it under the field above it when
+    the heading of its own field is missing.
+
+    A row names the field when its words, or the words of the row above and its
+    own, hold the words of the name one right after the other, in any case and
+    whatever stands around them: `### Automated analysis ###`, `> ### …`, `#### …`,
+    `### *…*`, `<h3>…</h3>`, a heading over two rows, and also a row of text, which
+    the page shows as no heading: where it can't tell, the AI stays out. A row that
+    is a box names no field, and a name without a word names it only as `### name`.
+
+    The boxes and the names are read without backslashes, as the page ticks
+    `- \\[x]` and `- [x\\]`; the heading that ends the field is read as stored, as
+    the page shows `\\### Note` as text. Each row is read a bounded number of
+    times."""
+    name = NAME_WORD.findall(field.casefold())
+    rows = text.split("\n")
+    named, ticked, of_options = option_boxes(rows, options)
+    inside = alone = before = False
+    above: list[str] = []
+    kept = []
+    for number, row in enumerate(rows):
+        bare = row.replace("\\", "")
+        at, marked = after_marks(bare)
+        state = bare[at : at + 3] if marked or alone else ""
+        box = state in ("[x]", "[X]")
+        alone = marked and at == len(bare)
+        # A box names no field, ticked or not.
+        folded = "" if box or state == "[ ]" else bare.casefold()
+        # A row without a word of the name adds none to a name.
+        own = NAME_WORD.findall(folded) if any(w in folded for w in name) else []
+        heading = row.startswith("###") and FORM_HEADING.match(row)
+        if name:
+            names = holds_name(own, name) or (
+                not before and holds_name(above + own, name)
+            )
+        else:
+            names = bool(heading and heading[1].strip() == field)
+        above, before = own, names
+        if box:
+            ticked = ticked or inside
+        elif names:
+            named = True
+            inside = True
+        elif heading:
+            inside = False
+        if (names or not inside) and number not in of_options:
+            kept.append(row)
+    return named, ticked, "\n".join(kept)
+
+
+def option_boxes(
+    rows: list[str], options: tuple[str, ...]
+) -> tuple[bool, bool, set[int]]:
+    """Whether a box among the rows holds the words of one of the `options`, the boxes
+    of the field in the forms; whether such a box is ticked; and the rows of those
+    boxes.
+
+    The words follow the box, one right after the other, in any case, on its row or
+    going on to the row below, as an item goes on there; they are read without
+    backslashes, as the boxes are. Each row is read a bounded number of times."""
+    boxes = [
+        words for option in options if (words := NAME_WORD.findall(option.casefold()))
+    ]
+    found = ticked = alone = False
+    boxed: set[int] = set()
+    # The words after an unmatched box on the row above, and whether it is ticked.
+    above: list[str] = []
+    above_ticked = False
+    for number, row in enumerate(rows if boxes else []):
+        bare = row.replace("\\", "")
+        at, marked = after_marks(bare)
+        state = bare[at : at + 3] if marked or alone else ""
+        alone = marked and at == len(bare)
+        if state in ("[x]", "[X]", "[ ]"):
+            words = NAME_WORD.findall(bare[at + 3 :].casefold())
+            box, box_ticked = number, state != "[ ]"
+            holds = holds_option(words, boxes)
+            above, above_ticked = ([] if holds else words), box_ticked
+        else:
+            words = NAME_WORD.findall(bare.casefold()) if above else []
+            box, box_ticked = number - 1, above_ticked
+            holds = bool(above) and holds_option(above + words, boxes)
+            above = []
+        if holds:
+            found = True
+            ticked = ticked or box_ticked
+            boxed.add(box)
+    return found, ticked, boxed
+
+
+def holds_option(words: list[str], boxes: list[list[str]]) -> bool:
+    """Whether the words hold those of one of the boxes, one right after the other."""
+    return any(holds_name(words, box) for box in boxes)
 
 
 def without_box(body: str | None, config: Config) -> str:
     """The text of an issue without the answers of the box of [forms]
-    opt_out_field, to tell a click on the box from an edit of the text."""
-    body = body or ""
-    spans = [
-        (start, end)
-        for label, start, end in form_spans(body, False)[1]
-        if label == config.opt_out_field
-    ]
-    ends = [0] + [end for _, end in spans]
-    starts = [start for start, _ in spans] + [len(body)]
-    return "".join(body[end:start] for end, start in zip(ends, starts, strict=True))
+    opt_out_field, as box_ticked reads the field, to tell a click on the box from
+    an edit of the text."""
+    return opt_out_of(body or "", config.opt_out_field, config.opt_out_options)[2]
 
 
 def opted_out(issue: dict[str, Any], config: Config) -> bool:

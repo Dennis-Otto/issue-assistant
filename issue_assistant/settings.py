@@ -359,6 +359,9 @@ class Config:
     # The branches, tags and commits of the checkout that a link into the repository
     # may name besides HEAD, read once from git; see repository_refs and names_a_ref.
     refs: frozenset[str] = frozenset()
+    # The words of the box of opt_out_field in the issue forms of the checkout, read
+    # once by the command line; see opt_out_options and box_ticked.
+    opt_out_options: tuple[str, ...] = ()
 
     @property
     def blob(self) -> str:
