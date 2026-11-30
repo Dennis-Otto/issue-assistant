@@ -569,6 +569,57 @@ def test_no_reader_of_a_rendering_takes_the_language_of_a_fence(tmp_path):
     assert assistant.search_terms(issue, reader) == ["card"]
 
 
+# GitHub's rendering of each text, recorded with POST /markdown (gfm), with the
+# dir="auto" that GitHub adds to a paragraph of an issue or a comment.
+DESTINATIONS = (
+    (
+        '<a href="any ZqdestError words">the log</a>',
+        '<p dir="auto"><a href="any ZqdestError words">the log</a></p>',
+        "[the log](<any ZqdestError words>)",
+        "the log",
+    ),
+    (
+        "[the log](https://example.com/any-ZqdestError-words)",
+        '<p dir="auto"><a href="https://example.com/any-ZqdestError-words" rel="'
+        'nofollow">the log</a></p>',
+        "[the log](https://example.com/any-ZqdestError-words)",
+        "[the log](https://example.com/any-ZqdestError-words)",
+    ),
+)
+
+
+@pytest.mark.parametrize(("text", "html", "rendered", "cleaned"), DESTINATIONS)
+def test_every_reader_of_a_rendering_takes_the_destination_of_a_link(
+    text, html, rendered, cleaned
+):
+    """The page shows the destination of a link only on hover, and on `rendered`
+    the AI reads it by choice, as docs/security/issue-text.md says: also an `href`
+    of words, which reaches issue.md, comment.md, the excerpt of another issue and
+    the search, but no attachment. On `cleaned`, as part of the same choice, the tag
+    goes with its `href`, while a Markdown link to an ordinary address keeps it on
+    both readings. A change of either is a decision, not an accident."""
+    issue = make_issue(title="Card", body=text)
+    other = make_issue(7, body=text)
+    comment = make_comment(2, "reporter", text, 1)
+    reader = reader_of(
+        {issue_key(12): html, comment_key(12, 2): html, issue_key(7): html}
+    )
+    for given, expected in ((reader, rendered), (assistant.CLEANED_READER, cleaned)):
+        markdown = given.issue(other)
+        visible = assistant.Visible()
+        texts = [
+            assistant.render_issue(issue, [comment], reader=given),
+            assistant.render_judged(issue, [comment], comment, given),
+            assistant.render_other_issue(other, visible, markdown=markdown),
+            assistant.issue_line(other, visible, markdown)["excerpt"],
+        ]
+        held = "ZqdestError" in expected
+        assert all(expected in one and ("ZqdestError" in one) == held for one in texts)
+        terms = assistant.search_terms(issue, given)
+        assert ("zqdesterror" in terms) == held
+        assert assistant.attachments_of(issue, [comment], REPOSITORY, given) == []
+
+
 def test_the_code_of_a_fence_with_a_hidden_language_keeps_its_attachment():
     """A first word that is no language takes nothing of the code with it: its
     addresses are attachments on `rendered`, as on `cleaned`."""
