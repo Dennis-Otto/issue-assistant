@@ -185,7 +185,10 @@ def issue_by_hand(
     run workflows too: the role of the person is checked again here, before the AI
     runs, and the override is theirs only when they maintain the repository. A task
     that writes to the reporter and already has its comment runs again only with the
-    override; the summary of the run records each one.
+    override; the summary of the run records each one. A real run on a locked
+    issue, or on a closed one with a task other than release-reply, ends before the
+    AI and writes nothing, whatever the override; a dry run goes on to show what it
+    would post.
     """
     number = int(inputs["issue"])
     override = may_answer_again(github, inputs, actor)

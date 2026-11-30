@@ -307,9 +307,11 @@ def test_a_run_by_hand_on_a_closed_or_locked_issue_runs_no_ai(config, change):
 )
 def test_a_release_reply_by_hand_on_a_closed_issue(config, change, mode):
     """A release-reply may reopen a closed issue, so its run goes on; a locked one
-    it never reopens, so that run ends before the AI."""
+    it never reopens, so that run ends before the AI and writes nothing, not even
+    the area label of the form."""
     github = closed_with_a_form(config, {"state": "closed", **change})
     assert by_hand(github, config, mode="release-reply").mode == mode
+    assert bool(github.writes_made()) == (mode == "release-reply")
 
 
 def test_the_person_who_runs_it_again_needs_the_role_as_well(
