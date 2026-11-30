@@ -118,7 +118,7 @@ jobs:
       endpoints: ${{ steps.endpoints.outputs.endpoints }}
     steps:
       - name: Block every host but GitHub's
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: block
           disable-sudo-and-containers: true
@@ -344,7 +344,7 @@ jobs:
       count: ${{ steps.attachments.outputs.count }}
     steps:
       - name: Block every host but GitHub's and those of its attachments
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: block
           disable-sudo-and-containers: true
@@ -561,7 +561,7 @@ jobs:
         name: Analyze with Claude
         id: claude
         if: steps.engine.outputs.ready == 'true' && steps.engine.outputs.engine == 'claude' && steps.context.outputs.task != ''
-        uses: anthropics/claude-code-action@d1f58ad5e6f4d2b79547e63e37c2116064135896 # v1.0.277
+        uses: anthropics/claude-code-action@acfe7992852970efb4fee683d63d628e3e52df67 # v1.0.286
         env:
           DISABLE_TELEMETRY: "1"
           DISABLE_ERROR_REPORTING: "1"
@@ -609,7 +609,7 @@ jobs:
         with:
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
           # renovate: datasource=npm depName=@openai/codex
-          codex-version: "0.169.0"
+          codex-version: "0.171.0"
           # Issues come from people without write access. The sandbox of the
           # profile :read-only lets Codex read files but neither write them nor
           # reach the network, and drop-sudo leaves the API key to the proxy of the
@@ -719,7 +719,7 @@ jobs:
       # need sudo, to install what isolates them, and run no command that could lift
       # the block.
       - name: Block every host but those of the firewall policy
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: block
           # With GitHub's results service while there are attachments, which the job
@@ -857,7 +857,7 @@ jobs:
       discussions: read
     steps:
       - name: Block every host but GitHub's
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: block
           disable-sudo-and-containers: true
