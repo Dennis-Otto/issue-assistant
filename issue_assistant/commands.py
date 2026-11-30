@@ -28,7 +28,6 @@ from .issues import (
     command_of,
     exemption,
     follow_up_due,
-    form_fields,
     form_labels,
     is_bot,
     is_maintainer,
@@ -36,6 +35,7 @@ from .issues import (
     kind_of,
     marker,
     muted_label,
+    offers_box,
     record_run,
     runs_of,
     text_of,
@@ -230,9 +230,7 @@ def muted_by_reporter(
     when they add the box to the text afterwards: a label that a person added, and
     the command, tell the two apart, as the command adds it as a bot does.
     """
-    if MUTED not in label_names(issue) or config.opt_out_field not in form_fields(
-        text_of(issue)
-    ):
+    if MUTED not in label_names(issue) or not offers_box(text_of(issue), config):
         return False
     given = [command_of(issue, item) for item in comments if is_maintainer(item)]
     if any(item is not None and item.name == "mute" for item in given):

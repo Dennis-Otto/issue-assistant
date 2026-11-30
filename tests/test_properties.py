@@ -820,7 +820,7 @@ def test_what_the_assistant_decides_it_decides_from_what_github_shows(body):
     hypothesis.assume(assistant.as_shown(shown) == shown)
     assert decisions(body) == decisions(shown)
     ticked = [
-        assistant.TICKED_BOX.search(answer) is not None
+        any(map(assistant.ticked_row, answer.split("\n")))
         for label, answer in assistant.form_parts(body)[1]
         if label == CONFIG.opt_out_field
     ]

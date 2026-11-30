@@ -303,6 +303,32 @@ def check_forms(config: Config) -> list[str]:
     return problems
 
 
+def opt_out_options(config: Config) -> tuple[str, ...]:
+    """The words of the box of [forms] opt_out_field in the issue forms of the
+    checkout, as check_forms finds the field, for Config.opt_out_options: box_ticked
+    also counts a ticked box whose row holds them where no heading of the field
+    stands above it. A file that is no form, or that can't be read, gives none."""
+    options: list[str] = []
+    for path in sorted((config.root / FORMS).glob("*.y*ml")):
+        try:
+            form = load_yaml(path)
+        except AssistantError:
+            continue
+        body = form.get("body") if isinstance(form, dict) else None
+        for item in body if isinstance(body, list) else []:
+            attributes = item.get("attributes") if isinstance(item, dict) else None
+            if not isinstance(attributes, dict):
+                continue
+            boxes = attributes.get("options")
+            if attributes.get("label") != config.opt_out_field:
+                continue
+            for box in boxes if isinstance(boxes, list) else []:
+                label = box.get("label") if isinstance(box, dict) else box
+                if isinstance(label, str) and label.strip():
+                    options.append(label.strip())
+    return tuple(dict.fromkeys(options))
+
+
 def opt_out_problems(where: str, item: dict[str, Any], config: Config) -> list[str]:
     """What keeps the field of [forms] opt_out_field in a form from being one box
     that a reporter may leave unticked."""

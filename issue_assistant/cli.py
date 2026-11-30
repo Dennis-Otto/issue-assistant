@@ -87,6 +87,7 @@ from .settings import Config, load_config, opens_images, task_run
 from .setup_check import (
     check,
     firewall_endpoints,
+    opt_out_options,
     runner_problems,
     runner_trade_off,
     updates_missing,
@@ -399,6 +400,9 @@ def main(argv: list[str] | None = None) -> int:
             # Independent of the settings of the issues.
             return findings_command(github, root, dry_run)
         config = load_config(root, repository)
+        # The box of the opt-out also counts by its words, which only the forms of
+        # the checkout know; see box_ticked.
+        config = replace(config, opt_out_options=opt_out_options(config))
         reading = (
             reading_of(getattr(arguments, "mode", None), config.reading)
             if arguments.command in READING_COMMANDS
