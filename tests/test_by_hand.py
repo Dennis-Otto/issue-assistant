@@ -249,6 +249,69 @@ def test_the_jobs_of_a_run_by_hand_answer_again_with_override(
     assert len(github.posted(12)) == 1
 
 
+def test_the_apply_command_previews_a_dry_run_on_a_closed_issue(
+    monkeypatch, tmp_path, sample_root, config
+):
+    """The check of a release on a closed issue: the summary holds the line of the
+    override, then the line of the closed issue, and the comment it would post."""
+    github = answered(config)
+    github.store[12]["state"] = "closed"
+    github.dry_run = True
+    code, _, summary = run_by_hand(
+        monkeypatch,
+        tmp_path,
+        sample_root,
+        github,
+        "apply",
+        {"override": "true", "dry_run": "true"},
+        ISSUE="12",
+        MODE="triage",
+        RESULT=json.dumps(make_answer()),
+        DRY_RUN="true",
+    )
+    assert code == 0
+    override = summary.index("- Override of the one-comment rule by @owner.\n")
+    closed = summary.index("- #12 is closed or locked: a real run posts nothing there;")
+    assert override < closed < summary.index("Analysis on #12")
+    assert "<details><summary>Comment</summary>" in summary
+    assert not github.writes_made()
+
+
+def closed_with_a_form(config, change):
+    """#12 closed or locked, with the area of its form not yet a label."""
+    github = FakeGitHub(config, make_issue(labels=("bug",), **change))
+    github.comment_store[12] = [analysis(1, days_ago=1)]
+    return github
+
+
+@pytest.mark.parametrize("change", [{"state": "closed"}, {"locked": True}])
+def test_a_run_by_hand_on_a_closed_or_locked_issue_runs_no_ai(config, change):
+    """A real run there would throw the answer away: it ends before the AI and
+    writes nothing, not even the area of the form, and the override can't change
+    it. A dry run still plans the AI, to show what it would post."""
+    github = closed_with_a_form(config, change)
+    plan = by_hand(github, config, override="true")
+    assert plan.mode == "none"
+    assert plan.notes[-1] == (
+        "#12 is closed or locked, so the assistant would post nothing: no AI run. "
+        "A dry run shows what it would post."
+    )
+    assert not github.writes_made()
+    github.dry_run = True
+    assert by_hand(github, config, override="true").mode == "triage"
+
+
+@pytest.mark.parametrize(
+    ("change", "mode"),
+    [({"state": "closed"}, "release-reply"), ({"locked": True}, "none")],
+)
+def test_a_release_reply_by_hand_on_a_closed_issue(config, change, mode):
+    """A release-reply may reopen a closed issue, so its run goes on; a locked one
+    it never reopens, so that run ends before the AI."""
+    github = closed_with_a_form(config, {"state": "closed", **change})
+    assert by_hand(github, config, mode="release-reply").mode == mode
+
+
 def test_the_person_who_runs_it_again_needs_the_role_as_well(
     monkeypatch, tmp_path, sample_root, config, capsys
 ):

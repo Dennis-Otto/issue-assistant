@@ -11469,6 +11469,53 @@ def test_closed_and_locked_issues_get_nothing(config, change):
     assert not github.writes_made()
 
 
+CLOSED_DRY_RUN = (
+    "#12 is closed or locked: a real run posts nothing there; this dry run shows "
+    "what it would post on an open issue."
+)
+
+
+@pytest.mark.parametrize("change", [{"state": "closed"}, {"locked": True}])
+def test_a_dry_run_shows_what_it_would_post_on_a_closed_or_locked_issue(config, change):
+    """The check of a release on a closed issue of another person: the summary
+    shows the comment and the labels, and nothing reaches the issue."""
+    github = FakeGitHub(config, make_issue(**change), dry_run=True)
+    answer = json.dumps(make_answer(missing_information=["Log?"]))
+    done = assistant.apply_answer(github, "triage", 12, answer, config, "abc")
+    assert done[0] == CLOSED_DRY_RUN
+    assert done[1].startswith("Analysis on #12; labels added: area: cards")
+    assert github.writes == [
+        "add area: cards to #12",
+        "comment on #12",
+        "add needs-info to #12",
+    ]
+    assert github.previews[0].startswith("<!-- issue-assistant:analysis")
+    assert not github.writes_made()
+
+
+def test_a_dry_run_on_a_closed_issue_keeps_the_one_comment_rule(config):
+    """Without the override, a closed issue that has its analysis gets no second
+    one in the summary either, as an open one would."""
+    github = FakeGitHub(config, make_issue(state="closed"), dry_run=True)
+    github.comment_store[12] = [analysis(1, days_ago=1)]
+    done = assistant.apply_answer(
+        github, "triage", 12, json.dumps(make_answer()), config, "abc"
+    )
+    assert done[0] == CLOSED_DRY_RUN
+    assert done[1].startswith("#12 already has this triage")
+    assert github.previews == []
+    assert not github.writes_made()
+
+
+def test_a_dry_run_on_a_closed_issue_shows_no_refused_answer(config):
+    """What the checks refuse never reaches the summary, closed issue or not."""
+    github = FakeGitHub(config, make_issue(state="closed"), dry_run=True)
+    with pytest.raises(assistant.AssistantError):
+        assistant.apply_answer(github, "triage", 12, "not json", config, "abc")
+    assert github.previews == []
+    assert not github.writes_made()
+
+
 def test_an_answer_for_a_pull_request_is_refused(config):
     github = FakeGitHub(config, make_issue(pull_request={"url": "x"}))
     with pytest.raises(assistant.AssistantError, match="pull request"):

@@ -198,10 +198,21 @@ def issue_by_hand(
     if mode not in MODES:
         raise AssistantError(f"Unknown mode {mode}.")
     instruction = instruction_of(inputs, mode)
-    add_form_labels(github, issue, config)
     notes = [f"Started by hand by @{actor}: {mode}."]
     if instruction:
         notes.append(f"The instruction of @{actor}: {instruction}")
+    if not github.dry_run and (
+        issue.get("locked") or (issue["state"] != "open" and mode != "release-reply")
+    ):
+        # apply_answer posts nothing on such an issue, and apply_release_reply
+        # reopens no locked one: the AI would run for nothing, and the override
+        # can't change it. A dry run goes on and shows what it would post.
+        notes.append(
+            f"#{number} is closed or locked, so the assistant would post nothing: "
+            "no AI run. A dry run shows what it would post."
+        )
+        return Plan(number, notes=notes)
+    add_form_labels(github, issue, config)
     if override:
         overridden = (
             f"Override of the one-comment rule by @{actor}: the assistant may "
