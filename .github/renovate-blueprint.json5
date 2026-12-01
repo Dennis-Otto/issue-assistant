@@ -124,6 +124,13 @@
       automerge: true,
     },
     {
+      // A constraint names the PHP, Python or Node that Renovate filters the updates by,
+      // the version that the tools run on: no update of its own from renovate-config.
+      matchManagers: ["renovate-config"],
+      matchDepTypes: ["tool-constraint"],
+      enabled: false,
+    },
+    {
       // The weekly refresh of the lock files brings the newest version of every
       // indirect dependency. That of a package manager that no rule below names
       // waits for the maintainer, on a branch of its own whose name begins with
