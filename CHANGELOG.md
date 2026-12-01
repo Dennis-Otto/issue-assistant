@@ -4,6 +4,13 @@ All notable changes of the issue assistant. The complete notes of every version,
 
 ## Unreleased
 
+## [1.19.2](https://github.com/Dennis-Otto/issue-assistant/compare/v1.19.1...v1.19.2) (2026-12-01)
+
+
+### Bug fixes
+
+* **by-hand:** a dry run shows its analysis on a closed or locked issue ([#624](https://github.com/Dennis-Otto/issue-assistant/issues/624)) ([cde5343](https://github.com/Dennis-Otto/issue-assistant/commit/cde53435ba124bb71bff8702c7b9809f9921feea))
+
 ## [1.19.1](https://github.com/Dennis-Otto/issue-assistant/compare/v1.19.0...v1.19.1) (2026-11-30)
 
 ### Changes
