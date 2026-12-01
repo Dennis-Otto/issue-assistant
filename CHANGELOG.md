@@ -6,10 +6,9 @@ All notable changes of the issue assistant. The complete notes of every version,
 
 ## [1.19.2](https://github.com/Dennis-Otto/issue-assistant/compare/v1.19.1...v1.19.2) (2026-12-01)
 
-
 ### Bug fixes
 
-* **by-hand:** a dry run shows its analysis on a closed or locked issue ([#624](https://github.com/Dennis-Otto/issue-assistant/issues/624)) ([cde5343](https://github.com/Dennis-Otto/issue-assistant/commit/cde53435ba124bb71bff8702c7b9809f9921feea))
+- A dry run by hand on a closed or locked issue now shows in its summary the comment and the labels that the assistant would post, below a line that says a real run posts nothing there. Before, the AI ran and its answer was dropped, so the check of a new release on a closed issue showed nothing. A real run by hand on a closed or locked issue now ends before the AI and writes nothing, not even the labels of the form, with the reason in its summary; a `release-reply` on a closed issue that isn't locked still runs, since it may reopen the issue.
 
 ## [1.19.1](https://github.com/Dennis-Otto/issue-assistant/compare/v1.19.0...v1.19.1) (2026-11-30)
 
