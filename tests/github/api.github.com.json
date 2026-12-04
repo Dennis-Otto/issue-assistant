@@ -123,7 +123,7 @@
     }
    }
   },
-  "/agents/repos/{owner}/{repo}/automations": {
+  "/agents/repos/{owner}/{repo}/automation-tags": {
    "get": {
     "query": {
      "page": {
@@ -131,6 +131,42 @@
      },
      "per_page": {
       "type": "integer"
+     }
+    }
+   },
+   "post": {
+    "query": {}
+   }
+  },
+  "/agents/repos/{owner}/{repo}/automation-tags/{tag_id}": {
+   "delete": {
+    "query": {
+     "expected_tag_version": {
+      "type": "string"
+     }
+    }
+   },
+   "get": {
+    "query": {}
+   },
+   "patch": {
+    "query": {}
+   }
+  },
+  "/agents/repos/{owner}/{repo}/automations": {
+   "get": {
+    "query": {
+     "is_tag_membership_included": {
+      "type": "boolean"
+     },
+     "page": {
+      "type": "integer"
+     },
+     "per_page": {
+      "type": "integer"
+     },
+     "tag_id": {
+      "type": "string"
      },
      "type": {
       "enum": [
@@ -160,7 +196,11 @@
     "query": {}
    },
    "get": {
-    "query": {}
+    "query": {
+     "is_tag_membership_included": {
+      "type": "boolean"
+     }
+    }
    },
    "patch": {
     "query": {}
@@ -180,6 +220,18 @@
   },
   "/agents/repos/{owner}/{repo}/automations/{automation_id}/revisions/{revision_id}": {
    "get": {
+    "query": {}
+   }
+  },
+  "/agents/repos/{owner}/{repo}/automations/{automation_id}/tags/{tag_id}": {
+   "delete": {
+    "query": {
+     "expected_tag_membership_version": {
+      "type": "string"
+     }
+    }
+   },
+   "put": {
     "query": {}
    }
   },
