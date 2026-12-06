@@ -5226,6 +5226,95 @@ def test_a_maintainer_s_again_and_question_run_also_on_a_muted_issue(config):
     assert plan.mode == "maintainer-question"
 
 
+LOCKED = "#12 is locked: no AI run."
+
+
+def test_a_maintainer_s_comment_on_a_locked_issue_runs_no_ai(config):
+    """Someone with write access can still comment on a locked issue, but the apply
+    job posts nothing there: the event job starts no AI for the reply."""
+    github = FakeGitHub(config, make_issue(labels=("bug",), locked=True))
+    plan, reactions = command_event(config, github, "Did 1.9.0 fix it?")
+    assert (plan.mode, plan.notes) == ("none", [LOCKED])
+    assert reactions == []
+    assert not github.writes_made()
+
+
+@pytest.mark.parametrize(
+    "body", ["/assistant again", "/assistant ask Why?", "/assistant duplicate #7"]
+)
+def test_a_command_on_a_locked_issue_is_refused(config, body):
+    """Their analysis, answer or closing would never come: the apply job posts
+    nothing on a locked issue, and the sweep leaves it alone."""
+    github = FakeGitHub(
+        config,
+        make_issue(7, labels=("bug",)),
+        make_issue(labels=("bug", "needs-triage"), locked=True),
+    )
+    plan, reactions = command_event(config, github, body)
+    assert (plan.mode, plan.notes) == (
+        "none",
+        ["#12 is locked; again, ask and duplicate don't work on a locked issue."],
+    )
+    assert reactions == ["confused"]
+    assert github.posted(12) == []
+    assert github.labels_of(12) == {"bug", "needs-triage"}
+
+
+def test_the_commands_of_labels_still_work_on_a_locked_issue(config):
+    """not-duplicate is the only way to take possible-duplicate off again."""
+    issue = make_issue(labels=("bug", "possible-duplicate"), locked=True)
+    github = FakeGitHub(config, issue)
+    commands = [
+        ("/assistant not-duplicate", {"bug"}),
+        ("/assistant waiting", {"bug", "needs-info"}),
+        ("/assistant mute", {"bug", "needs-info", "assistant-muted"}),
+        ("/assistant unmute", {"bug", "needs-info"}),
+    ]
+    for comment_id, (body, labels) in enumerate(commands, 5):
+        plan, reactions = command_event(config, github, body, comment_id=comment_id)
+        assert plan.mode == "none" and reactions == ["eyes"]
+        assert github.labels_of(12) == labels
+    assert github.posted(12) == []
+
+
+def test_an_edit_of_a_locked_issue_that_waits_starts_no_follow_up(config):
+    """The reporter did answer, so the waiting ends, but no follow-up starts that
+    the apply job would drop, and no run of the day is recorded."""
+    github = FakeGitHub(config, make_issue(labels=("bug", "needs-info"), locked=True))
+    github.comment_store[12] = [analysis(questions=1)]
+    marker = github.comment_store[12][0]["body"]
+    changes = github.edit(12, "reporter", body=f"{BUG_BODY}\nVersion 1.9.0")
+    plan = assistant.handle_event(
+        github, "issues", event("edited", github.issue(12), changes=changes), config
+    )
+    assert (plan.mode, plan.notes[-1]) == ("none", LOCKED)
+    assert "needs-info" not in github.labels_of(12)
+    assert github.comment_store[12][0]["body"] == marker
+    assert github.posted(12) == []
+
+
+def test_a_reporter_s_comment_on_a_closed_and_locked_issue_runs_no_release_reply(
+    config,
+):
+    """A reporter with write access can comment on an issue that a release closed
+    and that is locked since; apply_release_reply reopens no locked issue."""
+    github = closed_by_release(config)
+    github.store[12]["locked"] = True
+    marker = github.comment_store[12][1]["body"]
+    comment = make_comment(9, "reporter", "Still broken", 0, "COLLABORATOR")
+    github.comment_store[12].append(comment)
+    plan = assistant.handle_event(
+        github,
+        "issue_comment",
+        event("created", github.issue(12), comment=comment),
+        config,
+    )
+    assert (plan.mode, plan.notes[-1]) == ("none", LOCKED)
+    assert github.comment_store[12][1]["body"] == marker
+    assert github.store[12]["state"] == "closed"
+    assert not github.writes_made()
+
+
 def test_a_duplicate_that_a_maintainer_named_closes_after_the_same_days(config):
     github = FakeGitHub(
         config,
@@ -12136,6 +12225,34 @@ def test_thanks_after_the_release_keep_the_issue_closed(config):
         github, "release-reply", 12, release_reply(), config, "abc"
     )
     assert done == ["#12 is open or locked; nothing to reopen."]
+
+
+@pytest.mark.parametrize("change", [{"state": "open"}, {"locked": True}])
+def test_a_dry_run_of_a_release_reply_shows_the_reopening_on_an_open_or_locked_issue(
+    config, change
+):
+    """A real run reopens nothing there; a dry run by hand shows what it would do
+    on a closed issue, and writes nothing."""
+    github = replied_after_release(config)
+    github.store[12].update(change)
+    done = assistant.apply_answer(
+        github, "release-reply", 12, release_reply(), config, "abc"
+    )
+    assert done == ["#12 is open or locked; nothing to reopen."]
+    assert not github.writes_made()
+    github.dry_run = True
+    done = assistant.apply_answer(
+        github, "release-reply", 12, release_reply(), config, "abc"
+    )
+    assert done == [
+        "#12 is open or locked: a real run reopens nothing there; this dry run "
+        "shows what it would do on a closed issue.",
+        "#12 reopened: Still broken.",
+    ]
+    assert "reopen #12" in github.writes and "comment on #12" in github.writes
+    (preview,) = github.previews
+    assert preview.startswith("<!-- issue-assistant:reopened")
+    assert not github.writes_made()
 
 
 def test_the_engine_s_reasons_in_the_log_are_one_cleaned_line(config):
