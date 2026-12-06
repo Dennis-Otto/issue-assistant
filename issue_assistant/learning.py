@@ -9,6 +9,7 @@ from typing import Any
 
 from .cleaning import one_line
 from .constants import BOT, POSSIBLE_DUPLICATE
+from .decisions import form_area
 from .errors import GitHubError
 from .github import GitHub
 from .issues import (
@@ -16,7 +17,6 @@ from .issues import (
     Visible,
     collapsed,
     command_of,
-    form_labels,
     is_bot,
     is_duplicate_notice,
     is_maintainer,
@@ -24,6 +24,7 @@ from .issues import (
     kind_of,
     marker,
 )
+from .reading import CLEANED_READER, TextReader
 from .settings import Config, label_names, limit
 from .values import command, created, fence, login
 
@@ -65,19 +66,27 @@ class Corrections:
     analyzed: int
 
 
-def corrections(github: GitHub, config: Config, activity: Activity) -> Corrections:
+def corrections(
+    github: GitHub,
+    config: Config,
+    activity: Activity,
+    reader: TextReader = CLEANED_READER,
+) -> Corrections:
     """The corrections of the maintainers since the activity's moment, as
     corrected_labels finds them on each issue. Read with Activity.read(github,
-    since). Reads the events of the MAX_CORRECTED issues analyzed last.
+    since). Reads the events of the MAX_CORRECTED issues analyzed last, and on
+    `rendered` the renderings of their texts in one go, with `reader`.
     """
     first = activity.analyzed()
     latest = sorted(first, key=lambda number: first[number], reverse=True)
+    corrected = latest[:MAX_CORRECTED]
+    reader.read_issues(github, [activity.issues[number] for number in corrected])
     labeled = 0
     removed: list[Correction] = []
     added: list[Correction] = []
-    for number in latest[:MAX_CORRECTED]:
+    for number in corrected:
         found = corrected_labels(
-            config, activity, number, first[number], github.events(number)
+            config, activity, number, first[number], github.events(number), reader
         )
         labeled += found.labeled
         removed += found.removed
@@ -97,6 +106,7 @@ def corrected_labels(
     number: int,
     first: datetime,
     events: list[dict[str, Any]],
+    reader: TextReader = CLEANED_READER,
 ) -> Corrections:
     """The corrections of the maintainers of the labels of one analyzed issue, from
     its events since the activity's moment: the labels of the AI's groups that the
@@ -105,11 +115,21 @@ def corrected_labels(
     issue's first analysis.
 
     The labels that the area field of the form chose are no choice of the AI and
-    don't count. People who may only read can't change labels, so a person who did
-    is a maintainer.
+    don't count, the form read as `reader` gives the text of the issue, which it
+    read before. Without that rendering the form is unknown, so none of the
+    issue's labels counts, with a notice; the issue still counts as read. People
+    who may only read can't change labels, so a person who did is a maintainer.
     """
     chosen = {name for group in CHOSEN_GROUPS for name in config.group(group)}
-    form = set(form_labels(activity.issues[number], config))
+    area = form_area(activity.issues[number], config, reader)
+    if not isinstance(area, list):
+        command(
+            "notice",
+            f"#{number}: GitHub's rendering of its text couldn't be read "
+            f"({area.reason}), so the corrections of its labels don't count.",
+        )
+        return Corrections(0, (), (), 1, 1)
+    form = set(area)
     events = [
         event
         for event in events
@@ -274,6 +294,7 @@ def learned_corrections(
     issue: dict[str, Any],
     comments: list[dict[str, Any]],
     others: list[dict[str, Any]],
+    reader: TextReader = CLEANED_READER,
 ) -> tuple[list[str], int]:
     """What the maintainers corrected of the analyses of the max_analyzed issues
     analyzed last, as corrections.md lists it: one line for each issue with a
@@ -282,7 +303,9 @@ def learned_corrections(
     The issues are this one, with all its `comments`, and `others`, the window of
     the context; an issue beyond it is skipped, as the engine couldn't read it. A
     line holds the number, the title, the labels of labels.md and words of the
-    script, and nothing else of anyone's text. Each issue's events are read once.
+    script, and nothing else of anyone's text. Each issue's events are read once,
+    and on `rendered` the form of each issue from the rendering that `reader`
+    read for the context.
     """
     most = limit(config, "max_analyzed")
     if not most:
@@ -300,7 +323,9 @@ def learned_corrections(
     lines = []
     for number in latest:
         events = github.events(number)
-        labels = corrected_labels(config, activity, number, first[number], events)
+        labels = corrected_labels(
+            config, activity, number, first[number], events, reader
+        )
         parts = [
             f"a maintainer removed {json.dumps(item.label, ensure_ascii=False)}, which you chose"
             for item in labels.removed
@@ -335,11 +360,14 @@ def render_learned(
     issue: dict[str, Any],
     comments: list[dict[str, Any]],
     others: list[dict[str, Any]],
+    reader: TextReader = CLEANED_READER,
 ) -> str:
     """corrections.md, from learned_corrections. GitHub failing it is a warning:
     the analysis does without."""
     try:
-        lines, read = learned_corrections(github, config, issue, comments, others)
+        lines, read = learned_corrections(
+            github, config, issue, comments, others, reader
+        )
     except GitHubError as error:
         command(
             "warning", f"Reading the corrections of earlier analyses failed: {error}"

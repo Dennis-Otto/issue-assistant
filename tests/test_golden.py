@@ -21,6 +21,7 @@ from support import (
     BOX_TICKED,
     BOX_UNTICKED,
     BUG_BODY,
+    BUG_HTML,
     OPENED,
     SHAPES,
     FakeGitHub,
@@ -610,6 +611,8 @@ def test_each_job_summary_reads_as_its_golden_file(
         sample_root = request.getfixturevalue("root")
         CHANGED_ROOTS[case](sample_root)
     if case == "event":
+        # The event job takes the area of the form from its rendering.
+        github.store[12]["body_html"] = BUG_HTML
         path = tmp_path / "event.json"
         path.write_text(json.dumps(event("opened", github.issue(12))), "utf-8")
         env = {**env, "GITHUB_EVENT_PATH": str(path)}

@@ -225,6 +225,9 @@ jobs:
         with:
           command: event
           dry-run: ${{ inputs.dry_run }}
+          # The discussion assistant reads its texts cleaned in each step, whatever
+          # [context] reading of config.toml says, so its runs show no notice of it.
+          reading: cleaned
       # The AI runs on GitHub's egress-firewall runner, a technical preview, or on
       # the runner that the variable ISSUE_ASSISTANT_AI_RUNNER names in its place,
       # such as ubuntu-24.04, should GitHub rename or end it. There Harden-Runner

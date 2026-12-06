@@ -4,14 +4,16 @@ Way D of #488 has the AI read each text as GitHub renders it. A page or a list o
 GitHub can't carry the renderings: one text that GitHub can't render in time makes
 the whole page fail, and a page can't leave it out (#521). So the sources are read
 as before, and `read_renderings` reads the HTML of each text afterwards by its
-number: `issue(number:)`, windows of the comments of an issue, and
-`discussion(number:)`, in requests that `rendering_estimate` packs, those of the
-texts of the task first and in a request of their own. A request that fails is
-split in halves, a text of the task that fails alone and a page of the cursors that
-its window needs go once more after a pause (#598), and a text without a rendering
-is left out, with a reason that the notice counts (#585). The limits of a command
-bound the time, the requests and the points that the renderings take. The readers of
-`reading.py` take them when the switch `reading` says `rendered`.
+number: `issue(number:)`, windows of the comments of an issue,
+`discussion(number:)` and `pullRequest(number:)`, in requests that
+`rendering_estimate` packs, those of the texts of the task first and in a request
+of their own. A request that fails is split in halves, a text of the task that
+fails alone and a page of the cursors that its window needs go once more after a
+pause (#598), and a text without a rendering is left out, with a reason that the
+notice counts (#585). The limits of a command bound the time, the requests and the
+points that the renderings take. The readers of `reading.py` take them when the
+switch `reading` says `rendered`, and so does what the assistant decides by itself
+in the event job and the sweep.
 """
 
 from __future__ import annotations
@@ -102,11 +104,13 @@ FAILED_POINTS = 12
 SLOW_SECONDS = 9.0
 RESERVE = 300
 
-# The kinds of texts, each read by the number of its issue or discussion.
+# The kinds of texts, each read by the number of its issue, discussion or pull
+# request: the description of a pull request is read for the sweep alone.
 ISSUE = "issue"
 COMMENT = "comment"
 DISCUSSION = "discussion"
 ANSWER = "answer"
+PULL = "pull"
 
 # Why a text is left out, in the order of the notice.
 ESTIMATED_TOO_LARGE = "its estimate is above the cap"
@@ -144,6 +148,7 @@ WINDOW_FIELD = (
 )
 DISCUSSION_FIELD = "{alias}: discussion(number: {number}) {{ body bodyHTML }}"
 ANSWER_FIELD = "{alias}: discussion(number: {number}) {{ answer {{ body bodyHTML }} }}"
+PULL_FIELD = "{alias}: pullRequest(number: {number}) {{ body bodyHTML }}"
 CURSORS = (
     "query($owner: String!, $name: String!, $number: Int!, $after: String) { "
     "repository(owner: $owner, name: $name) { issue(number: $number) { "
@@ -382,6 +387,9 @@ class Limits:
 
 ATTACHMENTS_RENDERING_LIMITS = Limits(ATTACHMENTS_SECONDS)
 CONTEXT_RENDERING_LIMITS = Limits(CONTEXT_SECONDS)
+# Those of what the assistant decides by itself, in the event job and the sweep, and
+# of the digest inside the sweep, which has a reader of its own.
+DECISION_RENDERING_LIMITS = Limits(CONTEXT_SECONDS)
 
 
 @dataclass
@@ -508,14 +516,20 @@ class Asked:
 
 def asked_of(texts: list[Text], windows: list[Window]) -> Asked:
     """The request of the texts, all of one repository, built from the documents
-    above: an alias for each issue, discussion and answer by its number, and for
-    each window of the comments of an issue by that issue's number."""
+    above: an alias for each issue, discussion, answer and pull request by its
+    number, and for each window of the comments of an issue by that issue's
+    number."""
     owner, name = texts[0].repository.split("/")
     fields: list[str] = []
     variables: dict[str, Any] = {"owner": owner, "name": name}
     declared = ""
     single: dict[str, Text] = {}
-    shapes = {ISSUE: ISSUE_FIELD, DISCUSSION: DISCUSSION_FIELD, ANSWER: ANSWER_FIELD}
+    shapes = {
+        ISSUE: ISSUE_FIELD,
+        DISCUSSION: DISCUSSION_FIELD,
+        ANSWER: ANSWER_FIELD,
+        PULL: PULL_FIELD,
+    }
     for text in texts:
         if text.kind in shapes:
             alias = f"{text.kind[0]}{text.number}"
@@ -583,8 +597,8 @@ class Taken:
     def single(
         self, body: dict[str, Any], repository: dict[str, Any], asked: Asked
     ) -> bool:
-        """Take each issue, discussion and answer by its alias; False when an entry
-        is missing or has another shape, which fails the request."""
+        """Take each issue, discussion, answer and pull request by its alias; False
+        when an entry is missing or has another shape, which fails the request."""
         for alias, text in asked.single.items():
             entry = repository.get(alias, False)
             if entry is None and refused(body, ["repository", alias]):

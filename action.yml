@@ -41,7 +41,7 @@ inputs:
     required: false
     default: "false"
   reading:
-    description: "How attachments, context and evaluate read the texts for the AI: rendered, from GitHub's renderings, read by number in a second step, each text without one left out, with a note in its place, or cleaned, from their sources as written; empty for [context] reading of config.toml, and rendered without it; the discussion assistant reads cleaned"
+    description: "How attachments, context, evaluate, event and sweep read the texts, for the AI and for what the assistant decides by itself: rendered, from GitHub's renderings, read by number in a second step, each text without one left out, with a note in its place, or cleaned, from their sources as written, cleaned by a model of what GitHub shows that can keep text which the page doesn't show; empty for [context] reading of config.toml, and rendered without it; the discussion assistant reads cleaned"
     required: false
     default: ""
   github-token:

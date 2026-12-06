@@ -16,6 +16,10 @@ on:
         description: Only show what would happen
         type: boolean
         default: false
+      reading:
+        description: "How the sweep reads the texts for what the assistant decides by itself: rendered, from GitHub's renderings, each text without one left out, or cleaned, from their sources as written, cleaned by a model of what GitHub shows that can keep text which the page doesn't show; empty for [context] reading of config.toml, and rendered without it"
+        type: string
+        default: ""
 
 permissions: {}
 
@@ -169,6 +173,7 @@ jobs:
         with:
           command: sweep
           dry-run: ${{ inputs.dry_run }}
+          reading: ${{ inputs.reading }}
       - name: Wait until Harden-Runner has removed Docker
         # Harden-Runner removes Docker with apt-get in the background; a job that ends
         # before it finishes hangs in "Cleaning up orphan processes" until its timeout.

@@ -496,10 +496,16 @@ def test_each_template_calls_its_reusable_workflow_with_what_its_jobs_need(name)
         assert inputs.pop(BACKLOG_INPUT)["description"].startswith(
             "Only for a run by hand with the task backlog"
         )
+    if name in ("issue-assistant.yml", "issue-lifecycle.yml"):
         # The switch of #521, which no template passes: empty by default, so that
         # [context] reading of config.toml decides, and rendered without it (#585).
+        # The sweep takes it for what the assistant decides by itself.
         reading = inputs.pop(READING_INPUT)
-        assert reading["description"].startswith("How the jobs attachments and")
+        assert reading["description"].startswith(
+            "How the jobs attachments and"
+            if name == "issue-assistant.yml"
+            else "How the sweep reads the texts"
+        )
         assert "xperimental" not in reading["description"]
         assert (
             "empty for [context] reading of config.toml, and rendered without it"
@@ -3083,7 +3089,8 @@ def test_the_discussions_analyze_as_the_issues_do():
         )
     )
     # Their event and apply jobs run the same commands of the action; the smoke
-    # test of each gives apply the answer of its file.
+    # test of each gives apply the answer of its file. The discussions' event reads
+    # cleaned, the issues' as their input says.
     for name in ("event", "apply"):
         ours = [
             step["with"]
@@ -3093,6 +3100,9 @@ def test_the_discussions_analyze_as_the_issues_do():
         theirs = [
             step["with"] for step in JOBS[name]["steps"] if step.get("uses") == TOOL
         ]
+        if name == "event":
+            assert ours[0].pop("reading") == "cleaned"
+            assert theirs[0].pop("reading") == "${{ inputs.reading }}"
         assert ours == theirs, name
 
 

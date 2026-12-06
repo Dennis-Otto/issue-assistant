@@ -198,22 +198,13 @@ def test_any_other_value_of_the_switch_stops_the_step(
 def test_a_command_that_reads_no_text_leaves_the_switch_alone(
     monkeypatch, tmp_path, root, config, capsys
 ):
-    issue = make_issue(labels=("bug",))
-    payload = tmp_path / "event.json"
-    payload.write_text(
-        json.dumps({"action": "opened", "issue": issue}), encoding="utf-8"
+    # The event job and the sweep read texts for what the assistant decides by
+    # itself, so they take the switch as well.
+    assert {"event", "sweep"} <= set(assistant.READING_COMMANDS)
+    code, _, summary = run_main(
+        monkeypatch, tmp_path, root, FakeGitHub(config), "sync-labels", READING="html"
     )
-    code, outputs, _ = run_main(
-        monkeypatch,
-        tmp_path,
-        root,
-        FakeGitHub(config, issue),
-        "event",
-        GITHUB_EVENT_NAME="issues",
-        GITHUB_EVENT_PATH=str(payload),
-        READING="html",
-    )
-    assert (code, outputs) == (0, "issue=12\nmode=triage\n")
+    assert code == 0 and "### Labels" in summary
     assert "reading" not in capsys.readouterr().out
 
 
@@ -249,7 +240,8 @@ def test_the_discussion_assistant_passes_cleaned_to_each_step_that_reads():
         for step in job.get("steps", [])
         if (step.get("with") or {}).get("command") in assistant.READING_COMMANDS
     ]
-    assert reading
+    # The event step as well, which reads for what the assistant decides by itself.
+    assert {step["with"]["command"] for step in reading} >= {"context", "event"}
     for step in reading:
         assert step["with"]["reading"] == CLEANED, step["name"]
 
@@ -257,8 +249,15 @@ def test_the_discussion_assistant_passes_cleaned_to_each_step_that_reads():
 def test_the_action_hands_the_switch_to_the_command_line():
     action = yaml.safe_load((assistant.TOOL / "action.yml").read_text(encoding="utf-8"))
     given = action["inputs"]["reading"]
-    assert given["description"].startswith("How attachments, context and evaluate")
+    assert given["description"].startswith(
+        "How attachments, context, evaluate, event and sweep read the texts, for the "
+        "AI and for what the assistant decides by itself"
+    )
     assert "xperimental" not in given["description"]
+    assert (
+        "cleaned by a model of what GitHub shows that can keep text which the page "
+        "doesn't show" in given["description"]
+    )
     # Empty by default: [context] reading, and rendered without it (#585).
     assert given["default"] == "" and not given["required"]
     assert (
@@ -267,6 +266,32 @@ def test_the_action_hands_the_switch_to_the_command_line():
     )
     (run,) = (step for step in action["runs"]["steps"] if step.get("id") == "run")
     assert run["env"][assistant.READING_VARIABLE] == "${{ inputs.reading }}"
+
+
+@pytest.mark.parametrize(
+    ("workflow", "command"),
+    [
+        ("reusable-issue-assistant.yml", "event"),
+        ("reusable-issue-lifecycle.yml", "sweep"),
+    ],
+)
+def test_the_event_job_and_the_sweep_take_the_input_reading(workflow, command):
+    """What the assistant decides by itself reads as the jobs of the AI do: each
+    workflow hands its input reading to the step of the command."""
+    path = assistant.TOOL / ".github/workflows" / workflow
+    loaded = yaml.safe_load(path.read_text(encoding="utf-8"))
+    given = loaded[True]["workflow_call"]["inputs"]["reading"]
+    assert (
+        given["default"] == ""
+        and "what the assistant decides by itself" in (given["description"])
+    )
+    (step,) = (
+        step
+        for job in loaded["jobs"].values()
+        for step in job.get("steps", [])
+        if (step.get("with") or {}).get("command") == command
+    )
+    assert step["with"]["reading"] == "${{ inputs.reading }}"
 
 
 def test_the_command_line_hands_the_switch_to_each_command(

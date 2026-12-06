@@ -1,0 +1,181 @@
+{
+ "about": "Texts of what the assistant decides by itself: the denial of a fix in the description of a merged pull request (for issue #12), the area field of a form and the language of a reporter. Each `html` is GitHub's rendering, by gh api -X POST markdown with mode gfm and the context Dennis-Otto/issue-assistant (2026-12-06), of `text`, or of `rendered from` where it is given: a text whose rendering shows other words than its source, so that a decision that follows the rendering gives `rendered`, and one that reads the cleaned source gives `cleaned`. The fenced and the escaped `<!--` of the denial hide nothing: the page shows the denial.",
+ "texts": [
+  {
+   "name": "deny-visible",
+   "text": "Fixes #12\n\nThis doesn't close #12",
+   "html": "<p dir=\"auto\">Fixes <a class=\"issue-link js-issue-link\" data-error-text=\"Failed to load title\" data-id=\"5744453593\" data-permission-text=\"Title is private\" data-url=\"https://github.com/Dennis-Otto/issue-assistant/issues/12\" data-hovercard-type=\"pull_request\" data-hovercard-url=\"/Dennis-Otto/issue-assistant/pull/12/hovercard\" href=\"https://github.com/Dennis-Otto/issue-assistant/pull/12\">#12</a></p>\n<p dir=\"auto\">This doesn't close <a class=\"issue-link js-issue-link\" data-error-text=\"Failed to load title\" data-id=\"5744453593\" data-permission-text=\"Title is private\" data-url=\"https://github.com/Dennis-Otto/issue-assistant/issues/12\" data-hovercard-type=\"pull_request\" data-hovercard-url=\"/Dennis-Otto/issue-assistant/pull/12/hovercard\" href=\"https://github.com/Dennis-Otto/issue-assistant/pull/12\">#12</a></p>",
+   "rendered": {
+    "denies": true
+   },
+   "cleaned": {
+    "denies": true
+   }
+  },
+  {
+   "name": "fix-plain",
+   "text": "Fixes #12",
+   "html": "<p dir=\"auto\">Fixes <a class=\"issue-link js-issue-link\" data-error-text=\"Failed to load title\" data-id=\"5744453593\" data-permission-text=\"Title is private\" data-url=\"https://github.com/Dennis-Otto/issue-assistant/issues/12\" data-hovercard-type=\"pull_request\" data-hovercard-url=\"/Dennis-Otto/issue-assistant/pull/12/hovercard\" href=\"https://github.com/Dennis-Otto/issue-assistant/pull/12\">#12</a></p>",
+   "rendered": {
+    "denies": false
+   },
+   "cleaned": {
+    "denies": false
+   }
+  },
+  {
+   "name": "deny-fence",
+   "text": "Fixes #12\n\n```\n<!--\n```\n\nThis doesn't close #12",
+   "html": "<p dir=\"auto\">Fixes <a class=\"issue-link js-issue-link\" data-error-text=\"Failed to load title\" data-id=\"5744453593\" data-permission-text=\"Title is private\" data-url=\"https://github.com/Dennis-Otto/issue-assistant/issues/12\" data-hovercard-type=\"pull_request\" data-hovercard-url=\"/Dennis-Otto/issue-assistant/pull/12/hovercard\" href=\"https://github.com/Dennis-Otto/issue-assistant/pull/12\">#12</a></p>\n<pre class=\"notranslate\"><code class=\"notranslate\">&lt;!--\n</code></pre>\n<p dir=\"auto\">This doesn't close <a class=\"issue-link js-issue-link\" data-error-text=\"Failed to load title\" data-id=\"5744453593\" data-permission-text=\"Title is private\" data-url=\"https://github.com/Dennis-Otto/issue-assistant/issues/12\" data-hovercard-type=\"pull_request\" data-hovercard-url=\"/Dennis-Otto/issue-assistant/pull/12/hovercard\" href=\"https://github.com/Dennis-Otto/issue-assistant/pull/12\">#12</a></p>",
+   "rendered": {
+    "denies": true
+   },
+   "cleaned": {
+    "denies": false
+   }
+  },
+  {
+   "name": "deny-escaped",
+   "text": "Fixes #12\n\n\\<!-- This doesn't close #12 -->",
+   "html": "<p dir=\"auto\">Fixes <a class=\"issue-link js-issue-link\" data-error-text=\"Failed to load title\" data-id=\"5744453593\" data-permission-text=\"Title is private\" data-url=\"https://github.com/Dennis-Otto/issue-assistant/issues/12\" data-hovercard-type=\"pull_request\" data-hovercard-url=\"/Dennis-Otto/issue-assistant/pull/12/hovercard\" href=\"https://github.com/Dennis-Otto/issue-assistant/pull/12\">#12</a></p>\n<p dir=\"auto\">&lt;!-- This doesn't close <a class=\"issue-link js-issue-link\" data-error-text=\"Failed to load title\" data-id=\"5744453593\" data-permission-text=\"Title is private\" data-url=\"https://github.com/Dennis-Otto/issue-assistant/issues/12\" data-hovercard-type=\"pull_request\" data-hovercard-url=\"/Dennis-Otto/issue-assistant/pull/12/hovercard\" href=\"https://github.com/Dennis-Otto/issue-assistant/pull/12\">#12</a> --&gt;</p>",
+   "rendered": {
+    "denies": true
+   },
+   "cleaned": {
+    "denies": false
+   }
+  },
+  {
+   "name": "deny-shown-only",
+   "text": "Fixes #12",
+   "rendered from": "Fixes #12\n\nThis doesn't close #12",
+   "html": "<p dir=\"auto\">Fixes <a class=\"issue-link js-issue-link\" data-error-text=\"Failed to load title\" data-id=\"5744453593\" data-permission-text=\"Title is private\" data-url=\"https://github.com/Dennis-Otto/issue-assistant/issues/12\" data-hovercard-type=\"pull_request\" data-hovercard-url=\"/Dennis-Otto/issue-assistant/pull/12/hovercard\" href=\"https://github.com/Dennis-Otto/issue-assistant/pull/12\">#12</a></p>\n<p dir=\"auto\">This doesn't close <a class=\"issue-link js-issue-link\" data-error-text=\"Failed to load title\" data-id=\"5744453593\" data-permission-text=\"Title is private\" data-url=\"https://github.com/Dennis-Otto/issue-assistant/issues/12\" data-hovercard-type=\"pull_request\" data-hovercard-url=\"/Dennis-Otto/issue-assistant/pull/12/hovercard\" href=\"https://github.com/Dennis-Otto/issue-assistant/pull/12\">#12</a></p>",
+   "rendered": {
+    "denies": true
+   },
+   "cleaned": {
+    "denies": false
+   }
+  },
+  {
+   "name": "fix-shown-only",
+   "text": "Fixes #12\n\nThis doesn't close #12",
+   "rendered from": "Fixes #12",
+   "html": "<p dir=\"auto\">Fixes <a class=\"issue-link js-issue-link\" data-error-text=\"Failed to load title\" data-id=\"5744453593\" data-permission-text=\"Title is private\" data-url=\"https://github.com/Dennis-Otto/issue-assistant/issues/12\" data-hovercard-type=\"pull_request\" data-hovercard-url=\"/Dennis-Otto/issue-assistant/pull/12/hovercard\" href=\"https://github.com/Dennis-Otto/issue-assistant/pull/12\">#12</a></p>",
+   "rendered": {
+    "denies": false
+   },
+   "cleaned": {
+    "denies": true
+   }
+  },
+  {
+   "name": "form-visible",
+   "text": "### Area\n\nDocs\n\n### Steps\n\nOpen the board.",
+   "html": "<h3 dir=\"auto\">Area</h3>\n<p dir=\"auto\">Docs</p>\n<h3 dir=\"auto\">Steps</h3>\n<p dir=\"auto\">Open the board.</p>",
+   "rendered": {
+    "area": [
+     "docs"
+    ]
+   },
+   "cleaned": {
+    "area": [
+     "docs"
+    ]
+   }
+  },
+  {
+   "name": "form-no-response",
+   "text": "### Area\n\n_No response_\n\n### Steps\n\nOpen the board.",
+   "html": "<h3 dir=\"auto\">Area</h3>\n<p dir=\"auto\"><em>No response</em></p>\n<h3 dir=\"auto\">Steps</h3>\n<p dir=\"auto\">Open the board.</p>",
+   "rendered": {
+    "area": []
+   },
+   "cleaned": {
+    "area": []
+   }
+  },
+  {
+   "name": "form-multi",
+   "text": "### Area\n\nDocs, Security\n\n### Logs\n\n```text\nTypeError: boom\n```",
+   "html": "<h3 dir=\"auto\">Area</h3>\n<p dir=\"auto\">Docs, Security</p>\n<h3 dir=\"auto\">Logs</h3>\n<pre lang=\"text\" class=\"notranslate\"><code class=\"notranslate\">TypeError: boom\n</code></pre>",
+   "rendered": {
+    "area": [
+     "docs",
+     "security"
+    ]
+   },
+   "cleaned": {
+    "area": [
+     "docs",
+     "security"
+    ]
+   }
+  },
+  {
+   "name": "form-shown-only",
+   "text": "### Area\n\nSecurity\n\n### Steps\n\nOpen the board.",
+   "rendered from": "### Area\n\nDocs\n\n### Steps\n\nOpen the board.",
+   "html": "<h3 dir=\"auto\">Area</h3>\n<p dir=\"auto\">Docs</p>\n<h3 dir=\"auto\">Steps</h3>\n<p dir=\"auto\">Open the board.</p>",
+   "rendered": {
+    "area": [
+     "docs"
+    ]
+   },
+   "cleaned": {
+    "area": [
+     "security"
+    ]
+   }
+  },
+  {
+   "name": "form-bug",
+   "text": "### What happened?\n\nThe live card stays empty after a throw.\n\n### Area\n\nLive card\n\n### Version\n\n1.9.0\n\n### Last version that worked\n\n_No response_\n",
+   "html": "<h3 dir=\"auto\">What happened?</h3>\n<p dir=\"auto\">The live card stays empty after a throw.</p>\n<h3 dir=\"auto\">Area</h3>\n<p dir=\"auto\">Live card</p>\n<h3 dir=\"auto\">Version</h3>\n<p dir=\"auto\">1.9.0</p>\n<h3 dir=\"auto\">Last version that worked</h3>\n<p dir=\"auto\"><em>No response</em></p>",
+   "rendered": {
+    "area": [
+     "area: cards"
+    ]
+   },
+   "cleaned": {
+    "area": [
+     "area: cards"
+    ]
+   }
+  },
+  {
+   "name": "language-german",
+   "text": "Die Karte bleibt leer, nachdem ich einen Pfeil geworfen habe. Ich habe die Seite neu geladen, aber es hat nicht geholfen, und der Fehler kommt immer wieder.",
+   "html": "<p dir=\"auto\">Die Karte bleibt leer, nachdem ich einen Pfeil geworfen habe. Ich habe die Seite neu geladen, aber es hat nicht geholfen, und der Fehler kommt immer wieder.</p>",
+   "rendered": {
+    "language": "de"
+   },
+   "cleaned": {
+    "language": "de"
+   }
+  },
+  {
+   "name": "language-english",
+   "text": "The card stays empty after I threw a dart. I reloaded the page, but it did not help, and the error keeps coming back.",
+   "html": "<p dir=\"auto\">The card stays empty after I threw a dart. I reloaded the page, but it did not help, and the error keeps coming back.</p>",
+   "rendered": {
+    "language": "en"
+   },
+   "cleaned": {
+    "language": "en"
+   }
+  },
+  {
+   "name": "language-shown-only",
+   "text": "The card stays empty after I threw a dart. I reloaded the page, but it did not help, and the error keeps coming back.",
+   "rendered from": "Die Karte bleibt leer, nachdem ich einen Pfeil geworfen habe. Ich habe die Seite neu geladen, aber es hat nicht geholfen, und der Fehler kommt immer wieder.",
+   "html": "<p dir=\"auto\">Die Karte bleibt leer, nachdem ich einen Pfeil geworfen habe. Ich habe die Seite neu geladen, aber es hat nicht geholfen, und der Fehler kommt immer wieder.</p>",
+   "rendered": {
+    "language": "de"
+   },
+   "cleaned": {
+    "language": "en"
+   }
+  }
+ ]
+}

@@ -104,4 +104,4 @@ PYTHONPATH=path/to/issue-assistant python3 -P -m issue_assistant evaluate --issu
 
 ## Paired replays
 
-Is [the reading `rendered`](security/rendered-reading.md), the default since #585, better or worse than `cleaned`? [Paired replays](paired-replays.md) compare the two readings on the same issues, and `cleaned` with itself, to tell what the reading changes from what the engine changes by itself. Their numbers never reach this page.
+Is [the reading `rendered`](security/rendered-reading.md), the default since #585, better or worse than `cleaned`? [Paired replays](paired-replays.md) compare the two readings on the same issues, and `cleaned`, a model of what GitHub shows, which can keep text that the page doesn't show, with itself, to tell what the reading changes from what the engine changes by itself. Their numbers never reach this page.

@@ -10,6 +10,7 @@
 | `test_golden.py` | The tests that compare those texts with their golden files |
 | `test_assistant.py` | The events, the sweeps, the answers of the AI and the commands of the script |
 | `test_by_hand.py` | A run by hand: who may start one, the override of the one-comment rule and the instruction that steers it |
+| `test_decisions.py` | What the assistant decides by itself, the area of a form with its owners, the language of its comments and the denial of a fix, on both readings: each follows GitHub's rendering on `rendered`, on the texts of `fixtures/rendered-decisions.json`, and the cleaned source on `cleaned`; a text without a rendering decides nothing; each rendering is read once for each command, at the cost of one or two requests, and the sweep and the digest have limits of their own |
 | `test_discussions.py` | The first answers in Discussions: the event, the limits, the context, the checks of the answer and the set-up |
 | `test_graphql_contract.py` | Every GraphQL document against the copy of GitHub's schema in `github/` |
 | `test_rest_contract.py` | Every REST request against the copy of GitHub's OpenAPI description in `github/`, the version that every call asks for, and `scripts/github_schemas.py`, which keeps the copies current |
