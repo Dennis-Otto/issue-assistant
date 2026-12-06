@@ -5608,7 +5608,8 @@ def test_a_reporter_s_comment_on_a_closed_and_locked_issue_runs_no_release_reply
     config,
 ):
     """A reporter with write access can comment on an issue that a release closed
-    and that is locked since; apply_release_reply reopens no locked issue."""
+    and that is locked since; a locked issue stays as it is, so no release reply
+    runs and its marker stays."""
     github = closed_by_release(config)
     github.store[12]["locked"] = True
     marker = github.comment_store[12][1]["body"]
@@ -5620,9 +5621,46 @@ def test_a_reporter_s_comment_on_a_closed_and_locked_issue_runs_no_release_reply
         event("created", github.issue(12), comment=comment),
         config,
     )
-    assert (plan.mode, plan.notes[-1]) == ("none", LOCKED)
+    assert (plan.mode, plan.notes[-1]) == ("none", "Locked: stays closed.")
     assert github.comment_store[12][1]["body"] == marker
     assert github.store[12]["state"] == "closed"
+    assert not github.writes_made()
+
+
+def locked_after(config, closing):
+    """Issue #12, closed by the assistant `closing`ly and locked since."""
+    if closing == "unanswered":
+        github = closed_unanswered(config)
+    else:
+        github = closed_by_release(config)
+    if closing == "duplicate":
+        notice = assistant.render_closed_duplicate(7, "en")
+        github.comment_store[12][-1] = make_comment(2, "bot", notice, 0.5)
+    if closing == "released while muted":
+        github.store[12]["labels"].append({"name": "assistant-muted"})
+    github.store[12]["locked"] = True
+    return github
+
+
+@pytest.mark.parametrize(
+    "closing", ["unanswered", "duplicate", "released", "released while muted"]
+)
+def test_a_comment_on_a_locked_closed_issue_changes_nothing(config, closing):
+    """A reporter with write access can comment on a locked issue: whatever closed
+    it, it stays closed, with its labels, and gets no comment and no AI run."""
+    github = locked_after(config, closing)
+    labels = github.labels_of(12)
+    comment = make_comment(9, "reporter", "Here is the log", 0, "COLLABORATOR")
+    github.comment_store[12].append(comment)
+    plan = assistant.handle_event(
+        github,
+        "issue_comment",
+        event("created", github.issue(12), comment=comment),
+        config,
+    )
+    assert (plan.mode, plan.notes) == ("none", ["Locked: stays closed."])
+    assert github.store[12]["state"] == "closed"
+    assert github.labels_of(12) == labels
     assert not github.writes_made()
 
 

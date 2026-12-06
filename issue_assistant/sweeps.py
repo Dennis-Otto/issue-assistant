@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from functools import cache, partial
 from typing import Any
@@ -27,7 +28,7 @@ from .constants import (
     POSSIBLE_DUPLICATE,
     STALE,
 )
-from .decisions import issue_language, shown_by
+from .decisions import issue_language, language_texts, shown_by
 from .digests import asked_since, asking, awaits_reopening, closing_day
 from .errors import GitHubError, SweepIncomplete
 from .github import GitHub
@@ -43,7 +44,7 @@ from .issues import (
     marker,
 )
 from .reading import CLEANED_READER, LeftOut, TextReader
-from .renderings import ARRIVED_TOO_LARGE, ESTIMATED_TOO_LARGE
+from .renderings import ARRIVED_TOO_LARGE, ESTIMATED_TOO_LARGE, Text
 from .settings import DEFAULT_LIFECYCLE, Lifecycle, label_names, requests_a_feature
 from .values import command, created, day_of, days_between, login, moment, over
 
@@ -195,25 +196,106 @@ def sweep(
     return done
 
 
+@dataclass(frozen=True)
+class Decided:
+    """What a step of the sweep decided for one issue from its reads alone: the
+    texts that the language of its comment reads, none without a comment, and its
+    writes, which find those texts held."""
+
+    texts: list[Text]
+    write: Callable[[], list[str]]
+
+
+# A line of the summary, or the writes of an issue with the name of its step.
+Entry = str | tuple[str, Decided]
+
+
+def decided[T](isolate: Isolate, name: str, decide: Callable[[], T | None]) -> T | None:
+    """What `decide` found for one issue; None for nothing to do, or when GitHub
+    failed one of its reads, which stops only that issue."""
+    found: list[T] = []
+
+    def step() -> list[str]:
+        decision = decide()
+        if decision is not None:
+            found.append(decision)
+        return []
+
+    isolate(name, step)
+    return found[0] if found else None
+
+
+def written(
+    github: GitHub, reader: TextReader, isolate: Isolate, entries: list[Entry]
+) -> list[str]:
+    """Read the texts of every decision of a step in one go, a hundred to a request,
+    then write each in its order, on its own; a line goes into the summary as it is.
+
+    A step that read the language of each comment by itself would spend a request
+    on each, and a busy sweep would run out of its limits before its later
+    comments, which then would come in English for good."""
+    reader.read(
+        github,
+        [
+            text
+            for entry in entries
+            if isinstance(entry, tuple)
+            for text in entry[1].texts
+        ],
+    )
+    done = []
+    for entry in entries:
+        if isinstance(entry, str):
+            done.append(entry)
+        else:
+            name, decision = entry
+            done += isolate(name, decision.write)
+    return done
+
+
+def relabeled(
+    github: GitHub,
+    number: int,
+    removed: list[str],
+    added: tuple[str, ...] = (),
+    line: str = "",
+) -> Decided:
+    """The writes of an issue that gets no comment: labels alone, and a line."""
+
+    def write() -> list[str]:
+        for name in removed:
+            github.remove_label(number, name)
+        if added:
+            github.add_labels(number, list(added))
+        return [line] if line else []
+
+    return Decided([], write)
+
+
 def sweep_labeled(
     github: GitHub,
     label: str,
     step: Callable[
-        [GitHub, dict[str, Any], datetime, Lifecycle, TextReader], list[str]
+        [GitHub, dict[str, Any], datetime, Lifecycle, TextReader], Decided | None
     ],
     now: datetime,
     lifecycle: Lifecycle,
     isolate: Isolate,
     reader: TextReader = CLEANED_READER,
 ) -> list[str]:
-    done = []
+    """Decide for each open, unlocked issue with the label, read the language of
+    the comments, then write."""
+    entries: list[Entry] = []
     for issue in github.open_issues(label):
-        if not issue.get("locked"):
-            done += isolate(
-                f"#{issue['number']}",
-                partial(step, github, issue, now, lifecycle, reader),
-            )
-    return done
+        if issue.get("locked"):
+            continue
+        name = f"#{issue['number']}"
+        decision = decided(
+            isolate, name, partial(step, github, issue, now, lifecycle, reader)
+        )
+        if decision is not None:
+            entries.append((name, decision))
+    return written(github, reader, isolate, entries)
 
 
 def posted_since(comments: list[dict[str, Any]], kind: str, since: datetime) -> bool:
@@ -322,7 +404,8 @@ def mark_fixed(
     label keeps it removed: the notice of a pull request is never repeated. On
     `rendered`, the descriptions of the pull requests that name an open issue of the
     repository are read in one go; one without a rendering labels nothing in this
-    sweep and is read again in the next.
+    sweep and is read again in the next. So is the language of the issues that it
+    labels, before the first label.
     """
     branch, pulls = github.merged_pulls(now - MERGE_LOOKBACK)
     reader.read_pulls(
@@ -339,7 +422,8 @@ def mark_fixed(
     )
     # Read once, by the first issue to mark.
     releases = cache(github.releases)
-    done = []
+    entries: list[Entry] = []
+    marking: set[int] = set()
     for pull in sorted(pulls, key=lambda item: item["mergedAt"]):
         if pull["baseRefName"] != branch:
             continue
@@ -354,7 +438,7 @@ def mark_fixed(
                 f" {unread} after the first {len(references['nodes'])} get no label."
             )
             command("notice", skipped)
-            done.append(skipped)
+            entries.append(skipped)
         for reference in references["nodes"]:
             # Most issues that a merge names are closed by the time of a sweep, and
             # each one read would spend the requests that the token has in an
@@ -372,7 +456,7 @@ def mark_fixed(
                     f"to render ({denial.reason}); GitHub's link counts as the fix."
                 )
                 command("notice", large)
-                done.append(large)
+                entries.append(large)
                 denial = False
             if isinstance(denial, LeftOut):
                 unread = (
@@ -381,7 +465,7 @@ def mark_fixed(
                     "as it is, and the next sweep reads it again."
                 )
                 command("notice", unread)
-                done.append(unread)
+                entries.append(unread)
                 continue
             if denial:
                 # In the summary of the sweep as well, where a maintainer sees an
@@ -391,9 +475,13 @@ def mark_fixed(
                     " the fix; it stays open."
                 )
                 command("notice", denied)
-                done.append(denied)
+                entries.append(denied)
                 continue
-            done += isolate(
+            if number in marking:
+                # An earlier pull request of the sweep labels it already.
+                continue
+            decision = decided(
+                isolate,
                 f"#{number}",
                 partial(
                     mark_issue_fixed,
@@ -406,7 +494,10 @@ def mark_fixed(
                     reader,
                 ),
             )
-    return done
+            if decision is not None:
+                marking.add(number)
+                entries.append((f"#{number}", decision))
+    return written(github, reader, isolate, entries)
 
 
 def mark_issue_fixed(
@@ -417,16 +508,18 @@ def mark_issue_fixed(
     releases: Callable[[], list[dict[str, Any]]],
     lifecycle: Lifecycle,
     reader: TextReader = CLEANED_READER,
-) -> list[str]:
+) -> Decided | None:
+    """Whether the merged pull request labels the open issue as fixed, from its
+    reads alone, and the writes that do it."""
     try:
         issue = github.issue(number)
     except GitHubError as error:
         # An issue that was deleted or moved to another repository.
         if not error.missing():
             raise
-        return []
+        return None
     if issue["state"] != "open" or issue.get("locked"):
-        return []
+        return None
     current = label_names(issue)
     comments = github.comments(number)
     # Nor is a fix announced again that a release has shipped and closed the issue
@@ -442,44 +535,73 @@ def mark_issue_fixed(
         )
         or posted_since(comments, "released", moment(pull["mergedAt"]))
     ):
-        return []
-    # The labels before anything else: the label closes the issue with the
-    # release, and every later sweep skips an issue that has it or the notice. So
-    # the issue stops waiting for its reporter first, or the sweep would remind the
-    # reporter of a fixed issue and close it unanswered. The notice is the only
-    # thing a run can lose, when GitHub fails it or the releases read before it;
-    # the release closes the issue anyway.
-    for name in (NEEDS_INFO, STALE):
-        if name in current:
-            github.remove_label(number, name)
-    github.add_labels(number, [FIXED])
-    # A sweep that sees the merge late, as the run of the merge failed, may find a
-    # release that ships the fix already: then the issue closes with it at once,
-    # without a notice that promises the next release.
-    shipped = pull["mergeCommit"] and first_release(
-        github, releases(), [pull["mergeCommit"]["oid"]], moment(pull["mergedAt"])
+        return None
+
+    def mark() -> list[str]:
+        # The labels before anything else: the label closes the issue with the
+        # release, and every later sweep skips an issue that has it or the notice.
+        # So the issue stops waiting for its reporter first, or the sweep would
+        # remind the reporter of a fixed issue and close it unanswered. The notice
+        # is the only thing a run can lose, when GitHub fails it or the releases
+        # read before it; the release closes the issue anyway.
+        for name in (NEEDS_INFO, STALE):
+            if name in current:
+                github.remove_label(number, name)
+        github.add_labels(number, [FIXED])
+        # A sweep that sees the merge late, as the run of the merge failed, may
+        # find a release that ships the fix already: then the issue closes with it
+        # at once, without a notice that promises the next release.
+        shipped = pull["mergeCommit"] and first_release(
+            github, releases(), [pull["mergeCommit"]["oid"]], moment(pull["mergedAt"])
+        )
+        marked = {
+            **issue,
+            "labels": [
+                {"name": name}
+                for name in sorted(current - {NEEDS_INFO, STALE} | {FIXED})
+            ],
+        }
+        # Unless another pull request that fixes the issue waits for its release.
+        if shipped and (
+            closed := close_issue_released(
+                github, marked, releases(), lifecycle, reader
+            )
+        ):
+            return closed
+        github.comment(
+            number,
+            render_fixed(
+                pull["number"],
+                branch,
+                issue_language(issue, comments, reader, github),
+                feature=requests_a_feature(issue),
+            ),
+        )
+        return [f"#{number}: fixed by #{pull['number']}; closes with the next release."]
+
+    # The notice, or the comment of a release that shipped the fix already.
+    return Decided(language_texts(reader, issue, comments), mark)
+
+
+@dataclass(frozen=True)
+class Fixes:
+    """What the release of a fixed issue reads of it first: its events, its
+    comments when they are needed, and the pull requests that GitHub lists as its
+    fixes."""
+
+    events: list[dict[str, Any]]
+    comments: Callable[[], list[dict[str, Any]]]
+    pulls: list[dict[str, Any]]
+
+
+def fixes_of(github: GitHub, issue: dict[str, Any]) -> Fixes:
+    """The reads of the release of the fixed issue before its descriptions."""
+    number = issue["number"]
+    return Fixes(
+        github.events(number),
+        cache(partial(github.comments, number)),
+        github.fixing_pulls(number),
     )
-    marked = {
-        **issue,
-        "labels": [
-            {"name": name} for name in sorted(current - {NEEDS_INFO, STALE} | {FIXED})
-        ],
-    }
-    # Unless another pull request that fixes the issue waits for its release.
-    if shipped and (
-        closed := close_issue_released(github, marked, releases(), lifecycle, reader)
-    ):
-        return closed
-    github.comment(
-        number,
-        render_fixed(
-            pull["number"],
-            branch,
-            issue_language(issue, comments, reader, github),
-            feature=requests_a_feature(issue),
-        ),
-    )
-    return [f"#{number}: fixed by #{pull['number']}; closes with the next release."]
 
 
 def close_released(
@@ -488,18 +610,38 @@ def close_released(
     lifecycle: Lifecycle = DEFAULT_LIFECYCLE,
     reader: TextReader = CLEANED_READER,
 ) -> list[str]:
-    """Close the fixed issues whose fix a published release ships, with its link."""
+    """Close the fixed issues whose fix a published release ships, with its link.
+
+    The descriptions of the fixing pull requests of all its issues are read in one
+    go, and so is the language of those that the release closes, before the first
+    comment; an issue that GitHub fails stops only itself.
+    """
     issues = [issue for issue in github.open_issues(FIXED) if not issue.get("locked")]
     if not issues:
         return []
     releases = github.releases()
-    done = []
-    for issue in issues:
-        done += isolate(
-            f"#{issue['number']}",
-            partial(close_issue_released, github, issue, releases, lifecycle, reader),
+    found = [
+        (issue, fixes)
+        for issue in issues
+        if (
+            fixes := decided(
+                isolate, f"#{issue['number']}", partial(fixes_of, github, issue)
+            )
         )
-    return done
+        is not None
+    ]
+    reader.read_pulls(github, [pull for _, fixes in found for pull in fixes.pulls])
+    entries: list[Entry] = []
+    for issue, fixes in found:
+        name = f"#{issue['number']}"
+        decision = decided(
+            isolate,
+            name,
+            partial(closing_release, github, issue, fixes, releases, lifecycle, reader),
+        )
+        if decision is not None:
+            entries.append((name, decision))
+    return written(github, reader, isolate, entries)
 
 
 def close_issue_released(
@@ -509,8 +651,26 @@ def close_issue_released(
     lifecycle: Lifecycle,
     reader: TextReader = CLEANED_READER,
 ) -> list[str]:
+    """Close the fixed issue if a published release ships its fixes, with its link:
+    the reads, the decision and the writes of one issue in a row."""
+    fixes = fixes_of(github, issue)
+    reader.read_pulls(github, fixes.pulls)
+    decision = closing_release(github, issue, fixes, releases, lifecycle, reader)
+    return [] if decision is None else decision.write()
+
+
+def closing_release(
+    github: GitHub,
+    issue: dict[str, Any],
+    fixes: Fixes,
+    releases: list[dict[str, Any]],
+    lifecycle: Lifecycle,
+    reader: TextReader = CLEANED_READER,
+) -> Decided | None:
+    """Whether a published release ships the fixes of the issue, and the writes
+    that close it; the reader holds the descriptions of its fixes."""
     number = issue["number"]
-    events = github.events(number)
+    events = fixes.events
     label = max(
         (
             event
@@ -522,7 +682,7 @@ def close_issue_released(
         default=None,
     )
     labeled = created(label or issue)
-    comments = cache(partial(github.comments, number))
+    comments = fixes.comments
     # A fix that a release closed the issue with before it was last reopened
     # didn't help. Any other reopening, such as of an issue that GitHub closed at
     # the merge, leaves the fixes as they are.
@@ -543,10 +703,8 @@ def close_issue_released(
     # time of its run. One whose words deny the fix, which GitHub lists all the
     # same, is neither awaited nor named; one whose description has no rendering
     # on `rendered` stays awaited, so that the release waits for it.
-    fixing = github.fixing_pulls(number)
-    reader.read_pulls(github, fixing)
     pulls = []
-    for pull in fixing:
+    for pull in fixes.pulls:
         denied = description_denies(pull, github.repository, number, reader)
         if isinstance(denied, LeftOut):
             command(
@@ -572,37 +730,44 @@ def close_issue_released(
         github, releases, [pull["mergeCommit"]["oid"] for pull in pulls], since
     )
     if not release:
-        return []
-    if not posted_since(comments(), "released", since):
-        github.comment(
-            number,
-            render_released(
-                login(issue.get("user")),
-                release,
-                sorted(pull["number"] for pull in pulls),
-                issue_language(issue, comments(), reader, github),
-                lifecycle,
-                muted=MUTED in label_names(issue),
-                feature=requests_a_feature(issue),
-            ),
+        return None
+    posted = posted_since(comments(), "released", since)
+
+    def close() -> list[str]:
+        if not posted:
+            github.comment(
+                number,
+                render_released(
+                    login(issue.get("user")),
+                    release,
+                    sorted(pull["number"] for pull in pulls),
+                    issue_language(issue, comments(), reader, github),
+                    lifecycle,
+                    muted=MUTED in label_names(issue),
+                    feature=requests_a_feature(issue),
+                ),
+            )
+        # Closed first: with the label, the next sweep finds an issue that GitHub
+        # didn't close.
+        github.close(
+            issue,
+            "COMPLETED",
+            f"Fixed and released in {release['tag_name']} on "
+            f"{release['published_at'][:10]}.",
         )
-    # Closed first: with the label, the next sweep finds an issue that GitHub
-    # didn't close.
-    github.close(
-        issue,
-        "COMPLETED",
-        f"Fixed and released in {release['tag_name']} on "
-        f"{release['published_at'][:10]}.",
-    )
-    for name in (FIXED, NEEDS_TRIAGE, NEEDS_INFO, STALE):
-        if name in label_names(issue):
-            github.remove_label(number, name)
-    try:
-        github.set_milestone(number, release["tag_name"], release["published_at"])
-    except GitHubError as error:
-        # The milestone only files the issue; the release closed it in any case.
-        command("notice", f"No milestone {release['tag_name']} on #{number}: {error}")
-    return [f"#{number}: closed, released in {release['tag_name']}."]
+        for name in (FIXED, NEEDS_TRIAGE, NEEDS_INFO, STALE):
+            if name in label_names(issue):
+                github.remove_label(number, name)
+        try:
+            github.set_milestone(number, release["tag_name"], release["published_at"])
+        except GitHubError as error:
+            # The milestone only files the issue; the release closed it in any case.
+            command(
+                "notice", f"No milestone {release['tag_name']} on #{number}: {error}"
+            )
+        return [f"#{number}: closed, released in {release['tag_name']}."]
+
+    return Decided([] if posted else language_texts(reader, issue, comments()), close)
 
 
 def reopened_by_hand(
@@ -633,20 +798,22 @@ def sweep_waiting(
     now: datetime,
     lifecycle: Lifecycle,
     reader: TextReader = CLEANED_READER,
-) -> list[str]:
+) -> Decided | None:
     """Remind the reporter after remind_after_days, 15 by default, and close after
     close_after_days, 30, without an answer.
 
     An answer is a comment or an edit of the text by the reporter after the last
     question. The closing comes on the day that the reminder named. An exempt issue
     goes on waiting without a reminder and never closes, and one that someone
-    reopened by hand after its closing waits no longer.
+    reopened by hand after its closing waits no longer. The texts of the language
+    are asked for only for a comment that it posts.
     """
     number = issue["number"]
     author = login(issue.get("user"))
     comments = github.comments(number)
     since = asked_since(github, issue, comments)
     current = label_names(issue)
+    waiting = [name for name in (NEEDS_INFO, STALE) if name in current]
     if any(
         login(comment.get("user")) == author
         and created(comment) > since
@@ -654,39 +821,51 @@ def sweep_waiting(
         for comment in comments
     ) or edited_since(github, issue, since):
         # The event workflow missed the answer, for example while it was switched off.
-        for name in (NEEDS_INFO, STALE):
-            if name in current:
-                github.remove_label(number, name)
-        return [f"#{number}: the reporter answered; no longer waiting."]
+        return relabeled(
+            github,
+            number,
+            waiting,
+            line=f"#{number}: the reporter answered; no longer waiting.",
+        )
     if reopened_by_hand(github, number, comments, since):
         # Whoever reopened it takes it over; their next question waits anew.
-        for name in (NEEDS_INFO, STALE):
-            if name in current:
-                github.remove_label(number, name)
-        github.add_labels(number, [NEEDS_TRIAGE])
-        return [f"#{number}: reopened by hand; no longer waiting."]
+        return relabeled(
+            github,
+            number,
+            waiting,
+            (NEEDS_TRIAGE,),
+            f"#{number}: reopened by hand; no longer waiting.",
+        )
     exempt = exemption(issue, lifecycle)
     if exempt:
         if STALE not in current:
-            return []
+            return None
         # Exempted after its reminder: it no longer closes.
-        github.remove_label(number, STALE)
-        return [f"#{number}: exempt ({exempt}); it no longer closes."]
+        return relabeled(
+            github,
+            number,
+            [STALE],
+            line=f"#{number}: exempt ({exempt}); it no longer closes.",
+        )
     reminders = [
         comment
         for comment in comments
         if kind_of(comment) == "reminder" and created(comment) >= since
     ]
-    # Read only for a comment that it posts.
-    language = cache(partial(issue_language, issue, comments, reader, github))
+    language = partial(issue_language, issue, comments, reader, github)
     waited = days_between(since, now)
     if reminders:
         reminded = created(reminders[-1])
         close_after = timedelta(days=lifecycle.close_after_days)
-        if over(since, close_after, now) and day_of(now) >= closing_day(
-            reminders[-1], lifecycle
+        if not (
+            over(since, close_after, now)
+            and day_of(now) >= closing_day(reminders[-1], lifecycle)
         ):
-            if not posted_since(comments, "closed-unanswered", reminded):
+            return None if STALE in current else relabeled(github, number, [], (STALE,))
+        posted = posted_since(comments, "closed-unanswered", reminded)
+
+        def close() -> list[str]:
+            if not posted:
                 github.comment(
                     number, render_closed_unanswered(author, language(), lifecycle)
                 )
@@ -697,19 +876,22 @@ def sweep_waiting(
                 f"reminded on {day_of(reminded)}.",
             )
             return [f"#{number}: closed after {waited} days without an answer."]
-        if STALE not in current:
-            github.add_labels(number, [STALE])
-        return []
-    if STALE in current:
-        # A new question started a new waiting period.
-        github.remove_label(number, STALE)
-    if over(since, timedelta(days=lifecycle.remind_after_days), now):
-        questions = questions_address(github, issue, comments)
-        closes = now + timedelta(days=lifecycle.warning_days)
+
+        return Decided([] if posted else language_texts(reader, issue, comments), close)
+    # A new question started a new waiting period.
+    renewed = relabeled(github, number, [STALE] if STALE in current else [])
+    if not over(since, timedelta(days=lifecycle.remind_after_days), now):
+        return renewed
+    questions = questions_address(github, issue, comments)
+    closes = now + timedelta(days=lifecycle.warning_days)
+
+    def remind() -> list[str]:
+        renewed.write()
         github.comment(number, render_reminder(author, language(), closes, questions))
         github.add_labels(number, [STALE])
         return [f"#{number}: reminded the reporter after {waited} days."]
-    return []
+
+    return Decided(language_texts(reader, issue, comments), remind)
 
 
 def questions_address(
@@ -745,7 +927,7 @@ def sweep_duplicate(
     now: datetime,
     lifecycle: Lifecycle,
     reader: TextReader = CLEANED_READER,
-) -> list[str]:
+) -> Decided | None:
     """Close a possible duplicate duplicate_grace_days after the notice, 3 by
     default, unless someone objected or the issue is exempt.
 
@@ -757,14 +939,18 @@ def sweep_duplicate(
     comments = github.comments(number)
     notices = [comment for comment in comments if is_duplicate_notice(comment)]
     if not notices:
-        return []
+        return None
     notice = notices[-1]
     if now - created(notice) < timedelta(days=lifecycle.duplicate_grace_days):
-        return []
+        return None
     exempt = exemption(issue, lifecycle)
     if exempt:
-        github.remove_label(number, POSSIBLE_DUPLICATE)
-        return [f"#{number}: stays open, exempt ({exempt})."]
+        return relabeled(
+            github,
+            number,
+            [POSSIBLE_DUPLICATE],
+            line=f"#{number}: stays open, exempt ({exempt}).",
+        )
     # A comment of anyone objects, other than a command, and a thumbs down of the reporter or of anyone
     # who may push to the repository: in the repository of an organization, the
     # owner is the organization, which never reacts. The thumbs down of an account
@@ -792,28 +978,38 @@ def sweep_duplicate(
         or original["state"] != "open"
         or (kind == "analysis" and not vouched_for(original))
     ):
-        github.remove_label(number, POSSIBLE_DUPLICATE)
-        return [
-            f"#{number}: stays open, the duplicate notice was objected to or is outdated."
-        ]
-    if not posted_since(comments, "closed-duplicate", created(notice)):
-        language = issue_language(issue, comments, reader, github)
-        github.comment(
-            number, render_closed_duplicate(original["number"], language, lifecycle)
+        return relabeled(
+            github,
+            number,
+            [POSSIBLE_DUPLICATE],
+            line=(
+                f"#{number}: stays open, the duplicate notice was objected to or"
+                " is outdated."
+            ),
         )
-    github.close(
-        issue,
-        "DUPLICATE",
-        f"Duplicate of #{original['number']}, announced on "
-        f"{created(notice):%Y-%m-%d} without objection.",
-        duplicate_of=original,
-    )
-    github.remove_label(number, POSSIBLE_DUPLICATE)
-    for name in (NEEDS_TRIAGE, NEEDS_INFO, STALE):
-        if name in label_names(issue):
-            github.remove_label(number, name)
-    github.add_labels(number, [DUPLICATE])
-    return [f"#{number}: closed as a duplicate of #{original['number']}."]
+    posted = posted_since(comments, "closed-duplicate", created(notice))
+
+    def close() -> list[str]:
+        if not posted:
+            language = issue_language(issue, comments, reader, github)
+            github.comment(
+                number, render_closed_duplicate(original["number"], language, lifecycle)
+            )
+        github.close(
+            issue,
+            "DUPLICATE",
+            f"Duplicate of #{original['number']}, announced on "
+            f"{created(notice):%Y-%m-%d} without objection.",
+            duplicate_of=original,
+        )
+        github.remove_label(number, POSSIBLE_DUPLICATE)
+        for name in (NEEDS_TRIAGE, NEEDS_INFO, STALE):
+            if name in label_names(issue):
+                github.remove_label(number, name)
+        github.add_labels(number, [DUPLICATE])
+        return [f"#{number}: closed as a duplicate of #{original['number']}."]
+
+    return Decided([] if posted else language_texts(reader, issue, comments), close)
 
 
 def lock_closed(
@@ -828,7 +1024,9 @@ def lock_closed(
 
     lifecycle_problems() keeps the period at least as long as the reopen window of
     a release. Exempt issues stay unlocked; GitHub's search leaves out those with an
-    exempt label, and those assigned to someone when assignees exempt.
+    exempt label, and those assigned to someone when assignees exempt. It collects
+    the issues to lock first, then reads the language of their comments in one go,
+    then locks them.
     """
     days_ago = timedelta(days=lifecycle.lock_closed_after_days)
     qualifiers = [f"is:closed is:unlocked closed:<{day_of(now) - days_ago}"]
@@ -838,20 +1036,19 @@ def lock_closed(
     ]
     if lifecycle.exempt_assignees:
         qualifiers.append("no:assignee")
-    done: list[str] = []
-    locked = 0
+    entries: list[Entry] = []
     for issue in github.search_issues_where(" ".join(qualifiers)):
-        if locked == LOCKS_PER_SWEEP:
+        if len(entries) == LOCKS_PER_SWEEP:
             break
         if issue.get("locked") or exemption(issue, lifecycle):
             continue
-        lines = isolate(
-            f"#{issue['number']}",
-            partial(lock_issue, github, issue, lifecycle, reader),
+        name = f"#{issue['number']}"
+        decision = decided(
+            isolate, name, partial(lockable, github, issue, lifecycle, reader)
         )
-        locked += bool(lines)
-        done += lines
-    return done
+        if decision is not None:
+            entries.append((name, decision))
+    return written(github, reader, isolate, entries)
 
 
 def lock_issue(
@@ -861,7 +1058,18 @@ def lock_issue(
     reader: TextReader = CLEANED_READER,
 ) -> list[str]:
     """Lock an issue closed long ago as resolved, with one line that points to a new
-    issue.
+    issue (lockable)."""
+    decision = lockable(github, issue, lifecycle, reader)
+    return [] if decision is None else decision.write()
+
+
+def lockable(
+    github: GitHub,
+    issue: dict[str, Any],
+    lifecycle: Lifecycle,
+    reader: TextReader = CLEANED_READER,
+) -> Decided | None:
+    """Whether to lock an issue closed long ago, and the writes that lock it.
 
     The line comes once, also when GitHub failed the lock after it. An issue that
     someone unlocked stays unlocked: they want its conversation to go on. So does
@@ -871,15 +1079,20 @@ def lock_issue(
     """
     number = issue["number"]
     if any(event["event"] == "unlocked" for event in github.events(number)):
-        return []
+        return None
     comments = github.comments(number)
     if awaits_reopening(issue, comments):
-        return []
-    if not any(kind_of(comment) == "locked" for comment in comments):
-        language = issue_language(issue, comments, reader, github)
-        github.comment(number, render_locked(language, lifecycle))
-    github.lock(number)
-    return [
-        f"#{number}: locked, closed for more than "
-        f"{lifecycle.lock_closed_after_days} days."
-    ]
+        return None
+    posted = any(kind_of(comment) == "locked" for comment in comments)
+
+    def lock() -> list[str]:
+        if not posted:
+            language = issue_language(issue, comments, reader, github)
+            github.comment(number, render_locked(language, lifecycle))
+        github.lock(number)
+        return [
+            f"#{number}: locked, closed for more than "
+            f"{lifecycle.lock_closed_after_days} days."
+        ]
+
+    return Decided([] if posted else language_texts(reader, issue, comments), lock)
