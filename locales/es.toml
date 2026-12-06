@@ -151,6 +151,7 @@ reminder = """\
   un 👍 en #{number} muestra que hay más personas afectadas. Si ha sido un error, \
   escribe un comentario y los mantenedores la volverán a abrir."""
 "let-in" = "Gracias, @{author}: la IA ya puede leer este issue, como pediste, y su análisis llegará a continuación. Puedes pedirlo una vez por issue."
+unread = "Gracias, @{author}. No se pudo leer la página de GitHub de este issue, así que la IA se mantiene al margen, como si hubieras marcado la casilla que la deja fuera. Para dejarla entrar, comenta `/assistant again`."
 reopened = """\
   ¡Gracias por tu respuesta, @{author}! He vuelto a abrir la incidencia; los \
   mantenedores la revisarán de nuevo."""

@@ -757,6 +757,13 @@ KINDS = {
         "Reopened by an answer",
         "An answer of the reporter reopens an issue that closed for want of one.",
     ),
+    "unread": (
+        "Kept out of a page that couldn't be read",
+        "When GitHub's rendering of a new issue can't be read, on the reading "
+        "`rendered`, the assistant can't tell whether its page shows the box of the "
+        "form ticked, so it keeps the AI out as if it did, mutes the issue and tells "
+        "the reporter. Their `/assistant again` lets the AI in.",
+    ),
     "let-in": (
         "The AI let in after the box",
         "A reporter who kept the AI out with the box of the form, and writes "
@@ -1041,6 +1048,7 @@ def comments(ia: ModuleType, config: Any, language: str) -> dict[str, str]:
         "reminder": reminder(ia, language),
         "closed-unanswered": ia.render_closed_unanswered(REPORTER, language),
         "reopened": ia.render_reopened(REPORTER, language),
+        "unread": ia.render_unread(REPORTER, language),
         "let-in": ia.render_let_in(
             REPORTER, language, datetime(2026, 11, 1, tzinfo=UTC)
         ),

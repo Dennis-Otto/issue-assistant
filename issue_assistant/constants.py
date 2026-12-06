@@ -118,6 +118,10 @@ DIGEST = "digest"
 # The marker of the comment with which a reporter's /assistant again ends the mute of
 # the box of the form on an issue without an analysis.
 LET_IN = "let-in"
+# The marker of the comment with which the assistant keeps out of a new issue whose
+# rendering it couldn't read, as if its box were ticked; the reporter's /assistant
+# again ends that mute.
+UNREAD_PAGE = "unread"
 
 # The reactions on a command: handled, or refused with the reason in the run.
 HANDLED = "eyes"

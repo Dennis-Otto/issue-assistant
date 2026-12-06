@@ -10,7 +10,7 @@ from datetime import datetime
 from typing import Any
 
 from .cleaning import code_span, notice_link, one_line, sanitize
-from .constants import ACTION, ENHANCEMENT, LET_IN
+from .constants import ACTION, ENHANCEMENT, LET_IN, UNREAD_PAGE
 from .engines import DEFAULT_ENGINE, ENGINES
 from .issues import render_marker
 from .languages import format_date, say, texts
@@ -458,6 +458,14 @@ def render_let_in(author: str, language: str, at: datetime) -> str:
     as the marker of the analysis does for any other new analysis."""
     mark = render_marker(LET_IN, again=1, runs=int(at.timestamp()))
     return f"{mark}\n{say(language, 'let-in', author=author)}\n"
+
+
+def render_unread(author: str, language: str) -> str:
+    """The note that the assistant keeps out of the issue as if its box were ticked,
+    since GitHub's rendering of its text couldn't be read, and that the reporter's
+    /assistant again lets it in; its marker tells muted_by_reporter that the reporter
+    may end that mute."""
+    return f"{render_marker(UNREAD_PAGE)}\n{say(language, 'unread', author=author)}\n"
 
 
 def render_reopened(author: str, language: str) -> str:

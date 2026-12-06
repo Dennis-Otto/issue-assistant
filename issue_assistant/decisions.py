@@ -1,38 +1,50 @@
 """What the assistant decides by itself from the texts of an issue, as GitHub shows
-them: the area label of a form with its owners, and the language of its comments.
+them: the area label of a form with its owners, the language of its comments, and
+the box of the opt-out, with which its reporter keeps the AI out.
 
 On the reading `rendered`, each reads the converter's Markdown of GitHub's rendering
 of its texts, which a `TextReader` of its command reads once, by number, as the AI
 reads them; a text left out decides nothing, and nothing falls back to its cleaned
-source, since anyone can write a text too large to render. On `cleaned`, each reads
-the source cleaned by `as_shown`, as before. The denial of a fix in the description
+source, since anyone can write a text too large to render. The box reads the page
+of the rendering (shown_box), and a text left out counts as the box ticked, on the
+safe side. On `cleaned`, each reads the source cleaned by `as_shown`, as before. The denial of a fix in the description
 of a merged pull request reads the same way, in the sweep (`description_denies`).
 """
 
 from __future__ import annotations
 
+import re
+import unicodedata
 from collections import Counter
+from functools import lru_cache
 from typing import Any
 
+from .constants import MUTED
 from .github import GitHub
 from .issues import (
     Visible,
     as_shown,
+    box_ticked,
     collapsed,
     form_fields,
     marker,
+    offers_box,
     text_of,
 )
 from .languages import ANSWER_LANGUAGES, detect_language
-from .reading import LeftOut, Read, TextReader, issue_texts
+from .page import BOX, ShownPage
+from .patterns import INVISIBLE
+from .reading import LeftOut, Read, TextReader, issue_texts, other_texts
 from .renderings import Text
-from .settings import Config
+from .settings import Config, label_names
 from .values import command, login
 
 # The comments among which the language looks for the reporter's on the reading
 # `rendered`: their ids and cursors fit on one page, so that their renderings take
 # one request, or two when the reporter's comments don't stand together.
 LANGUAGE_COMMENTS = 99
+# A piece of the words of a page: letters and digits between all else.
+PIECE = re.compile(r"[^\W_]+")
 
 
 def shown_by(read: Read, source: str) -> str | LeftOut:
@@ -173,3 +185,133 @@ def issue_language(
             + ".",
         )
     return detect_language(" ".join(texts))
+
+
+def fold(text: str) -> str:
+    """The text as the box compares it: without invisible characters, accents and
+    other combining marks, in compatibility forms (NFKD) and without case."""
+    if text.isascii():
+        return text.casefold()
+    text = unicodedata.normalize("NFKD", INVISIBLE.sub("", text))
+    return "".join(c for c in text if not unicodedata.combining(c)).casefold()
+
+
+def pieces(text: str) -> str:
+    """The pieces of letters and digits of the text, folded, each between NUL."""
+    return "\0" + "\0".join(PIECE.findall(fold(text))) + "\0"
+
+
+@lru_cache(maxsize=64)
+def phrase(words: str) -> re.Pattern[str] | None:
+    """What finds the letters of `words` in the pieces of a text: one after the
+    other, from the start of a piece to the end of one, with any boundary of pieces
+    between them, so that `assis` and `tant` on two rows, `A.I.` and `réad` hold
+    their words, while `nonautomated` holds no `automated`; None for words without
+    a letter."""
+    letters = "".join(PIECE.findall(fold(words)))
+    if not letters:
+        return None
+    return re.compile("\0" + "\0?".join(map(re.escape, letters)) + "\0")
+
+
+def shown_box(
+    page: ShownPage, field: str, options: tuple[str, ...]
+) -> tuple[bool, bool]:
+    """Whether the page offers the box of the opt-out, and whether it shows it ticked.
+
+    A box of the option holds the letters of one of the `options` in its words
+    (phrase). The field starts at a block whose words hold the name of the field, and
+    reaches down to the next heading of the third level that doesn't; a name without
+    a letter counts only as such a heading. A ticked box of the option anywhere, or
+    any ticked box in the field, ticks it; a box of the option or the field, ticked
+    or not, offers it. A box that the converter couldn't read counts as a box of the
+    option, and a box never names the field."""
+    name = phrase(field)
+    wanted = [found for found in map(phrase, options) if found is not None]
+    bare = " ".join(field.split())
+    named = ticked = inside = False
+    for block in page:
+        if block.kind == BOX:
+            text = pieces(block.words)
+            option = block.unread or any(found.search(text) for found in wanted)
+            named = named or option
+            ticked = ticked or bool(block.ticked and (inside or option))
+        elif (
+            name.search(pieces(block.words))
+            if name is not None
+            else block.tag == "h3" and block.words == bare
+        ):
+            named = inside = True
+        elif block.tag == "h3":
+            inside = False
+    return named, ticked
+
+
+def box_of(
+    issue: dict[str, Any],
+    config: Config,
+    reader: TextReader | None = None,
+    repository: str = "",
+    offers: bool = False,
+) -> bool | LeftOut:
+    """Whether the text of the issue has the box of the opt-out ticked, or with
+    `offers` whether it offers it: on `rendered`, as GitHub's rendering of the text
+    that `reader` holds shows it (shown_box), or the text left out; on `cleaned`,
+    and for a text that is never asked for, such as an empty one, from its source
+    (box_ticked, offers_box)."""
+    page = (
+        None if reader is None or not reader.renders else reader.page(issue, repository)
+    )
+    if page is None:
+        return (offers_box if offers else box_ticked)(text_of(issue), config)
+    if isinstance(page, LeftOut):
+        return page
+    return shown_box(page, config.opt_out_field, config.opt_out_options)[not offers]
+
+
+def ticked_box(
+    issue: dict[str, Any],
+    config: Config,
+    reader: TextReader | None = None,
+    repository: str = "",
+) -> bool:
+    """Whether the box of the opt-out is ticked (box_of); a text left out counts as
+    ticked."""
+    found = box_of(issue, config, reader, repository)
+    return isinstance(found, LeftOut) or found
+
+
+def offered_box(
+    issue: dict[str, Any], config: Config, reader: TextReader | None = None
+) -> bool:
+    """Whether the text offers the box of the opt-out (box_of); a text left out
+    counts as offering it."""
+    found = box_of(issue, config, reader, offers=True)
+    return isinstance(found, LeftOut) or found
+
+
+def opted_out(
+    issue: dict[str, Any],
+    config: Config,
+    reader: TextReader | None = None,
+    repository: str = "",
+) -> bool:
+    """Whether the AI stays out of the issue at its reporter's wish, also when it
+    reads for another issue: the issue is still muted and the box ticked (ticked_box),
+    on `rendered` as the rendering that `reader` holds shows it. Both ways back remove
+    the label: the reporter's /assistant again and a maintainer's /assistant
+    unmute."""
+    return MUTED in label_names(issue) and ticked_box(issue, config, reader, repository)
+
+
+def read_box(
+    github: GitHub,
+    reader: TextReader,
+    issue: dict[str, Any],
+    comments: list[dict[str, Any]],
+) -> None:
+    """Ask for the rendering of the issue for its box, in one request with the texts
+    that issue_language reads, so that the language finds them held; nothing on
+    `cleaned`."""
+    texts = language_texts(reader, issue, comments)
+    reader.read(github, texts or other_texts(reader.repository, [issue]))

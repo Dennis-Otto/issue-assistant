@@ -38,6 +38,7 @@ from .converter import (
 from .errors import AssistantError
 from .github import GitHub
 from .issues import collapsed
+from .page import ShownPage, converted_page
 from .renderings import (
     ANSWER,
     CHANGED,
@@ -273,6 +274,8 @@ class TextReader:
     renderings: Renderings | None = None
     converted: dict[tuple[RenderingKey, bool], Converted] = field(default_factory=dict)
     taken: TakenOut = field(default_factory=TakenOut)
+    # The page of each text that a decision read, which the box of the opt-out reads.
+    pages: dict[RenderingKey, ShownPage] = field(default_factory=dict)
 
     @property
     def renders(self) -> bool:
@@ -329,14 +332,19 @@ class TextReader:
         """The converter's reading of the rendering of a text, once for each key, so
         that its Markdown and its links come from one conversion; a LeftOut for a
         text that was asked for and has no rendering; None for its cleaned source.
-        With `notes` False, as `as_shown` reads, each note is a space."""
+        With `notes` False, as `as_shown` reads, each note is a space, and the page of
+        the text is recorded from the same parse, for the box of the opt-out."""
         renderings = self.renderings
         html = renderings.html.get(key) if renderings else None
         if html is None:
             reason = renderings.reasons.get(key) if renderings else None
             return None if reason is None else LeftOut(reason)
         if (key, notes) not in self.converted:
-            converted = markdown_of(canonical_pictures(html), source, notes)
+            html = canonical_pictures(html)
+            if notes:
+                converted = markdown_of(html, source)
+            else:
+                converted, self.pages[key] = converted_page(html, source, notes)
             self.converted[(key, notes)] = converted
             # With and without its notes, a text takes out the same: it counts once.
             if (key, not notes) not in self.converted:
@@ -347,6 +355,15 @@ class TextReader:
         """The converter's Markdown of the rendering of a text (conversion)."""
         converted = self.conversion(key, source, notes)
         return converted.text if isinstance(converted, Converted) else converted
+
+    def page(
+        self, item: dict[str, Any], repository: str = ""
+    ) -> ShownPage | LeftOut | None:
+        """The boxes and blocks of the page of the issue `item` of this repository, or
+        of the related `repository` (record_page), as `conversion` gives it."""
+        key = (repository or self.repository, ISSUE, item["number"], "")
+        converted = self.conversion(key, body_of(item), notes=False)
+        return self.pages[key] if isinstance(converted, Converted) else converted
 
     def shown(self, item: dict[str, Any], number: int = 0) -> Shown:
         """What the rendering of the issue `item`, or with `number` of its comment

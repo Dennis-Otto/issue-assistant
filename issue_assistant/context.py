@@ -15,6 +15,7 @@ from .answer import schema_json
 from .attachments import keep_shown, render_attachments
 from .cleaning import one_line, shown_references
 from .constants import BOT, DISCUSSION_MODES, MAX_TEXT, MODES
+from .decisions import opted_out
 from .engines import ENGINES, IN_PROMPT, STRICT, Engine, engine_named
 from .errors import AssistantError, GitHubError
 from .github import GitHub
@@ -28,7 +29,6 @@ from .issues import (
     is_maintainer,
     judged_comment,
     marker,
-    opted_out,
     text_of,
 )
 from .languages import COMMON_WORDS, LOCALES
@@ -373,7 +373,7 @@ def related_issues(
     """The other issues that the engine reads, the newest first: every open one, the
     max_issues closed ones that changed last and, for a first analysis, those that a
     search for its words finds among the older ones; none whose reporter keeps the AI
-    out of it."""
+    out of it, on `rendered` once the renderings of all are read (kept_in)."""
     found = {
         item["number"]: item
         for item in github.recent_issues(limit(config, "max_issues"))
@@ -391,7 +391,8 @@ def related_issues(
     return [
         found[number]
         for number in sorted(found, reverse=True)
-        if not is_digest(found[number]) and not opted_out(found[number], config)
+        if not is_digest(found[number])
+        and (reader.renders or not opted_out(found[number], config))
     ]
 
 
@@ -765,6 +766,7 @@ def write_issue_files(
                 for text in other_texts(repository, [item])
             ],
         )
+        others, found = kept_in(config, reader, others, found)
         if mode == "triage":
             # After the renderings of the issue and its window, whose forms the
             # corrections read without a request of their own.
@@ -890,6 +892,28 @@ def shown_answer(discussion: dict[str, Any], visible: Visible) -> str:
     return str(answer.get("body") or "")
 
 
+def kept_in(
+    config: Config,
+    reader: TextReader,
+    others: list[dict[str, Any]],
+    found: list[tuple[str, dict[str, Any]]] | None,
+) -> tuple[list[dict[str, Any]], list[tuple[str, dict[str, Any]]] | None]:
+    """The other issues and those of the related repositories without each whose
+    reporter keeps the AI out of it, on `rendered` as the renderings that `reader`
+    read with the others show its box (opted_out); on `cleaned`, related_issues and
+    sibling_issues left those out already."""
+    if not reader.renders:
+        return others, found
+    others = [item for item in others if not opted_out(item, config, reader)]
+    if found is not None:
+        found = [
+            (repository, item)
+            for repository, item in found
+            if not opted_out(item, config, reader, repository)
+        ]
+    return others, found
+
+
 def sibling_issues(
     github: GitHub,
     issue: dict[str, Any],
@@ -902,7 +926,8 @@ def sibling_issues(
 
     Only public repositories count, as GitHub.sibling says. The search adds to the
     context, as the one for older issues does, so a repository that GitHub fails to
-    search is a warning.
+    search is a warning. None of the issues is one whose reporter keeps the AI out
+    of it, on `rendered` once the renderings of all are read (kept_in).
     """
     names = siblings(config)
     if not names:
@@ -922,7 +947,8 @@ def sibling_issues(
             found += [
                 (repository, item)
                 for item in other.search_issues(terms)
-                if not is_digest(item) and not opted_out(item, config)
+                if not is_digest(item)
+                and (reader.renders or not opted_out(item, config))
             ]
         except GitHubError as error:
             command("warning", f"The search in {repository} failed: {error}")

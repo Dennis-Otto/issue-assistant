@@ -41,6 +41,7 @@ from support import (
     GROWTH,
     HOPELESS,
     NOW,
+    OPT_OUT_RENDERED,
     REF,
     REPOSITORY,
     WEB,
@@ -5177,7 +5178,8 @@ def test_the_event_command_reads_the_words_of_the_box_from_the_forms(
         assistant.TEMPLATES / assistant.FORM_STARTERS["bug"], forms / "bug_report.yml"
     )
     case = next(case for case in OPT_OUT_BOXES if case["id"] == "v11")
-    issue = make_issue(labels=("bug",), body=case["text"])
+    # On the reading rendered, the default, as GitHub's HTML of the text shows it.
+    issue = make_issue(labels=("bug",), body=case["text"], body_html=case["html"])
     payload = tmp_path / "event.json"
     payload.write_text(json.dumps(event("opened", issue)), encoding="utf-8")
     github = FakeGitHub(config, issue)
@@ -5193,6 +5195,172 @@ def test_the_event_command_reads_the_words_of_the_box_from_the_forms(
     assert code == 0
     assert "mode=triage" not in outputs
     assert "assistant-muted" in github.labels_of(12)
+
+
+# The box of the opt-out on the reading rendered reads the page of GitHub's HTML of
+# its text (record_page, shown_box): each text of the three fixtures as the page shows
+# it. A ticked box whose words are close to the option's keeps the AI out on the safe
+# side, as on the reading cleaned.
+SAFE_SIDE = dict.fromkeys(
+    ["o08", "o09", "o10", "o11", "F2", "F4", "w58", "w59"],
+    "a ticked box whose words are close to the option's",
+)
+OPT_OUT_PAGES = [
+    *(("boxes", case) for case in OPT_OUT_BOXES),
+    *(("words", case) for case in OPT_OUT_WORDS),
+    *(("rendered", case) for case in OPT_OUT_RENDERED),
+]
+# A box ticked on the page, in GitHub's HTML, with the words of its item.
+CHECKED = re.compile(r'<input type="checkbox"[^>]*checked[^>]*>(.*?)</li>', re.DOTALL)
+
+
+def page_shows_ticked(fixture, case):
+    """Whether the page of a case shows the box of the field ticked."""
+    if fixture == "boxes":
+        return "ticked" in case["page"].split("/")
+    if fixture == "words":
+        return shown_ticked(case["html"], case)
+    return case["page"] == "ticked"
+
+
+def rendered_box(config, case):
+    """Whether the page of a case offers the box, and shows it ticked, as the reading
+    rendered reads it: from one parse of GitHub's HTML of the text."""
+    _, page = assistant.converted_page(case["html"], case["text"], notes=False)
+    return assistant.shown_box(page, config.opt_out_field, config.opt_out_options)
+
+
+@pytest.mark.parametrize(
+    ("fixture", "case"),
+    OPT_OUT_PAGES,
+    ids=[f"{fixture}-{case['id']}" for fixture, case in OPT_OUT_PAGES],
+)
+def test_the_box_of_the_page_is_read_from_github_s_html(config, fixture, case):
+    config = with_starter_forms(config)
+    shown = page_shows_ticked(fixture, case)
+    assert not (shown and case["id"] in SAFE_SIDE)
+    offered, ticked = rendered_box(config, case)
+    assert ticked == (shown or case["id"] in SAFE_SIDE)
+    assert offered or not ticked
+
+
+def test_the_rendering_keeps_out_every_ticked_box_that_the_source_kept_out(config):
+    """Each page with a ticked box besides the checklist of the form that the source
+    reading keeps out, the rendered one keeps out too."""
+    config = with_starter_forms(config)
+    counted = 0
+    for _, case in OPT_OUT_PAGES:
+        other = [
+            words
+            for words in CHECKED.findall(case["html"])
+            if "I searched" not in words and "I removed" not in words
+        ]
+        if other and assistant.box_ticked(case["text"], config):
+            counted += 1
+            assert rendered_box(config, case)[1], case["id"]
+    assert counted == 161
+
+
+@pytest.mark.parametrize(
+    ("fixture", "case"),
+    OPT_OUT_PAGES,
+    ids=[f"{fixture}-{case['id']}" for fixture, case in OPT_OUT_PAGES],
+)
+def test_on_cleaned_the_box_reads_the_source_as_before(config, fixture, case):
+    """The reading cleaned reads the box from the source, whatever the rendering
+    shows, and asks for no rendering."""
+    config = with_starter_forms(config)
+    issue = make_issue(body=case["text"], body_html=case["html"], labels=())
+    github = FakeGitHub(config, issue)
+    reader = assistant.TextReader(REPOSITORY, assistant.READING_CLEANED)
+    plan = assistant.handle_event(
+        github, "issues", event("opened", issue), config, reader=reader
+    )
+    kept_out = assistant.box_ticked(case["text"], config)
+    assert (plan.mode == "none") == kept_out
+    assert ("assistant-muted" in github.labels_of(12)) == kept_out
+    assert not github.rendering.requests
+
+
+BOX_HTML = (
+    '<input type="checkbox" id="" disabled="" class="task-list-item-checkbox" '
+    'aria-label="Completed task" checked="">'
+)
+EMPTY_BOX_HTML = BOX_HTML.replace(' checked=""', "")
+
+
+def page_record(html):
+    """The boxes and blocks of the page of the HTML, each with the pieces of its
+    words as the box compares them."""
+    return [
+        (block.kind, block.tag, block.ticked, assistant.pieces(block.words)[1:-1])
+        for block in assistant.record_page(assistant.tree_of(html))
+    ]
+
+
+def test_the_converter_records_the_boxes_and_blocks_of_the_page():
+    footnote = (
+        '<sup><a href="#user-content-fn-1" id="user-content-fnref-1" '
+        'data-footnote-ref="" aria-describedby="footnote-label">1</a></sup>'
+    )
+    html = (
+        "<h3>Automated<br>analysis</h3>"
+        f'<p>Do{footnote}n\'t <img src="https://example.com/a.png" alt="AI"> '
+        '<math-renderer class="js-inline-math">$\\text{as}$</math-renderer>sis'
+        "\u200btant re\u200dad th\u00adis</p>"
+        f'<ul class="contains-task-list"><li class="task-list-item">{BOX_HTML} One '
+        '<a href="https://example.com/x">link</a><ul><li>nested words</li>'
+        f'<li class="task-list-item">{EMPTY_BOX_HTML} own box</li></ul></li></ul>'
+        f"<ul><li>{BOX_HTML} plain item</li></ul>"
+        f"<table><tbody><tr><td>cell<ul><li>{BOX_HTML} in a cell</li></ul></td></tr>"
+        "</tbody></table>"
+    )
+    assert page_record(html) == [
+        ("block", "h3", None, "automated\0analysis"),
+        ("block", "p", None, "don\0t\0ai\0text\0as\0sistant\0read\0this"),
+        ("box", "li", True, "one\0link\0nested\0words"),
+        ("box", "li", False, "own\0box"),
+        ("box", "li", True, "plain\0item"),
+        ("block", "td", None, "cell"),
+        ("box", "li", True, "in\0a\0cell"),
+    ]
+    # The record goes on past the cut of the Markdown.
+    late = f"<p>{'x ' * assistant.LONGEST}</p><ul><li>{BOX_HTML} late</li></ul>"
+    assert page_record(late)[-1] == ("box", "li", True, "late")
+    # A box inside an element that the converter doesn't enter counts as unread.
+    for html in [
+        f"<foo><ul><li>{BOX_HTML} unknown</li></ul></foo>",
+        "<div>" * 130 + f"<ul><li>{BOX_HTML} deep</li></ul>" + "</div>" * 130,
+        f'<math-renderer class="js-inline-math"><b>{BOX_HTML}</b></math-renderer>',
+    ]:
+        (unread,) = assistant.record_page(assistant.tree_of(html))
+        assert unread == ("box", "input", True, "", True)
+        assert assistant.shown_box((unread,), "Automated analysis", ()) == (True, True)
+    # A box that is no first content of its item is no box.
+    assert page_record(
+        f"<ul><li>text {BOX_HTML}</li><li><p>x</p>{BOX_HTML}</li></ul>"
+    ) == [("block", "p", None, "x")]
+
+
+def test_the_words_of_the_box_hold_the_letters_of_an_option_over_whole_pieces():
+    def holds(text, words):
+        return assistant.phrase(words).search(assistant.pieces(text)) is not None
+
+    for text in [
+        "Don't let the AI assistant read this issue.",
+        "DON'T let the A.I. assis tant réad this issue",
+        "Do\u0301n't let the \u00c4I assistant read this issue.",
+    ]:
+        assert holds(text, OPTION), text
+    assert not holds("Don't let the AI assistant read this issues.", OPTION)
+    assert not holds("nonautomated analysis", "Automated analysis")
+    assert assistant.phrase("!?") is None
+    # A field whose name has no letter is named only by a heading of the third level.
+    for tag, named in [("h3", True), ("h2", False)]:
+        page = assistant.record_page(
+            assistant.tree_of(f"<{tag}>?!  ?</{tag}><ul><li>{BOX_HTML} x</li></ul>")
+        )
+        assert assistant.shown_box(page, "?! ?", ()) == (named, named)
 
 
 def test_a_ticked_box_is_a_list_item_with_an_x_in_brackets():

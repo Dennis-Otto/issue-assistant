@@ -22,7 +22,9 @@ import yaml
 import issue_assistant as assistant
 from support import (
     BOX_TICKED,
+    BOX_TICKED_HTML,
     BUG_BODY,
+    OPT_OUT_RENDERED,
     REPOSITORY,
     SHAPES,
     FakeGitHub,
@@ -420,6 +422,29 @@ def test_an_issue_whose_reporter_keeps_the_ai_out_is_no_sample(config):
     github.event_store = {30: [labeled("bug", 7)]}
     (sample,), _ = assistant.choose_samples(github, config, 1)
     assert sample.issue["number"] == 30
+
+
+@pytest.mark.parametrize(
+    "reading", [assistant.READING_RENDERED, assistant.READING_CLEANED]
+)
+def test_evaluate_leaves_out_a_sample_whose_page_shows_the_box_ticked(config, reading):
+    """On `rendered`, the box of a muted issue follows GitHub's rendering of its text,
+    one request for each; an issue that isn't muted needs none."""
+    pages = {case["id"]: case for case in OPT_OUT_RENDERED}
+    muted = ("bug", "assistant-muted")
+    github = FakeGitHub(
+        config,
+        # The source without the box ticked and its page with it, and the reverse.
+        closed(30, 8, muted, body=pages["x01"]["text"], body_html=pages["x01"]["html"]),
+        closed(29, 9, muted, body=pages["x02"]["text"], body_html=pages["x02"]["html"]),
+        closed(28, 10),
+    )
+    github.event_store = {number: [labeled("bug", 7)] for number in (28, 29, 30)}
+    samples, left_out = assistant.choose_samples(github, config, 3, reading)
+    rendered = reading == assistant.READING_RENDERED
+    assert [sample.number for sample in samples] == [29 if rendered else 30, 28]
+    assert left_out == {"kept out": 1}
+    assert len(github.rendering.requests) == 2 * rendered
 
 
 def test_the_labels_then_undo_each_change_after_the_moment():
@@ -2226,7 +2251,13 @@ def test_the_evaluate_command_without_an_issue_to_replay_ends_with_a_notice(
         closed(25, 3),
         closed(24, 4, labels=("needs-info",)),
         closed(23, 5, labels=("enhancement",)),
-        closed(22, 6, labels=("bug", "assistant-muted"), body=BOX_TICKED),
+        closed(
+            22,
+            6,
+            labels=("bug", "assistant-muted"),
+            body=BOX_TICKED,
+            body_html=BOX_TICKED_HTML,
+        ),
         closed(21, 8, labels=("bug",)),
     )
     github.comment_store = {25: [make_comment(1, "bot", f"{MARKED}\nAn analysis", 2.9)]}

@@ -146,6 +146,7 @@ reminder = """\
   proszę tam; 👍 przy #{number} pokazuje, że problem dotyczy większej liczby osób. \
   Jeśli to pomyłka, napisz komentarz, a opiekunowie otworzą je ponownie."""
 "let-in" = "Dziękuję, @{author}: AI może teraz przeczytać to zgłoszenie, tak jak prosisz, a jej analiza pojawi się wkrótce. O to można poprosić raz na zgłoszenie."
+unread = "Dziękuję, @{author}. Nie udało się odczytać strony GitHuba z tym zgłoszeniem, więc AI trzyma się z daleka, tak jakby zaznaczono pole, które ją wyłącza. Aby ją wpuścić, napisz w komentarzu `/assistant again`."
 reopened = """\
   Dzięki za odpowiedź, @{author}! Zgłoszenie zostało ponownie otwarte; opiekunowie \
   przyjrzą się mu jeszcze raz."""

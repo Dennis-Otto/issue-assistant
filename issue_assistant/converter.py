@@ -1488,12 +1488,12 @@ def spanned(table: TableRows, column: int) -> None:
         del table.spans[column]
 
 
-def markdown_of(html: str, source: str, notes: bool = True) -> Converted:
-    """The Markdown that the AI reads of a text, made from GitHub's HTML of it, by
-    the closed list of this module; `source` is the text as written, which the rules
-    of references and addresses read. With `notes` False, each note is a single
-    space, as `as_shown` reads it, so that the decisions can read the same call."""
+def markdown_of(html: str | HtmlElement, source: str, notes: bool = True) -> Converted:
+    """The Markdown that the AI reads of a text, made from GitHub's HTML of it, or its
+    tree, which page.py reads too, by the closed list of this module; `source` is the
+    text as written, which the rules of references and addresses read. With `notes`
+    False, each note is a space, as `as_shown` reads it, for the decisions."""
     walk = HtmlWalk(source or "", notes)
-    walk.run(tree_of(html or ""))
+    walk.run(html if isinstance(html, HtmlElement) else tree_of(html or ""))
     text = walk.out.markdown()
     return Converted(text, tuple(walk.addresses), walk.counts, tuple(walk.out.shown))
