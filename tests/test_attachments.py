@@ -1711,3 +1711,264 @@ def test_attachments_follow_the_text_of_the_context_step(config, root, capsys):
         "named as not downloaded for this run, and 1 downloaded that the texts for the "
         "AI don't show.\n"
     )
+
+
+# The decisions of the readers of the attachments at their edges (#636)
+
+L1 = f"{F1}/log.txt"
+# How GitHub reads the destination of a link, as the reading of each address
+# decides it: a destination that it reads counts, and a suffix of `)x` after it
+# would make the bare address another one.
+ADDRESS_EDGES = {
+    # Blanks and one line break, also with the marks of quotes, may come after
+    # the `](` of a link: the destination counts.
+    **{
+        f"a destination after {name}": (f"[log]({gap}{L1})x", [L1])
+        for name, gap in (
+            ("a blank", " "),
+            ("a tab", "\t"),
+            ("a line break", "\n"),
+            ("a CRLF", "\r\n"),
+            ("a CR", "\r"),
+            ("blanks around a line break", " \n "),
+            ("a line break and a quote mark", "\n> "),
+            ("a CRLF and a quote mark", "\r\n> "),
+            ("a line break and two quote marks", "\n>> "),
+            ("a line break and a blank before a quote mark", "\n > "),
+        )
+    },
+    "a pointed destination after a line break": (f"[log](\n<{L1}>)x", [L1]),
+    "a pointed destination after a CRLF": (f"[log](\r\n<{L1}>)x", [L1]),
+    "a destination in a quote after a line break": (f"> [log](\n{L1})x", [L1]),
+    "a destination in a quote after a CRLF": (f"> [log](\r\n{L1})x", [L1]),
+    # A second line break, or a quote mark on the row of the `](`, ends the link:
+    # the address after it is bare, and runs on to the `x`.
+    "a destination after a blank row": (f"[log](\n\n{L1})x", []),
+    "a destination after an LF and a CR": (f"[log](\n\r{L1})x", []),
+    "a quote mark on the row of the link": (f"[log](> {L1})x", []),
+    # The destination of a link closes no bracket, wherever it ends: the address
+    # after the link is bare and counts.
+    **{
+        f"a bracket in a destination after {name}": (f"[a]({gap}x[y{end}) {L1}", [L1])
+        for name, gap, end in (
+            ("a line break", "\n", ""),
+            ("a CRLF", "\r\n", ""),
+            ("a CR", "\r", ""),
+            ("blanks", " ", " "),
+            ("a line break before its end", "", " \n"),
+            ("a CRLF before its end", "", "\r\n"),
+            ("a line break and a quote mark", "\n> ", ""),
+            ("blanks, a line break and a quote mark", " \n> ", " "),
+        )
+    },
+    "a bracket in a destination in a quote": (f"> [a](\n> x[y) {L1}", [L1]),
+    "a bracket in a pointed destination": (f"[a](<x[y>) {L1}", [L1]),
+    "a bracket in a pointed destination before a blank": (f"[a](<x[y> ) {L1}", [L1]),
+    # Where no link follows the `](`, its `[` stays open: GitHub's autolink links
+    # nothing while a bracket is open.
+    "a pointed destination without its end": (f"[a](<x[y) {L1}", []),
+    "a pointed destination followed by text": (f"[a](<x[y>x) {L1}", []),
+    "a destination followed by a word": (f"[a](x[y z) {L1}", []),
+    "an open bracket after a link": (f"[a](x) [b {L1}", []),
+    "a link that its text does not end": (f"[a]\n({L1})x", []),
+    "a blank between the text and the destination": (f"[a] ({L1})x", []),
+    "a second destination": (f"[a](x)({L1})x", []),
+    # An image or a link closes its brackets, and the address after it is bare.
+    "an address after brackets of an image": (f"![a](x[y) {L1}", [L1]),
+    "an address after a link and closed brackets": (f"[a](x[y) [b] {L1}", [L1]),
+    "an address after a link with no text": (f"[](x) {L1}", [L1]),
+    # An entity of one letter goes from the end of a bare address too.
+    "an entity of one letter": (f"See {L1}&a;", [L1]),
+    # An address with an invisible character before its scheme, in the same word,
+    # is none; one after a blank is apart from it.
+    "an invisible character before the scheme": (f"See x\u200b{L1}", []),
+    "an invisible character in a destination": (f"[a](x\u200b{L1})", []),
+    "an invisible character after a parenthesis": (f"See (\u200b{L1})", []),
+    "an invisible character apart": (f"See \u200b {L1}", [L1]),
+    "an address before two that hold an invisible character": (
+        f"{F1}/one.txt x\u200b{F1}/two.txt y\u200b{F1}/three.txt",
+        [f"{F1}/one.txt"],
+    ),
+    "an invisible character after a link that holds two schemes": (
+        f"x https://a.example/https://b y {F1}/lo\u200bg.txt",
+        [],
+    ),
+    "an invisible character and a letter before the scheme": (
+        f"See \u200bx{L1}",
+        [],
+    ),
+    # A link in the text of a link counts, also after an escaped `!`, which makes
+    # no image of the brackets after it.
+    "a link in brackets in the text of a link": (
+        f"[[a]({L1})](https://example.com/)",
+        [L1],
+    ),
+    "a link in the text of a link after an escaped !": (
+        f"\\![a [b]({L1})](https://example.com/)",
+        [L1],
+    ),
+    # A tag in the description of an image shows nothing, also one whose address
+    # is written with a reference; alone, it shows its picture.
+    "a tag written with a reference in a description": (
+        f'![<img src="https&#58;//{IMAGE[8:]}">](https://example.com/p.png)',
+        [],
+    ),
+    "a tag written with a reference": (f'<img src="https&#58;//{IMAGE[8:]}">', [IMAGE]),
+}
+
+
+@pytest.mark.parametrize(("text", "counted"), ADDRESS_EDGES.values(), ids=ADDRESS_EDGES)
+def test_an_address_at_the_edge_of_a_link_counts_as_github_reads_it(text, counted):
+    assert [item[0] for item in found(text)] == counted
+
+
+def test_code_shows_each_of_its_addresses_in_their_order():
+    assert attachments.code_addresses("https://a x https://b y https://c") == [
+        ("https://a", False),
+        ("https://b", False),
+        ("https://c", False),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("text", "position", "escaped"),
+    [
+        ("\\x", 1, True),
+        ("\\" * 2 + "x", 2, False),
+        ("\\" * 3 + "x", 3, True),
+        ("\\" * 4 + "x", 4, False),
+        ("a\\x", 2, True),
+        ("x", 0, False),
+    ],
+)
+def test_a_position_is_escaped_after_an_odd_number_of_backslashes(
+    text, position, escaped
+):
+    assert attachments.escaped_at(text, position) is escaped
+
+
+def test_a_download_of_the_most_bytes_exactly_has_nothing_more(opener):
+    opener({LOG: b"abcd"})
+    assert attachments.download(LOG, "", most=4) == (b"abcd", False)
+    opener({LOG: b"abcde"})
+    assert attachments.download(LOG, "", most=4) == (b"abcd", True)
+
+
+def test_only_the_part_of_a_word_that_looks_like_a_key_goes():
+    token = "ghp_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8"
+    secrets = []
+    assert attachments.hidden(f"key:{token}", secrets) == "key:[secret]"
+    assert secrets == [f"key:{token}"]
+
+
+def test_a_shortened_download_drops_the_character_that_it_cut(config, root, opener):
+    """The download stops at MOST_BYTES, here within the two bytes of an `ä`: that
+    character goes, and the text says that only its start is read."""
+    data = ("x" + "ä" * (attachments.MOST_BYTES // 2)).encode()
+    text = context_with(config, opener, make_issue(body=LOG), files={LOG: data})
+    assert "Only its first 20,000 characters are read." in text
+    assert attachments.UNREAD["missing"] not in text
+
+
+def test_a_shortened_download_says_so_whatever_its_length(config, root, opener):
+    """Four bytes a character: the MOST_BYTES of the download hold MOST_CHARACTERS
+    exactly, and the text still says that it was shortened."""
+    data = ("😀" * (attachments.MOST_CHARACTERS + 1)).encode()
+    text = context_with(config, opener, make_issue(body=LOG), files={LOG: data})
+    assert "Only its first 20,000 characters are read." in text
+
+
+def test_a_text_of_the_most_characters_exactly_is_whole(config, root, opener):
+    data = b"x" * attachments.MOST_CHARACTERS
+    text = context_with(config, opener, make_issue(body=LOG), files={LOG: data})
+    assert "Only its first" not in text
+    assert text.count("x" * attachments.MOST_CHARACTERS) == 1
+
+
+def test_a_shortened_download_counts_as_read(config, root, opener, capsys):
+    index, _ = download_all(config, opener, {LOG: b"x" * (attachments.MOST_BYTES + 1)})
+    assert index[0]["status"] == "shortened"
+    assert (
+        "::notice::Downloaded 1 of the 1 text files and 0 of the 0 images attached "
+        "to #12." in capsys.readouterr().out
+    )
+
+
+def test_the_index_keeps_each_value_on_a_row_of_its_own(config, root, opener):
+    """Indented by one space, as the file of a paired run: a diff of two indexes
+    shows the value that changed."""
+    download_all(config, opener, {LOG: b"ok"})
+    index = (config.root / attachments.ATTACHMENTS / attachments.INDEX).read_text()
+    assert index.startswith('[\n {\n  "url": ')
+
+
+@pytest.mark.parametrize(("images", "missing"), [(False, 1), (True, 2)])
+def test_the_notice_counts_an_image_not_downloaded_only_for_an_ai_that_opens_it(
+    capsys, images, missing
+):
+    found_now = [attachments.Attachment(LOG, 0), attachments.Attachment(IMAGE, 0)]
+    attachments.notice_differences(found_now, {}, images)
+    assert f"otherwise: {missing} named as not downloaded" in capsys.readouterr().out
+
+
+def test_attachments_md_reads_images_only_where_told(root):
+    """By default the AI opens no image, and the settings keep none from it: an
+    image is named as one that it can't open."""
+    issue = make_issue(body=f"![shot]({IMAGE})")
+    text = attachments.render_attachments(
+        root, issue, [], REPOSITORY, assistant.Visible()
+    )
+    assert attachments.UNREAD["image"] in text
+    assert attachments.UNREAD["images off"] not in text
+
+
+def test_attachments_md_names_a_text_left_out_below_its_heading(root):
+    issue = make_issue(body=LOG)
+    reader = assistant.TextReader(
+        REPOSITORY,
+        assistant.READING_RENDERED,
+        renderings=assistant.Renderings(
+            reasons={(REPOSITORY, assistant.ISSUE, 12, ""): assistant.FAILED}
+        ),
+    )
+    text = attachments.render_attachments(
+        root, issue, [], REPOSITORY, assistant.Visible(), reader=reader
+    )
+    assert text.startswith("# Attachments of issue #12\n")
+    assert "## Texts left out" in text
+
+
+def test_a_text_left_out_of_another_person_is_no_line_of_attachments_md():
+    issue = make_issue(body="x")
+    comments = [
+        make_comment(0, "someone", "y", 0.5),
+        make_comment(1, "reporter", "z", 0.5),
+    ]
+    keys = [
+        (REPOSITORY, assistant.COMMENT, 12, str(comment["id"])) for comment in comments
+    ]
+    reader = assistant.TextReader(
+        REPOSITORY,
+        assistant.READING_RENDERED,
+        renderings=assistant.Renderings(
+            html={(REPOSITORY, assistant.ISSUE, 12, ""): "<p>x</p>"},
+            reasons=dict.fromkeys(keys, assistant.FAILED),
+        ),
+    )
+    lines = attachments.left_out_lines(issue, comments, reader)
+    assert lines == [
+        f"- Comment 2 by @reporter (reporter): {assistant.LeftOut(assistant.FAILED).note}"
+        " Its links name no attachment."
+    ]
+
+
+def test_the_command_reads_images_and_no_comment_of_a_task_by_default(
+    monkeypatch, root
+):
+    given = []
+    monkeypatch.setattr(
+        attachments, "fetch", lambda *arguments: given.append(arguments) or []
+    )
+    assert attachments.attachments_command(None, 12, root, "token") == 0
+    (arguments,) = given
+    assert arguments[4:] == (True, assistant.READING_CLEANED, "")

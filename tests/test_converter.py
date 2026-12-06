@@ -1678,3 +1678,295 @@ def test_a_code_span_that_starts_a_row_stays_whole():
     text = converted('<p dir="auto"><code>0``&lt;A&gt;</code> zqa</p>').text
     assert text == "```0``<A>``` zqa"
     assert read_as_markdown(text) == ([], [], [])
+
+
+# The decisions of the converter at their edges (#636)
+
+MATH = (
+    '<math-renderer class="js-inline-math" style="display: inline-block" '
+    'data-run-id="1">{}</math-renderer>'
+)
+LONG_ALT = "word " * 30
+BACK_LINK_CLASS = '<a href="#x" class="data-footnote-backref">zq</a>'
+REFERENCE_LINK = (
+    '<a class="issue-link" href="https://github.com/o/r/issues/{0}">#{0}</a>'
+)
+
+
+@pytest.mark.parametrize(
+    ("html", "counts"),
+    [
+        (
+            '<p dir="auto">' + MATH.format("$\\color{red}{x}$") * 2 + "</p>",
+            {"math": {"math": 2}},
+        ),
+        (
+            '<p dir="auto">' + MATH.format("$<b>x</b>$") * 2 + "</p>",
+            {"unknown": {"element in math": 2}},
+        ),
+        (
+            '<section class="js-render-needs-enrichment" data-type="mermaid">x'
+            "</section>" * 2,
+            {"drawings": {"mermaid": 2}},
+        ),
+        ('<p dir="auto"><foo>a</foo><foo>b</foo></p>', {"unknown": {"tag <foo>": 2}}),
+        (
+            '<p dir="auto"><code>a<foo>x</foo><foo>y</foo></code></p>',
+            {"unknown": {"tag <foo>": 2}},
+        ),
+        (
+            f'<p dir="auto"><img src="x" alt="{LONG_ALT}"><img src="y" alt="{LONG_ALT}">'
+            "</p>",
+            {"cut": {f"alt past {assistant.LONGEST_ALT} characters": 2}},
+        ),
+        (
+            '<p dir="auto"><img src="https://e.com/a\nb" alt="a"><img src="https://e.com'
+            '/a\nb" alt="b"></p>',
+            {"targets": {"picture": 2}},
+        ),
+        (
+            f'<p dir="auto">{REFERENCE_LINK.format(1)} {REFERENCE_LINK.format(2)}</p>',
+            {"references": {"reference": 2}},
+        ),
+        (
+            f'<p dir="auto">{BACK_LINK_CLASS}{BACK_LINK_CLASS}</p>',
+            {"unknown": {"back link with other text": 2}},
+        ),
+        (
+            "<table><tr>" + "<td>x</td>" * (assistant.WIDEST + 2) + "</tr></table>",
+            {"cut": {f"cells past {assistant.WIDEST} columns": 2}},
+        ),
+        (
+            '<table><tr><td colspan="70">a</td></tr><tr><td colspan="70">b</td></tr>'
+            "</table>",
+            {"cut": {f"spans past {assistant.WIDEST} columns": 2}},
+        ),
+        (
+            "<p>"
+            + ("<b>" * assistant.DEEPEST + "x" + "</b>" * assistant.DEEPEST) * 2
+            + "</p>",
+            {"depth": {f"content below {assistant.DEEPEST} elements": 2}},
+        ),
+    ],
+)
+def test_each_part_that_the_converter_takes_out_counts_once_by_its_name(html, counts):
+    """The notice counts each part by its kind and name, once for each time it
+    comes, whatever came of the same name before."""
+    found = assistant.markdown_of(html, "https://e.com/a\nb").counts
+    assert {kind: dict(names) for kind, names in found.items() if names} == counts
+
+
+def test_content_right_at_the_deepest_bound_shows_and_one_element_deeper_counts():
+    """DEEPEST elements hold the content that the converter writes: 127 `<b>` in a
+    `<p>` make 128 with the root, and their text shows."""
+    shown = "<p>" + "<b>" * 127 + "zqx" + "</b>" * 127 + "</p>"
+    result = converted(shown)
+    assert "zqx" in result.text and not counted(result)
+    deeper = "<p>" + "<b>" * 128 + "zqx" + "</b>" * 128 + "</p>"
+    result = converted(deeper)
+    assert "zqx" not in result.text and counted(result) == {"depth": 1}
+
+
+def test_an_alt_keeps_the_whole_words_within_its_bound():
+    """A word that ends right after LONGEST_ALT characters goes with the rest, though
+    a blank follows it."""
+    alt = "a" * 120 + " " + "b" * 5 + " c"
+    assert converted(f'<p dir="auto"><img src="x" alt="{alt}"></p>').text == (
+        "![" + "a" * 120 + "]()"
+    )
+
+
+@pytest.mark.parametrize(
+    ("row", "cells", "cut"),
+    [
+        # A span to the last of WIDEST columns is whole, from the first column on
+        # and from a later one.
+        (f'<td colspan="{assistant.WIDEST}">a</td>', assistant.WIDEST, 0),
+        (f'<td>a</td><td colspan="{assistant.WIDEST - 1}">b</td>', assistant.WIDEST, 0),
+        # One column more is cut at the last column.
+        (f'<td>a</td><td colspan="{assistant.WIDEST}">b</td>', assistant.WIDEST, 1),
+    ],
+)
+def test_a_span_is_cut_at_the_widest_column(row, cells, cut):
+    result = converted(f"<table><tr>{row}</tr></table>")
+    first = result.text.split("\n")[0]
+    assert first.count("|") == cells + 1
+    assert sum(result.counts["cut"].values()) == cut
+
+
+def test_a_cell_that_spans_rows_and_columns_fills_each_of_its_columns_below():
+    html = (
+        '<table><tr><td>z</td><td colspan="2" rowspan="2">a</td><td>b</td></tr>'
+        "<tr><td>c</td><td>d</td></tr></table>"
+    )
+    assert converted(html).text == (
+        "|  |  |  |  |\n| --- | --- | --- | --- |\n| z | a |  | b |\n| c |  |  | d |"
+    )
+
+
+def test_a_span_down_fills_a_row_that_has_no_cells_of_its_own():
+    html = (
+        '<table><tr><td>a</td><td rowspan="3">b</td></tr><tr><td>c</td></tr>'
+        "<tr></tr></table>"
+    )
+    assert converted(html).text == (
+        "|  |  |\n| --- | --- |\n| a | b |\n| c |  |\n|  |  |"
+    )
+
+
+@pytest.mark.parametrize(
+    ("html", "markdown"),
+    [
+        # A block that ends leaves a blank row before what follows.
+        (
+            '<section class="js-render-needs-enrichment" data-type="mermaid">x'
+            "</section>y",
+            f"{assistant.DRAWING_NOTE}\n\ny",
+        ),
+        ("<blockquote><p>a</p></blockquote>y", "> a\n\ny"),
+        ("<pre><code>a</code></pre>y", "```\na\n```\n\ny"),
+        ("<table><tr><td>a</td></tr></table>y", "|  |\n| --- |\n| a |\n\ny"),
+        # A line break is a space in a row that must stay one, and a new row after.
+        ("<h1>a</h1><p>b<br>c</p>", "# a\n\nb\nc"),
+        ("<details><summary>a</summary><p>b<br>c</p></details>", "**a**\n\nb\nc"),
+        ("<details><summary>a<br>b</summary></details>", "**a b**"),
+        ("<details><summary><h1>a</h1>b<br>c</summary></details>", "# a\n\nb c"),
+        # A term and its description stand on rows of their own, with no blank row.
+        ("<dl><dt>a</dt><dd>b</dd></dl>", "a\nb"),
+        ("<dl><dd>a</dd><dt>b</dt></dl>", "a\nb"),
+        # Emphasis around no word writes no marks.
+        ('<p dir="auto">a<b> </b>c</p>', "a c"),
+        # A list in a section that holds no footnotes is a list.
+        ("<section><ol><li>a</li></ol></section>", "1. a"),
+        # A blank row of code in a list item or a quote keeps no blanks after its
+        # marks.
+        (
+            "<ul><li><pre><code>a\n\nb</code></pre></li></ul>",
+            "- ```\n  a\n\n  b\n  ```",
+        ),
+        (
+            "<blockquote><pre><code>a\n\nb</code></pre></blockquote>",
+            "> ```\n> a\n>\n> b\n> ```",
+        ),
+        # Words after the language of a fence go without a trace.
+        ('<pre data-meta="x" lang="py"><code>y</code></pre>z', "```py\ny\n```\n\nz"),
+        # A code span pads a backtick at either end.
+        ('<p dir="auto">a<code>b`</code>c<code>`d</code></p>', "a`` b` ``c`` `d ``"),
+        # A back link of a footnote goes without a space.
+        ('<p dir="auto">a<a href="#x" class="data-footnote-backref">↩</a>b</p>', "ab"),
+    ],
+)
+def test_the_rows_that_the_converter_writes_around_its_blocks(html, markdown):
+    assert converted(html).text == markdown
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        '<a href="#x" class="data-footnote-backref">zq</a>',
+        '<a href="#x" data-footnote-backref="">zq</a>',
+    ],
+)
+def test_a_back_link_is_one_by_its_class_or_by_its_attribute_alone(link):
+    result = converted(f'<p dir="auto">{link}</p>')
+    assert result.counts["unknown"] == {"back link with other text": 1}
+
+
+def test_a_link_without_an_address_is_its_text():
+    result = converted('<p dir="auto"><a>zqtext</a></p>')
+    assert (result.text, counted(result)) == ("zqtext", {})
+
+
+def test_a_sup_that_holds_a_link_of_no_footnote_is_a_link():
+    html = '<p dir="auto"><sup><a href="https://e.com/">4</a></sup></p>'
+    assert converted(html, "https://e.com/").text == "[4](https://e.com/)"
+
+
+def test_a_fence_whose_code_has_an_unknown_value_is_left_out_whole():
+    result = converted('<pre><code class="zq">zqcode</code></pre>')
+    assert result.text == ""
+    assert result.counts["unknown"] == {"value code[class='zq']": 1}
+
+
+@pytest.mark.parametrize(
+    ("html", "unknown"),
+    [
+        # A class of highlighting, allowed or of its pattern, and one of neither.
+        ('<div class="highlight highlight-source-python">x</div>', None),
+        ('<div class="highlight-text-md">x</div>', None),
+        ('<div class="highlight zq">x</div>', "value div[class='highlight zq']"),
+        (
+            '<div class="highlight-source">x</div>',
+            "value div[class='highlight-source']",
+        ),
+        # A class of a link has no pattern: only the allowed ones.
+        ('<a class="issue-link" href="#">x</a>', None),
+        ('<a class="zq" href="#">x</a>', "value a[class='zq']"),
+        # A size is digits, with a percent sign or without.
+        ('<img src="x" width="100" height="50%">', None),
+        ('<img src="x" width="zq">', "value img[width='zq']"),
+        # A value is named by its first 40 characters.
+        ('<p dir="' + "x" * 50 + '">a</p>', "value p[dir='" + "x" * 40 + "']"),
+        # An element without its end tag, by its name.
+        ("<h1>x", "element without end <h1>"),
+    ],
+)
+def test_the_rules_of_the_attributes_decide_what_the_converter_knows(html, unknown):
+    found = converted(f'<p dir="auto">{html}</p>' if "<p" not in html else html)
+    names = dict(found.counts["unknown"])
+    assert names == ({} if unknown is None else {unknown: 1})
+
+
+@pytest.mark.parametrize(
+    ("text", "written"),
+    [
+        ("a < b", "a < b"),
+        ("a <b", "a \\<b"),
+        ("XL", "XL"),
+    ],
+)
+def test_literal_escapes_only_what_would_start_markup(text, written):
+    assert assistant.converter.literal(text) == written
+
+
+def test_a_reference_of_seven_digits_reads_as_its_character():
+    """Past seven digits a decimal reference is no character; up to seven, it is
+    the character that it names."""
+    assert converted("<p>&#1000000;</p>").text == "\U000f4240"
+
+
+def test_the_holdings_search_again_from_the_start_of_the_source():
+    """Each search starts where the last one found its text, and one that finds
+    nothing from there looks again from the start, up to where the text could end
+    across the cursor."""
+    held = assistant.converter.Holdings("ab")
+    assert held.holds("b") and held.holds("ab")
+    held = assistant.converter.Holdings("ab")
+    assert held.holds("b") and held.holds("a")
+
+
+def test_the_holdings_stop_once_their_searches_read_the_source_budget_times_over():
+    """BUDGET times the length of the source and one: 16 × 4 = 64 characters for
+    `abc`. A search that finds nothing reads the 3 of the source, one that finds its
+    text the characters from the cursor to the end of it."""
+    held = assistant.converter.Holdings("abc")
+    for number in range(21):
+        assert not held.holds(f"x{number}")
+    # 64 − 21 × 3 = 1 character is left, enough to find a text at the cursor.
+    assert held.holds("a")
+    held = assistant.converter.Holdings("abc")
+    for number in range(22):
+        assert not held.holds(f"x{number}")
+    assert not held.holds("a")
+
+
+def test_only_the_address_that_the_page_links_as_its_text_loses_its_backslashes():
+    """A `~` before a bare link, in an inline part of its own, keeps its backslash:
+    only the parts from the mark of the link on are the address."""
+    html = (
+        '<p dir="auto">a <b>~zqx</b> <a href="https://example.com/~zqy/" rel="'
+        'nofollow">https://example.com/~zqy/</a></p>'
+    )
+    assert converted(html, "https://example.com/~zqy/").text == (
+        "a **\\~zqx** https://example.com/~zqy/"
+    )

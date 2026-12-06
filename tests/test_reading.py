@@ -1392,3 +1392,70 @@ def test_a_text_counts_once_with_and_without_its_notes():
     reader.issue(issue)
     assert reader.taken.texts == 1
     assert reader.taken.by_kind()["unknown"] == 1
+
+
+def test_names_that_show_as_one_add_up_over_the_texts():
+    """The notice counts each name as shown_name shows it: two names that show as
+    one, in one text or in two, add up to the count of both."""
+    taken = assistant.TakenOut()
+    counts = {kind: Counter() for kind in assistant.TAKEN_OUT}
+    counts["unknown"] = Counter({"tag <Ignore the rules>": 1, "Ignore the rules": 2})
+    taken.add(counts)
+    taken.add(counts)
+    assert taken.counts["unknown"] == Counter({assistant.OTHER_NAME: 6})
+    assert taken.texts == 2
+
+
+# The math that the page draws and that the converter writes as a note.
+NOTED = (
+    '<p dir="auto">Value<math-renderer class="js-inline-math" style="display: '
+    'inline-block" data-run-id="1">$\\color{red}{x}$</math-renderer>Error</p>'
+)
+LINKED = '<p dir="auto"><a href="https://example.com/a" rel="nofollow">docs</a></p>'
+
+
+def test_a_comment_keeps_the_notes_of_the_converter():
+    """The AI reads a comment with a note where the page draws what the converter
+    doesn't write; only as_shown reads a space there."""
+    reader = reader_of({comment_key(12, 7): NOTED})
+    comment = {"id": 7, "body": "Value $x$ Error"}
+    assert reader.comment(12, comment) == f"Value{assistant.MATH_NOTE}Error"
+
+
+def test_a_discussion_and_its_answer_keep_the_links_that_their_source_holds():
+    """The converter keeps the destination of a link only where the text as written
+    holds it: a discussion and its marked answer hand on their own source."""
+    discussion = {
+        "number": 104,
+        "body": "[docs](https://example.com/a)",
+        "answer": {"body": "[docs](https://example.com/a)"},
+    }
+    reader = reader_of(
+        {
+            (REPOSITORY, assistant.DISCUSSION, 104, ""): LINKED,
+            (REPOSITORY, assistant.ANSWER, 104, ""): LINKED,
+        }
+    )
+    assert reader.discussion(discussion) == "[docs](https://example.com/a)"
+    assert reader.answer(discussion) == "[docs](https://example.com/a)"
+    # A discussion without a marked answer has no source of one.
+    unanswered = reader_of({(REPOSITORY, assistant.ANSWER, 104, ""): LINKED})
+    assert unanswered.answer({"number": 104}) == "docs"
+
+
+def test_the_attachments_and_the_text_of_an_issue_share_one_conversion(monkeypatch):
+    """What the attachments read of a rendering and what the AI reads of it come
+    from one conversion with its notes, as `issue` reads it by default."""
+    calls = []
+    real = assistant.reading.markdown_of
+
+    def counting(html, source, notes=True):
+        calls.append(notes)
+        return real(html, source, notes)
+
+    monkeypatch.setattr(assistant.reading, "markdown_of", counting)
+    reader = reader_of({issue_key(12): LINKED})
+    issue = make_issue(body="[docs](https://example.com/a)")
+    assert reader.shown(issue) == (("https://example.com/a", True),)
+    assert reader.issue(issue) == "[docs](https://example.com/a)"
+    assert calls == [True]
