@@ -135,6 +135,24 @@ def test_a_maintainer_starts_an_answer_by_hand(answering):
         planned(github, answering, {"inputs": {"discussion": "9"}}, "workflow_dispatch")
 
 
+@pytest.mark.parametrize("change", [{"closed": True}, {"locked": True}])
+def test_a_run_by_hand_on_a_closed_or_locked_discussion_runs_no_ai(answering, change):
+    """A real run there would throw the answer away: it ends before the AI. A dry
+    run still plans the AI, to show what it would post."""
+    github = with_discussions(answering, make_discussion(**change))
+    payload = {"inputs": {"discussion": "5"}}
+    plan = planned(github, answering, payload, "workflow_dispatch")
+    assert (plan.issue, plan.mode) == (5, "none")
+    assert plan.notes == [
+        "Started by hand: discussion-answer.",
+        "Discussion #5 is closed or locked, so the assistant would post nothing: "
+        "no AI run. A dry run shows what it would post.",
+    ]
+    assert not github.writes_made()
+    github.dry_run = True
+    assert planned(github, answering, payload, "workflow_dispatch").mode == MODE
+
+
 # The limits of the day
 
 
@@ -619,6 +637,26 @@ def test_a_dry_run_shows_the_answer_and_writes_nothing(answering):
     assert github.writes_made() == []
 
 
+@pytest.mark.parametrize("change", [{"closed": True}, {"locked": True}])
+def test_a_dry_run_shows_what_it_would_post_on_a_closed_or_locked_discussion(
+    answering, change
+):
+    """A real run posts nothing there; a dry run by hand shows the answer it would
+    post on an open discussion, below a line that says so."""
+    github = with_discussions(answering, make_discussion(**change))
+    github.dry_run = True
+    done = apply(github, answering, repeat=True)
+    assert done == [
+        "Discussion #5 is closed or locked: a real run posts nothing there; this "
+        "dry run shows what it would post on an open discussion.",
+        "First answer on discussion #5: question.",
+    ]
+    assert github.writes == ["comment on discussion #5"]
+    (preview,) = github.previews
+    assert preview.startswith("<!-- issue-assistant:discussion-answer ")
+    assert github.writes_made() == []
+
+
 # The commands
 
 
@@ -751,11 +789,18 @@ def test_apply_answers_the_discussion_of_a_fixture_as_a_run_by_hand(
     assert "- comment on discussion #1000001\n" in summary
     assert "<details><summary>Comment</summary>" in summary
     assert not [call for call in github.calls if "1000001" in str(call)]
-    # Never a closed one, as in a run by hand.
+    # A closed one shows what a run by hand would post on an open one, as the
+    # fixture of a closed issue does.
     discussion_fixture(fixture, dict(question, closed=True))
     code, _, summary = answered()
     assert code == 0, summary
-    assert "- Discussion #1000001 is closed or locked; nothing posted.\n" in summary
+    assert github.writes_made() == []
+    assert (
+        "- Discussion #1000001 is closed or locked: a real run posts nothing there; "
+        "this dry run shows what it would post on an open discussion.\n"
+        "- First answer on discussion #1000001: question.\n"
+    ) in summary
+    assert "<details><summary>Comment</summary>" in summary
 
 
 @pytest.mark.parametrize(

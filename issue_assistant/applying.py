@@ -858,13 +858,40 @@ def apply_discussion_answer(
     answer once it is closed or locked, and, unless a maintainer runs it by hand,
     none once it has one of the assistant, an answer that its author marked, or a
     comment of a maintainer, who took it over, or once it moved to a category that
-    gets none.
+    gets none. A dry run writes nothing anyway: on a closed or locked discussion it
+    goes the way of an open one, so that its summary shows the answer.
     """
     discussion = github.discussion(number)
     if discussion is None:
         return [f"#{number} is no discussion; nothing posted."]
-    if discussion["state"] != "open" or discussion["locked"]:
+    shut = discussion["state"] != "open" or discussion["locked"]
+    if shut and not github.dry_run:
         return [f"Discussion #{number} is closed or locked; nothing posted."]
+    done = answer_open_discussion(
+        github, number, discussion, answer, config, sha, engine, repeat=repeat
+    )
+    if shut:
+        done.insert(
+            0,
+            f"Discussion #{number} is closed or locked: a real run posts nothing "
+            "there; this dry run shows what it would post on an open discussion.",
+        )
+    return done
+
+
+def answer_open_discussion(
+    github: GitHub,
+    number: int,
+    discussion: dict[str, Any],
+    answer: dict[str, Any],
+    config: Config,
+    sha: str,
+    engine: str,
+    *,
+    repeat: bool,
+) -> list[str]:
+    """What apply_discussion_answer does with a checked answer on an open
+    discussion, and in a dry run on a closed or locked one too."""
     if not repeat:
         comments = discussion["comments"]
         thread = [*comments, *(reply for item in comments for reply in item["replies"])]
@@ -921,11 +948,36 @@ def apply_release_reply(
     config: Config,
     comment_id: int | None = None,
 ) -> list[str]:
-    """Reopen an issue that a release closed when its reporter says it isn't fixed."""
+    """Reopen an issue that a release closed when its reporter says it isn't fixed.
+
+    A real run reopens no open or locked issue. A dry run writes nothing anyway: on
+    such an issue it goes the way of a closed one, so that its summary shows what it
+    would do."""
+    number = issue["number"]
+    shut = issue["state"] == "open" or issue.get("locked")
+    if shut and not github.dry_run:
+        return [f"#{number} is open or locked; nothing to reopen."]
+    done = reopen_after_release(github, issue, answer, config, comment_id)
+    if shut:
+        done.insert(
+            0,
+            f"#{number} is open or locked: a real run reopens nothing there; this "
+            "dry run shows what it would do on a closed issue.",
+        )
+    return done
+
+
+def reopen_after_release(
+    github: GitHub,
+    issue: dict[str, Any],
+    answer: dict[str, Any],
+    config: Config,
+    comment_id: int | None,
+) -> list[str]:
+    """What apply_release_reply does on a closed issue that isn't locked, and in a
+    dry run on an open or locked one too."""
     number = issue["number"]
     reason = plain(answer["reason"], config)
-    if issue["state"] == "open" or issue.get("locked"):
-        return [f"#{number} is open or locked; nothing to reopen."]
     if not answer["problem_persists"]:
         return [f"#{number} stays closed: {reason}"]
     found = acted_on(github, issue, "release-reply", comment_id)

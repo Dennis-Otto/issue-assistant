@@ -186,9 +186,9 @@ def issue_by_hand(
     runs, and the override is theirs only when they maintain the repository. A task
     that writes to the reporter and already has its comment runs again only with the
     override; the summary of the run records each one. A real run on a locked
-    issue, or on a closed one with a task other than release-reply, ends before the
-    AI and writes nothing, whatever the override; a dry run goes on to show what it
-    would post.
+    issue, on a closed one with a task other than release-reply, or on an open one
+    with release-reply, ends before the AI and writes nothing, whatever the
+    override; a dry run goes on to show what it would post.
     """
     number = int(inputs["issue"])
     override = may_answer_again(github, inputs, actor)
@@ -213,6 +213,13 @@ def issue_by_hand(
         notes.append(
             f"#{number} is closed or locked, so the assistant would post nothing: "
             "no AI run. A dry run shows what it would post."
+        )
+        return Plan(number, notes=notes)
+    if not github.dry_run and mode == "release-reply" and issue["state"] == "open":
+        # apply_release_reply reopens only a closed issue.
+        notes.append(
+            f"#{number} is open, so a release-reply has nothing to reopen: no AI "
+            "run. A dry run shows what it would do."
         )
         return Plan(number, notes=notes)
     add_form_labels(github, issue, config)
@@ -449,10 +456,22 @@ def ticked(value: object) -> bool:
 
 def discussion_by_hand(github: GitHub, number: int) -> Plan:
     """A run by hand of the workflow of the discussions: a first answer, also after
-    an earlier one, as a maintainer started it."""
-    if github.discussion(number) is None:
+    an earlier one, as a maintainer started it.
+
+    A real run on a closed or locked discussion ends before the AI, since
+    apply_discussion_answer posts nothing there; a dry run goes on to show what it
+    would post."""
+    discussion = github.discussion(number)
+    if discussion is None:
         raise AssistantError(f"#{number} is no discussion.")
-    return Plan(number, "discussion-answer", ["Started by hand: discussion-answer."])
+    notes = ["Started by hand: discussion-answer."]
+    if not github.dry_run and (discussion["state"] != "open" or discussion["locked"]):
+        notes.append(
+            f"Discussion #{number} is closed or locked, so the assistant would post "
+            "nothing: no AI run. A dry run shows what it would post."
+        )
+        return Plan(number, notes=notes)
+    return Plan(number, "discussion-answer", notes)
 
 
 def handle_discussion(github: GitHub, payload: dict[str, Any], config: Config) -> Plan:
