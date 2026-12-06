@@ -23,6 +23,7 @@ Coding agents find these rules in short in [AGENTS.md](AGENTS.md), with the file
 - A change of a template is a change for every repository that uses the action: say in the pull request what repositories must do, such as run `install` again.
 =======
 - Name the issue that a pull request fixes with `Fixes #123` in its description. The issue stays open until a release ships the fix and then closes with a link to the release; a fix whose type makes no release, such as `docs`, `ci` or `chore`, closes it at once with a line that says so.
+
 >>>>>>> after updating
 
 ## Tests
