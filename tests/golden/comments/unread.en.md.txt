@@ -1,0 +1,3 @@
+<!-- issue-assistant:unread -->
+Thanks, @alex_demo. GitHub's page of this issue couldn't be read, so the AI keeps out of it, as if you had ticked the box that keeps it out. To let it in, comment `/assistant again`.
+

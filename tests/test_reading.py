@@ -833,6 +833,8 @@ def test_a_reader_converts_each_rendering_once(monkeypatch):
         return real(html, source, notes)
 
     monkeypatch.setattr(assistant.reading, "markdown_of", counting)
+    # Without its notes, the page of the box comes from the same parse.
+    monkeypatch.setattr(assistant.page, "markdown_of", counting)
     reader = reader_of({issue_key(12): "<p>x</p>"})
     issue = make_issue(body="x")
     assert reader.issue(issue) == reader.issue(issue) == "x"

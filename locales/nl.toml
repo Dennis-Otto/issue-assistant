@@ -148,6 +148,7 @@ reminder = """\
   daar verder; een 👍 op #{number} laat zien dat meer mensen getroffen zijn. Was dit \
   een vergissing, schrijf dan een reactie en de maintainers heropenen het."""
 "let-in" = "Bedankt, @{author}: de AI mag dit issue nu lezen, zoals je vroeg, en de analyse volgt. Je kunt dit één keer per issue vragen."
+unread = "Bedankt, @{author}. GitHubs pagina van dit issue kon niet worden gelezen, dus blijft de AI erbuiten, alsof je het vakje hebt aangevinkt dat hem buiten houdt. Om hem toe te laten, reageer je met `/assistant again`."
 reopened = """\
   Bedankt voor je antwoord, @{author}! Ik heb het issue heropend; de maintainers \
   kijken er opnieuw naar."""

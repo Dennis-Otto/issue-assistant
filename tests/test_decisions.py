@@ -1,6 +1,6 @@
 """What the assistant decides by itself, on both readings: the area label of a form
-with its owners, the language of its comments and the denial of a fix in the
-description of a merged pull request. On `rendered` each follows GitHub's rendering
+with its owners, the language of its comments, the box of the opt-out and the denial
+of a fix in the description of a merged pull request. On `rendered` each follows GitHub's rendering
 of its texts, read by number and once for each command, and a text without one
 decides nothing; on `cleaned` each reads the cleaned source, as before, and asks
 for no rendering."""
@@ -15,8 +15,11 @@ import issue_assistant as assistant
 from support import (
     BOT_USER,
     BOX_TICKED,
+    BOX_TICKED_HTML,
+    BOX_UNTICKED,
     BUG_BODY,
     NOW,
+    OPT_OUT_RENDERED,
     REPOSITORY,
     FakeGitHub,
     Frozen,
@@ -220,13 +223,19 @@ SHAPES_FAILED = assistant.subprocess.CompletedProcess(["gh"], 1, "", "gh: HTTP 5
 
 
 def test_the_opening_of_an_issue_owns_no_area_without_its_rendering(decided, capsys):
-    """The owners as well: only the labels that the issue already has count."""
+    """The owners as well: only the labels that the issue already has count. The box
+    of the opt-out counts as ticked then, and the reporter learns why."""
     issue = make_issue(body=BUG_BODY + TOO_LARGE, labels=())
     github = FakeGitHub(decided, issue)
     assistant.handle_event(
         github, "issues", event("opened", issue), decided, reader=reader()
     )
-    assert github.writes == ["add needs-triage to #12"]
+    assert github.writes == [
+        "add needs-triage to #12",
+        "create label assistant-muted",
+        "add assistant-muted to #12",
+        "comment on #12",
+    ]
     assert requests(github) == 0
 
 
@@ -948,3 +957,348 @@ def test_a_failed_request_of_a_step_still_gives_every_comment_its_language(confi
     assert not taken.renderings.reasons
     # The failed request and its halves.
     assert requests(github) == 3
+
+
+# The box of the opt-out
+#
+# On `rendered` the box follows GitHub's rendering of the text, read by number, as the
+# AI reads it; a text whose rendering can't be read counts as the box ticked; on
+# `cleaned` it reads the source, as before. Each text of WIRING has GitHub's HTML of
+# another visible text: a decision that follows the rendering and one that reads the
+# source give different answers.
+
+STARTER_OPTIONS = ("Don't let the AI assistant read this issue.",)
+WIRING = {case["id"]: case for case in OPT_OUT_RENDERED if case["id"].startswith("x")}
+# The source unticked and the page ticked, and the reverse.
+PAGE_TICKED, PAGE_UNTICKED = WIRING["x01"], WIRING["x02"]
+UNREAD_NOTE = (
+    "GitHub's rendering of #12 couldn't be read ({reason}), so the box 'Automated "
+    "analysis' counts as ticked: muted on #12 (assistant-muted), no AI run; "
+    "/assistant again of the reporter or /assistant unmute ends it."
+)
+
+
+@pytest.fixture
+def boxed(decided):
+    """The settings with the words of the box of the starter forms."""
+    return dataclasses.replace(decided, opt_out_options=STARTER_OPTIONS)
+
+
+def on_page(case, number=12, **item):
+    """An issue whose text and rendering are those of the case."""
+    return make_issue(number, body=case["text"], body_html=case["html"], **item)
+
+
+def kept_out_on(case, reading):
+    """Whether the AI stays out of a text of WIRING on the reading."""
+    if reading == RENDERED:
+        return case["page"] == "ticked"
+    return "[X]" in case["text"]
+
+
+def muted(github):
+    return assistant.MUTED in github.labels_of(12)
+
+
+@pytest.mark.parametrize("reading", [RENDERED, CLEANED])
+@pytest.mark.parametrize("case", WIRING.values(), ids=WIRING)
+def test_the_box_follows_github_s_rendering_when_an_issue_is_opened(
+    boxed, case, reading
+):
+    """One request reads the rendering for the area label, the owners and the box."""
+    issue = on_page(case, labels=())
+    github = FakeGitHub(boxed, issue)
+    plan = assistant.handle_event(
+        github, "issues", event("opened", issue), boxed, reader=reader(reading)
+    )
+    assert muted(github) == (plan.mode == "none") == kept_out_on(case, reading)
+    assert requests(github) == (reading == RENDERED)
+    assert not github.comment_store.get(12)
+
+
+@pytest.mark.parametrize("reading", [RENDERED, CLEANED])
+def test_a_click_follows_the_rendering_of_the_text_as_it_is_now(boxed, reading):
+    """GitHub keeps no rendering of the text before the edit, which is read from its
+    source: only the text as it is now has one."""
+    github = FakeGitHub(boxed, make_issue(body=BOX_UNTICKED))
+    changes = github.edit(12, "reporter", body=PAGE_TICKED["text"] + "\nEdited.")
+    github.rendering.html[PAGE_TICKED["text"] + "\nEdited."] = PAGE_TICKED["html"]
+    payload = event("edited", github.issue(12), "reporter", changes=changes)
+    plan = assistant.handle_event(
+        github, "issues", payload, boxed, reader=reader(reading)
+    )
+    assert muted(github) == (reading == RENDERED)
+    assert requests(github) == (reading == RENDERED)
+    if reading == RENDERED:
+        assert plan.notes[0].startswith("The reporter ticked the box")
+
+
+def test_two_quick_edits_of_the_reporter_mute_nothing(boxed, capsys):
+    """The text changed again before each read: the event of the later edit decides,
+    with this text as the one before it."""
+    github = FakeGitHub(boxed, make_issue(body=BOX_UNTICKED))
+    changes = github.edit(12, "reporter", body=BOX_UNTICKED + "\nFirst.")
+    payload = event("edited", github.issue(12), "reporter", changes=changes)
+    github.store[12]["body"] = BOX_UNTICKED + "\nSecond."
+    real = github.issue
+    github.issue = lambda number: {**real(number), "body": BOX_UNTICKED + "\nThird."}
+    taken = reader()
+    plan = assistant.handle_event(github, "issues", payload, boxed, reader=taken)
+    assert set(taken.renderings.reasons.values()) == {assistant.CHANGED}
+    assert requests(github) == 2
+    assert not muted(github) and not github.comment_store.get(12)
+    assert plan.notes == ["Edit without a pending question."]
+    assert "couldn't be read" not in capsys.readouterr().out
+
+
+def test_a_click_whose_rendering_can_t_be_read_mutes_with_its_comment(boxed, capsys):
+    github = FakeGitHub(boxed, make_issue(body=BOX_UNTICKED))
+    changes = github.edit(12, "reporter", body=BOX_UNTICKED + TOO_LARGE)
+    payload = event("edited", github.issue(12), "reporter", changes=changes)
+    plan = assistant.handle_event(github, "issues", payload, boxed, reader=reader())
+    note = UNREAD_NOTE.format(reason=assistant.ESTIMATED_TOO_LARGE)
+    # The rows below the box are rows of its field: a click, which answers nothing.
+    assert plan.notes == [note]
+    assert muted(github) and requests(github) == 0
+    assert [assistant.kind_of(item) for item in github.comment_store[12]] == ["unread"]
+    assert f"::notice::{note}" in capsys.readouterr().out
+    # A second such edit mutes again, and the reporter hears it once.
+    github.remove_label(12, assistant.MUTED)
+    changes = github.edit(12, "reporter", body=BOX_UNTICKED + TOO_LARGE + "x")
+    payload = event("edited", github.issue(12), "reporter", changes=changes)
+    assistant.handle_event(github, "issues", payload, boxed, reader=reader())
+    assert muted(github) and len(github.comment_store[12]) == 1
+
+
+def unreadable(github, case):
+    """The rendering of #12 can't be read for the reason of the case; the reason."""
+    if case == "a null answer":
+        github.rendering.issues.clear()
+        github.hold_renderings = lambda fake: None
+        return assistant.NULL_ANSWER
+    if case == "a failed request":
+        github.rendering.failing = lambda aliases, request: SHAPES_FAILED
+        return assistant.FAILED
+    if case == "a text that kept changing":
+        github.store[12]["body"] += "\nEdited."
+        real = github.issue
+        github.issue = lambda number: {**real(number), "body": BUG_BODY + "\nAgain."}
+        return assistant.CHANGED
+    return assistant.ESTIMATED_TOO_LARGE
+
+
+UNREADABLE = [
+    "above the cap",
+    "a null answer",
+    "a failed request",
+    "a text that kept changing",
+]
+
+
+@pytest.mark.parametrize("case", UNREADABLE)
+def test_an_issue_whose_rendering_can_t_be_read_counts_as_kept_out(boxed, case, capsys):
+    """It mutes with its notice and the comment, the backlog leaves the issue out and
+    opted_out is true; the note and the notice name the reason, never a word."""
+    issue = make_issue(body=BUG_BODY + (TOO_LARGE if case == "above the cap" else ""))
+    github = FakeGitHub(boxed, dict(issue))
+    reason = unreadable(github, case)
+    plan = assistant.handle_event(
+        github, "issues", event("opened", issue), boxed, reader=reader()
+    )
+    note = UNREAD_NOTE.format(reason=reason)
+    assert (plan.mode, plan.notes) == ("none", [note])
+    assert f"::notice::{note}" in capsys.readouterr().out
+    (comment,) = github.comment_store[12]
+    assert assistant.kind_of(comment) == "unread" and "@reporter" in comment["body"]
+    assert "/assistant again" in comment["body"]
+    assert assistant.opted_out(github.issue(12), boxed, reader_of_now(github, issue))
+    github = FakeGitHub(boxed, dict(issue))
+    unreadable(github, case)
+    # The list of the backlog holds the text as it was before an edit.
+    github.every_open_issue = lambda: [dict(issue)]
+    plan = assistant.handle_event(
+        github,
+        "workflow_dispatch",
+        {"inputs": {"issue": "0", "mode": "backlog"}, "sender": {"login": "owner"}},
+        boxed,
+        "owner",
+        reader=reader(),
+    )
+    assert plan.backlog == []
+    assert f"Left out, its rendering couldn't be read ({reason}): #12." in plan.notes
+    assert plan.notes[-2].startswith("An issue left out because its rendering")
+
+
+def reader_of_now(github, issue):
+    """A reader that read the rendering of the issue as the event job does."""
+    taken = reader()
+    assistant.read_now(github, issue, taken)
+    return taken
+
+
+@pytest.mark.parametrize("action", ["opened", "edited"])
+def test_a_request_of_the_box_that_fails_once_goes_once_more(boxed, action):
+    """A failed request of the rendering at the opening or at an edit goes once more
+    (#598), so that a one-off failure mutes nothing."""
+    github = FakeGitHub(boxed, make_issue(body=BOX_UNTICKED))
+    failures = [SHAPES_FAILED]
+    github.rendering.failing = lambda aliases, request: (
+        failures.pop() if failures else None
+    )
+    changes = {}
+    if action == "edited":
+        changes = github.edit(12, "reporter", body=BOX_UNTICKED + "\nMore.")
+    payload = event(action, github.issue(12), "reporter", changes=changes)
+    taken = reader()
+    assistant.handle_event(github, "issues", payload, boxed, reader=taken)
+    assert requests(github) == 2 and not taken.renderings.reasons
+    assert not muted(github) and not github.comment_store.get(12)
+
+
+def test_a_maintainer_s_issue_whose_rendering_can_t_be_read_gets_no_comment(boxed):
+    """It is muted on the safe side, but no one is told: a maintainer's issue gets no
+    analysis anyway."""
+    issue = make_issue(body=BUG_BODY + TOO_LARGE, author="owner", association="OWNER")
+    github = FakeGitHub(boxed, dict(issue))
+    plan = assistant.handle_event(
+        github, "issues", event("opened", issue, "owner"), boxed, reader=reader()
+    )
+    assert plan.notes == [UNREAD_NOTE.format(reason=assistant.ESTIMATED_TOO_LARGE)]
+    assert muted(github) and not github.comment_store.get(12)
+
+
+def test_the_reporter_ends_a_mute_of_an_unread_rendering(boxed):
+    """An issue without the field, muted since its rendering couldn't be read: the
+    reporter's /assistant again ends it, once its page can be read, while it waits
+    for triage; their own mute is the reporter's to end."""
+    issue = make_issue(body=BUG_BODY + TOO_LARGE)
+    github = FakeGitHub(boxed, dict(issue))
+    assistant.handle_event(
+        github, "issues", event("opened", issue), boxed, reader=reader()
+    )
+    assert muted(github)
+    github.store[12]["body"] = BUG_BODY
+    comment = make_comment(5, "reporter", "/assistant again", 0, "NONE")
+    github.comment_store[12].append(comment)
+    plan = assistant.handle_event(
+        github,
+        "issue_comment",
+        event("created", github.issue(12), "reporter", comment),
+        boxed,
+        reader=reader(),
+    )
+    assert plan.mode == "triage" and not muted(github)
+    assert assistant.kind_of(github.comment_store[12][-1]) == "let-in"
+
+
+@pytest.mark.parametrize("reading", [RENDERED, CLEANED])
+def test_the_reporter_s_again_ends_a_mute_whose_box_the_rendering_offers(
+    boxed, reading
+):
+    """The source offers no box and its page does: on `rendered` the mute is the
+    reporter's to end, in one request with the texts of the language."""
+    github = FakeGitHub(
+        boxed,
+        make_issue(body=BUG_BODY, labels=("bug", "needs-triage", assistant.MUTED)),
+    )
+    github.rendering.html[BUG_BODY] = BOX_TICKED_HTML
+    github.comment_store[12] = []
+    comment = make_comment(5, "reporter", "/assistant again", 0, "NONE")
+    github.comment_store[12].append(comment)
+    plan = assistant.handle_event(
+        github,
+        "issue_comment",
+        event("created", github.issue(12), "reporter", comment),
+        boxed,
+        reader=reader(reading),
+    )
+    assert (plan.mode == "triage") == (reading == RENDERED) != muted(github)
+    assert requests(github) == (reading == RENDERED)
+
+
+@pytest.mark.parametrize("reading", [RENDERED, CLEANED])
+def test_the_backlog_reads_the_box_from_its_renderings_a_hundred_to_a_request(
+    boxed, reading
+):
+    issues = [make_issue(number, body=BUG_BODY) for number in range(1, 151)]
+    issues[2] = on_page(PAGE_TICKED, 3)
+    issues[3] = on_page(PAGE_UNTICKED, 4)
+    github = FakeGitHub(dataclasses.replace(boxed, backlog_per_run=200), *issues)
+    payload = {
+        "inputs": {"issue": "0", "mode": "backlog"},
+        "sender": {"login": "owner"},
+    }
+    many = dataclasses.replace(boxed, backlog_per_run=200)
+    plan = assistant.handle_event(
+        github, "workflow_dispatch", payload, many, "owner", reader=reader(reading)
+    )
+    left = 3 if reading == RENDERED else 4
+    assert left not in plan.backlog and len(plan.backlog) == 149
+    assert requests(github) == (2 if reading == RENDERED else 0)
+    github = FakeGitHub(boxed, *issues)
+    few = dataclasses.replace(boxed, backlog_per_run=5)
+    plan = assistant.handle_event(
+        github, "workflow_dispatch", payload, few, "owner", reader=reader(reading)
+    )
+    assert plan.backlog == ([1, 2, 4, 5, 6] if reading == RENDERED else [1, 2, 3, 5, 6])
+    assert requests(github) == (reading == RENDERED)
+
+
+@pytest.mark.parametrize("reading", [RENDERED, CLEANED])
+def test_the_call_of_the_backlog_reads_the_box_of_its_issue_once(boxed, reading):
+    github = FakeGitHub(boxed, on_page(PAGE_TICKED, labels=("bug",)))
+    payload = {
+        "inputs": {"issue": "0", "mode": "backlog"},
+        "sender": {"login": "owner"},
+    }
+    plan = assistant.handle_event(
+        github, "workflow_dispatch", payload, boxed, "owner", 12, reader(reading)
+    )
+    assert (plan.mode == "none") == (reading == RENDERED)
+    assert requests(github) == (reading == RENDERED)
+
+
+@pytest.mark.usefixtures("root")
+@pytest.mark.parametrize("reading", [RENDERED, CLEANED])
+def test_a_muted_issue_whose_page_shows_the_box_ticked_stays_out_of_the_context(
+    boxed, reading
+):
+    """Read with the other texts, without a request of its own; a muted issue whose
+    page shows no ticked box is read for another issue."""
+    labels = ("bug", assistant.MUTED)
+    github = FakeGitHub(
+        boxed,
+        make_issue(body=BUG_BODY, labels=("bug",)),
+        on_page(PAGE_TICKED, 20, labels=labels),
+        on_page(PAGE_UNTICKED, 21, labels=labels),
+    )
+    assistant.write_context(github, 12, "triage", boxed, reading=reading)
+    lines = (boxed.root / assistant.CONTEXT / "issues.jsonl").read_text("utf-8")
+    numbers = [json.loads(line)["number"] for line in lines.splitlines()]
+    assert numbers == ([21] if reading == RENDERED else [20])
+    assert requests(github) == (2 if reading == RENDERED else 0)
+
+
+@pytest.mark.usefixtures("root")
+@pytest.mark.parametrize("reading", [RENDERED, CLEANED])
+def test_a_muted_issue_of_a_related_repository_follows_its_page_too(boxed, reading):
+    server = "owner/server"
+    config = dataclasses.replace(boxed, related_repositories=(server,))
+    labels = ("bug", assistant.MUTED)
+    found = [
+        on_page(PAGE_TICKED, 31, labels=labels),
+        on_page(PAGE_UNTICKED, 32, labels=labels),
+    ]
+    github = FakeGitHub(
+        config,
+        make_issue(title="Live card stays empty", body="TypeError: x is undefined"),
+    )
+    github.sibling_store[server] = FakeGitHub(config, *found, repository=server)
+    query = "is:issue (typeerror OR live OR card OR stays OR empty)"
+    github.sibling_store[server].search_store[f"repo:{server} {query}"] = found
+    assistant.write_context(github, 12, "triage", config, reading=reading)
+    lines = (config.root / assistant.CONTEXT / "related-issues.jsonl").read_text(
+        "utf-8"
+    )
+    numbers = [json.loads(line)["number"] for line in lines.splitlines()]
+    assert numbers == ([32] if reading == RENDERED else [31])

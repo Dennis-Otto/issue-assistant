@@ -1005,6 +1005,12 @@ FOOTNOTE_REFERENCE_HTML = (
     '<sup><a href="#user-content-fn-1-x" id="user-content-fnref-1-x" '
     'data-footnote-ref="" aria-describedby="footnote-label">1</a></sup>'
 )
+# The words of the box of the opt-out in the starter forms.
+OPTION = "Don't let the AI assistant read this issue."
+TASK_BOX = (
+    '<input type="checkbox" id="" disabled="" class="task-list-item-checkbox" '
+    'aria-label="Completed task" checked="">'
+)
 CONVERTER_TEXTS = {
     "rows in nested quotes": [
         "<blockquote>" * 120,
@@ -1208,6 +1214,34 @@ CONVERTER_TEXTS = {
         ),
         "</p>",
     ],
+    # The page of the box of the opt-out (record_page): its boxes with their words,
+    # the blocks that name its field, and boxes nested past the bound of the depth.
+    "task items with markup inside words": [
+        '<ul class="contains-task-list">\n',
+        (
+            f'<li class="task-list-item">{TASK_BOX} Do<em>n\'t</em> let the '
+            "A<strong>I</strong> assis<code>tant</code> read th\u00adis</li>\n",
+            2_000,
+        ),
+        "</ul>",
+    ],
+    "headings that hold the name of the field": [
+        ('<h3 dir="auto">Automated analysis</h3>\n', 2_000)
+    ],
+    "a paragraph of the name of the field": [
+        P,
+        ("Automated analysis ", 4_000),
+        "</p>",
+    ],
+    "task lists nested 100 deep": [
+        (
+            f'<ul class="contains-task-list"><li class="task-list-item">{TASK_BOX} x'
+            * 100
+            + "</li></ul>" * 100
+            + "\n",
+            64,
+        ),
+    ],
     "addresses with a ~ that the page links bare": [
         P,
         (
@@ -1238,12 +1272,15 @@ def test_no_html_makes_the_converter_slow(parts):
 
 def decided(html):
     """What the assistant decides by itself on a rendering: the converter's Markdown
-    with a space for each note, the area of a form, the language and the denial."""
-    shown = assistant.Visible()(assistant.markdown_of(html, html, False).text)
+    with a space for each note, the area of a form, the language and the denial, and
+    the box of the opt-out from the page of the same parse."""
+    converted, page = assistant.converted_page(html, html, False)
+    shown = assistant.Visible()(converted.text)
     return (
         assistant.form_fields(shown),
         assistant.detect_language(shown),
         assistant.denies(shown, "owner/project", 12),
+        assistant.shown_box(page, "Automated analysis", (OPTION,)),
     )
 
 

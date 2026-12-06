@@ -1,0 +1,3 @@
+<!-- issue-assistant:unread -->
+Danke, @alex_demo. GitHubs Seite dieses Issues ließ sich nicht lesen, deshalb hält sich die KI heraus, als hättest du das Kästchen angekreuzt, das sie heraushält. Um sie hereinzulassen, kommentiere `/assistant again`.
+

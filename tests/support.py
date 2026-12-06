@@ -93,6 +93,18 @@ BUG_HTML = next(
 BOX = "\n### Automated analysis\n\n- [{}] Don't let the AI assistant read this issue.\n"
 BOX_TICKED = BUG_BODY + BOX.format("X")
 BOX_UNTICKED = BUG_BODY + BOX.format(" ")
+# Forms of the field of the opt-out with GitHub's HTML of each and what the page
+# shows, and texts whose HTML is GitHub's rendering of another text, to test which of
+# the two a decision reads.
+OPT_OUT_RENDERED = json.loads(
+    (Path(__file__).with_name("fixtures") / "opt-out-rendered.json").read_text("utf-8")
+)
+# GitHub's rendering of BOX_TICKED and of BOX_UNTICKED, which the box of the opt-out
+# reads on the reading rendered.
+BOX_TICKED_HTML = next(case["html"] for case in OPT_OUT_RENDERED if case["id"] == "x01")
+BOX_UNTICKED_HTML = next(
+    case["html"] for case in OPT_OUT_RENDERED if case["id"] == "x02"
+)
 # How the assistant read forms and HTML before its patterns took linear time, for
 # the tests to compare with. Their quantifiers overlap, so that some texts took the
 # form pattern hours and the HTML pattern seconds; give them short texts only.

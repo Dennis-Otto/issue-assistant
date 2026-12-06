@@ -40,6 +40,7 @@ from .depth import *
 from .code_languages import *
 from .structures import *
 from .converter import *
+from .page import *
 from .cleaning import *
 from .issues import *
 from .reading import *

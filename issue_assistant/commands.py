@@ -20,8 +20,9 @@ from .constants import (
     POSSIBLE_DUPLICATE,
     REFUSED,
     STALE,
+    UNREAD_PAGE,
 )
-from .decisions import form_labels, issue_language
+from .decisions import form_labels, issue_language, offered_box, read_box
 from .digests import CLOSINGS
 from .github import GitHub
 from .issues import (
@@ -34,10 +35,8 @@ from .issues import (
     kind_of,
     marker,
     muted_label,
-    offers_box,
     record_run,
     runs_of,
-    text_of,
 )
 from .reading import CLEANED_READER, TextReader
 from .settings import Config, answers_category, label_names, limit
@@ -207,7 +206,7 @@ def again(
             )
         comments = github.comments(number)
         records = [item for item in comments if kind_of(item) in {"analysis", LET_IN}]
-        own_mute = muted_by_reporter(github, issue, comments, config)
+        own_mute = muted_by_reporter(github, issue, comments, config, reader)
         if not records and not own_mute:
             return f"#{number} has no analysis that the reporter could ask again."
         if any("again" in (marker(item) or ("", {}))[1] for item in records):
@@ -239,15 +238,23 @@ def muted_by_reporter(
     issue: dict[str, Any],
     comments: list[dict[str, Any]],
     config: Config,
+    reader: TextReader = CLEANED_READER,
 ) -> bool:
-    """Whether the issue is muted by the box of its form, which the reporter may undo.
+    """Whether the issue is muted by the box of its form, which the reporter may undo:
+    its text offers the box (offered_box), on `rendered` as its rendering shows it,
+    read with the texts of its language in one request, or the assistant kept out of
+    it since it couldn't read that rendering (render_unread).
 
     A maintainer's mute, with /assistant mute or by hand, is not theirs to end, also
     when they add the box to the text afterwards: a label that a person added, and
     the command, tell the two apart, as the command adds it as a bot does.
     """
-    if MUTED not in label_names(issue) or not offers_box(text_of(issue), config):
+    if MUTED not in label_names(issue):
         return False
+    if not any(kind_of(item) == UNREAD_PAGE for item in comments):
+        read_box(github, reader, issue, comments)
+        if not offered_box(issue, config, reader):
+            return False
     given = [command_of(issue, item) for item in comments if is_maintainer(item)]
     if any(item is not None and item.name == "mute" for item in given):
         return False
@@ -306,13 +313,37 @@ def add_form_labels(
 ) -> list[str]:
     """Add the labels that the area field of the form chooses and that the issue
     lacks, and give all that it chooses: on `rendered` from the rendering of its
-    text, which `reader` reads once for the command. When the text was edited
-    before the request, the issue as it is now chooses, read once more, so that an
-    early edit doesn't leave it without an area label for good."""
+    text, which `reader` reads once for the command (read_now)."""
+    return label_by_form(github, read_now(github, issue, reader), config, reader)
+
+
+def read_now(
+    github: GitHub, issue: dict[str, Any], reader: TextReader = CLEANED_READER
+) -> dict[str, Any]:
+    """Ask for the rendering of the text of the issue, no text of the task, and give
+    the issue whose text it read: when the text was edited before the request, the
+    issue as it is now, read once more, so that an early edit doesn't leave it
+    without an area label for good; nothing on `cleaned`. A request that failed goes
+    once more, as that of a text of the task does (#598): the box of the opt-out
+    counts as ticked on a text left out."""
     reader.read_issues(github, [issue])
     if reader.changed(issue):
         issue = github.issue(issue["number"])
         reader.read_issues(github, [issue])
+    if reader.failed(issue):
+        reader.read_issues(github, [issue])
+    return issue
+
+
+def label_by_form(
+    github: GitHub,
+    issue: dict[str, Any],
+    config: Config,
+    reader: TextReader = CLEANED_READER,
+) -> list[str]:
+    """Add the labels that the area field of the form chooses and that the issue
+    lacks, as the rendering of its text that `reader` holds shows it, and give all
+    that it chooses."""
     chosen = form_labels(issue, config, reader)
     missing = [name for name in chosen if name not in label_names(issue)]
     github.add_labels(issue["number"], missing)

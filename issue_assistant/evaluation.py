@@ -13,6 +13,7 @@ from contextlib import ExitStack
 from copy import deepcopy
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
+from itertools import islice
 from pathlib import Path
 from typing import Any
 
@@ -20,8 +21,9 @@ from .actionlint import load_yaml
 from .answer import parse_answer
 from .applying import other_issue, questions, vouched_for
 from .cleaning import code_span, one_line
-from .constants import MOST_EVALUATED, NEEDS_INFO, NO_PRIORITY
+from .constants import MOST_EVALUATED, MUTED, NEEDS_INFO, NO_PRIORITY
 from .context import discussions_of, write_context
+from .decisions import opted_out
 from .digests import share
 from .engines import ENGINES, Engine, Run, engine_named
 from .errors import AssistantError, GitHubError, SettingsError
@@ -34,7 +36,6 @@ from .issues import (
     is_maintainer,
     kind_of,
     labels_of_form,
-    opted_out,
     text_of,
 )
 from .learning import CHOSEN_GROUPS, plural
@@ -43,6 +44,7 @@ from .patterns import CODE, HTML_COMMENT
 from .reading import (
     READING_CLEANED,
     READING_RENDERED,
+    TextReader,
     discussion_texts,
     issue_texts,
     other_texts,
@@ -50,6 +52,7 @@ from .reading import (
 from .renderings import (
     COMMENT,
     CONTEXT_RENDERING_LIMITS,
+    REQUEST_TEXTS,
     Limits,
     RenderingKey,
     Renderings,
@@ -282,15 +285,19 @@ def sample_of(
     config: Config,
     issue: dict[str, Any],
     forms: dict[str, frozenset[str]],
+    reader: TextReader | None = None,
 ) -> Sample | str:
     """The sample of a closed issue that people labelled with a label of a scored
     group or closed as a duplicate of an older issue, and that the assistant never
     analyzed; for any other issue, such as one that a bot opened or whose reporter
     keeps the AI out of it, the key of LEFT_OUT that says why it is none. The
-    replay sees the labels of its form and of bots, not those that people chose."""
+    replay sees the labels of its form and of bots, not those that people chose.
+
+    On `rendered`, `reader` holds the rendering of a muted issue for its box, which
+    samples_among read."""
     if is_bot(issue["user"]):
         return "bot"
-    if opted_out(issue, config):
+    if opted_out(issue, config, reader):
         return "kept out"
     duplicate = issue["duplicate_of"]
     original = (
@@ -328,31 +335,47 @@ def sample_of(
 
 
 def choose_samples(
-    github: GitHub, config: Config, count: int
+    github: GitHub, config: Config, count: int, reading: str = READING_CLEANED
 ) -> tuple[list[Sample], Counter[str]]:
     """The samples of the `count` closed issues opened last that have one, and how
     many of the other closed issues that it read for them it left out, by the key of
-    LEFT_OUT that says why."""
-    return samples_among(github, config, github.closed_issues(), count)
+    LEFT_OUT that says why: on `rendered`, the box of a muted issue reads its
+    rendering."""
+    reader = TextReader(config.repository, reading)
+    return samples_among(github, config, github.closed_issues(), count, reader)
 
 
 def samples_among(
-    github: GitHub, config: Config, issues: Iterable[dict[str, Any]], count: int
+    github: GitHub,
+    config: Config,
+    issues: Iterable[dict[str, Any]],
+    count: int,
+    reader: TextReader | None = None,
 ) -> tuple[list[Sample], Counter[str]]:
     """The samples of the first `count` of the closed issues that have one, in their
     order, and how many of the others that it read for them it left out, by the key
-    of LEFT_OUT that says why."""
+    of LEFT_OUT that says why. With `reader`, it reads the renderings of the muted
+    issues for their box, those of REQUEST_TEXTS closed issues in one request."""
     chosen: list[Sample] = []
     left_out: Counter[str] = Counter()
     forms = issue_forms(config)
-    for issue in issues:
-        sample = sample_of(github, config, issue, forms)
-        if isinstance(sample, str):
-            left_out[sample] += 1
-            continue
-        chosen.append(sample)
-        if len(chosen) == count:
-            break
+    pending = iter(issues)
+    while batch := list(islice(pending, REQUEST_TEXTS)):
+        muted = [
+            issue
+            for issue in batch
+            if MUTED in label_names(issue) and not is_bot(issue["user"])
+        ]
+        if reader is not None and muted:
+            reader.read_issues(github, muted)
+        for issue in batch:
+            sample = sample_of(github, config, issue, forms, reader)
+            if isinstance(sample, str):
+                left_out[sample] += 1
+                continue
+            chosen.append(sample)
+            if len(chosen) == count:
+                return chosen, left_out
     return chosen, left_out
 
 
@@ -619,7 +642,9 @@ def first_renderings(
     doesn't hold yet, such as the results of its own search; what it read, or None
     when it asked for nothing.
 
-    The other issues are those of related_issues before its search. A source that
+    The other issues are those of related_issues before its search, also those whose
+    reporter keeps the AI out, which the replays leave out by the renderings of their
+    box (kept_in). A source that
     fails leaves every rendering to the replays, whose contexts fail on it as they
     do on `cleaned`."""
     repository = config.repository
@@ -636,9 +661,7 @@ def first_renderings(
                 [
                     item
                     for item in then.recent_issues(limit(config, "max_issues"))
-                    if item["number"] != number
-                    and not is_digest(item)
-                    and not opted_out(item, config)
+                    if item["number"] != number and not is_digest(item)
                 ],
             )
             discussions += discussion_texts(
@@ -1040,7 +1063,7 @@ def evaluate(
         )
     # The replays read again the comments and events that the choice read.
     github.remember()
-    samples, left_out = choose_samples(github, config, count)
+    samples, left_out = choose_samples(github, config, count, reading)
     if not samples:
         # Such as in a repository whose issues have only the labels of their forms
         # and of bots. The run passes, so that a measurement of every repository by hand

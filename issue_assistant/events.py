@@ -11,11 +11,14 @@ from .commands import (
     add_form_labels,
     answered,
     handle_command,
+    label_by_form,
     limited,
     mute,
+    read_now,
     reopen_if_answered,
     within_limits,
 )
+from .comments import render_unread
 from .constants import (
     BACKLOG,
     MAX_INSTRUCTION,
@@ -29,7 +32,9 @@ from .constants import (
     STALE,
     STARTING_ROLES,
     STEERED,
+    UNREAD_PAGE,
 )
+from .decisions import box_of, issue_language
 from .errors import AssistantError
 from .github import GitHub
 from .issues import (
@@ -44,13 +49,18 @@ from .issues import (
     text_of,
     without_box,
 )
-from .reading import CLEANED_READER, TextReader
+from .reading import CLEANED_READER, LeftOut, TextReader
+from .renderings import CHANGED, REQUEST_TEXTS
 from .settings import Config, answers_category, backlog_size, label_names
 from .values import command, created, login, moment
 
 # What an event on the issue of the digest does: comments and commands there start
 # nothing, and the AI never reads it.
 DIGEST_NOTE = "The issue of the digest: nothing to do."
+# Why the backlog leaves out an issue whose reporter keeps the AI out, and the start
+# of the reason for one whose rendering couldn't be read.
+KEPT_OUT = "muted, or its reporter keeps the AI out"
+UNREAD_REASON = "its rendering couldn't be read"
 
 
 @dataclass
@@ -104,12 +114,18 @@ def handle_event(
     if name == "issues" and action == "opened":
         # The owners of the areas of the form, by its labels or its area field,
         # without the AI; the first analysis assigns those of the areas that it adds
-        # to an issue still without.
-        areas = label_names(issue).union(add_form_labels(github, issue, config, reader))
+        # to an issue still without. The box reads the same rendering.
+        shown = read_now(github, issue, reader)
+        areas = label_names(issue).union(label_by_form(github, shown, config, reader))
         assign_owners(github, issue, areas, config)
         if NEEDS_TRIAGE not in current:
             github.add_labels(number, [NEEDS_TRIAGE])
-        if box_ticked(text_of(issue), config):
+        ticked = box_of(shown, config, reader)
+        if isinstance(ticked, LeftOut):
+            # A maintainer's issue gets no analysis anyway: muted without a comment.
+            told: list[dict[str, Any]] | None = None if is_maintainer(issue) else []
+            return keep_out_unread(github, shown, ticked.reason, config, reader, told)
+        if ticked:
             return keep_out_the_ai(github, number, config)
         if is_maintainer(issue):
             return Plan(number, notes=["Opened by a maintainer: no analysis."])
@@ -120,16 +136,27 @@ def handle_event(
             return Plan(number, notes=["A new title alone answers nothing."])
         by_reporter = login(payload.get("sender")) == author
         before = changes["body"].get("from")
-        # GitHub shows the box of the form as one that a click ticks in the issue.
-        clicked = by_reporter and box_ticked(text_of(issue), config) != box_ticked(
-            before, config
-        )
+        # GitHub shows the box of the form as one that a click ticks in the issue,
+        # on `rendered` as the rendering of the text as it is now shows it. GitHub
+        # keeps no rendering of the text before, which is read from its source.
+        now: dict[str, Any] = issue
+        box: bool | LeftOut | None = None
+        if by_reporter:
+            now = read_now(github, issue, reader)
+            box = box_of(now, config, reader)
+        if isinstance(box, LeftOut) and box.reason == CHANGED:
+            # The text changed again: the event of that edit decides, with this one
+            # as the text before it.
+            box = None
+        clicked = box is not None and bool(box) != box_ticked(before, config)
         plan = Plan(number)
-        if clicked and box_ticked(text_of(issue), config):
+        if clicked and isinstance(box, LeftOut):
+            plan = keep_out_unread(
+                github, now, box.reason, config, reader, github.comments(number)
+            )
+        elif clicked and box:
             plan = keep_out_the_ai(github, number, config)
-        if clicked and without_box(text_of(issue), config) == without_box(
-            before, config
-        ):
+        if clicked and without_box(text_of(now), config) == without_box(before, config):
             # A click answers no question, and unticking the box starts nothing.
             plan.notes = plan.notes or ["Unticking the box alone starts nothing."]
             return plan
@@ -177,6 +204,36 @@ def keep_out_the_ai(github: GitHub, number: int, config: Config) -> Plan:
             "/assistant unmute ends it."
         ],
     )
+
+
+def keep_out_unread(
+    github: GitHub,
+    issue: dict[str, Any],
+    reason: str,
+    config: Config,
+    reader: TextReader,
+    comments: list[dict[str, Any]] | None,
+) -> Plan:
+    """GitHub's rendering of the text of the issue couldn't be read, for `reason`, so
+    the box of [forms] opt_out_field counts as ticked: the issue is muted, and the
+    reporter learns why in a comment, once, in the language of the assistant's
+    comments, and that their /assistant again lets the AI in; with `comments` None,
+    for an issue of a maintainer, no one does. The note and the notice name the
+    reason, never a word of the text."""
+    number = issue["number"]
+    mute(github, number, config)
+    if comments is not None and not any(
+        kind_of(comment) == UNREAD_PAGE for comment in comments
+    ):
+        language = issue_language(issue, comments, reader, github)
+        github.comment(number, render_unread(login(issue.get("user")), language))
+    note = (
+        f"GitHub's rendering of #{number} couldn't be read ({reason}), so the box "
+        f"{config.opt_out_field!r} counts as ticked: muted on #{number} ({MUTED}), "
+        "no AI run; /assistant again of the reporter or /assistant unmute ends it."
+    )
+    command("notice", note)
+    return Plan(number, notes=[note])
 
 
 def issue_by_hand(
@@ -287,15 +344,22 @@ def backlog_by_hand(
     after = int(given)
     if number:
         return backlog_issue(github, number, after, actor, config, reader)
-    return choose_backlog(github, after, actor, config)
+    return choose_backlog(github, after, actor, config, reader)
 
 
 def choose_backlog(
-    github: GitHub, after: int, actor: str, config: Config
+    github: GitHub,
+    after: int,
+    actor: str,
+    config: Config,
+    reader: TextReader = CLEANED_READER,
 ) -> BacklogPlan:
     """The open issues after #`after` that a first analysis would have taken when
     they were new, the lowest numbers first, up to [engine] backlog_per_run; the
-    summary names each one that it leaves out, with the reason."""
+    summary names each one that it leaves out, with the reason.
+
+    On `rendered`, the box of each reads its rendering: those that the cheap reasons
+    keep, REQUEST_TEXTS to a request, only as far as the choice goes."""
     size = backlog_size(config)
     plan = BacklogPlan(
         notes=[
@@ -303,12 +367,17 @@ def choose_backlog(
         ]
     )
     left_out: dict[str, list[int]] = {}
-    for issue in sorted(github.every_open_issue(), key=lambda item: item["number"]):
+    issues = sorted(github.every_open_issue(), key=lambda item: item["number"])
+    issues = [issue for issue in issues if issue["number"] > after]
+    unread = [issue for issue in issues if not cheap_reason(issue)]
+    read = 0
+    for issue in issues:
         if len(plan.backlog) == size:
             break
-        if issue["number"] <= after:
-            continue
-        reason = left_out_of_backlog(github, issue, config)
+        if read < len(unread) and issue is unread[read]:
+            reader.read_issues(github, unread[read : read + REQUEST_TEXTS])
+            read += REQUEST_TEXTS
+        reason = left_out_of_backlog(github, issue, config, reader)
         if reason:
             left_out.setdefault(reason, []).append(issue["number"])
         else:
@@ -318,6 +387,12 @@ def choose_backlog(
         f"Left out, {reason}: {numbered(numbers)}."
         for reason, numbers in left_out.items()
     ]
+    if any(reason.startswith(UNREAD_REASON) for reason in left_out):
+        plan.notes.append(
+            "An issue left out because its rendering couldn't be read lies before "
+            "the number with which the next run goes on: run it by hand to give it "
+            "its analysis."
+        )
     if not size:
         plan.notes.append(
             f"[engine] backlog_per_run is 0, so the {BACKLOG} analyzes no issue."
@@ -339,22 +414,42 @@ def numbered(numbers: list[int]) -> str:
     return ", ".join(f"#{number}" for number in numbers) or "none"
 
 
-def left_out_of_backlog(github: GitHub, issue: dict[str, Any], config: Config) -> str:
-    """Why the backlog leaves the open issue out; empty for one that it analyzes.
-
-    It leaves out what a new issue would not have had analyzed either, such as the
-    issue of the digest, which the assistant's bot opened, and an issue with a first
-    analysis already: GitHub counts the comments of an issue, so only one with
-    comments costs a request.
-    """
+def cheap_reason(issue: dict[str, Any]) -> str:
+    """Why the backlog leaves the open issue out, by what it costs nothing to read."""
     if is_bot(issue.get("user")):
         return "opened by a bot"
     if is_maintainer(issue):
         return "opened by a maintainer"
     if issue.get("locked"):
         return "locked"
-    if MUTED in label_names(issue) or box_ticked(text_of(issue), config):
-        return "muted, or its reporter keeps the AI out"
+    if MUTED in label_names(issue):
+        return KEPT_OUT
+    return ""
+
+
+def left_out_of_backlog(
+    github: GitHub,
+    issue: dict[str, Any],
+    config: Config,
+    reader: TextReader = CLEANED_READER,
+) -> str:
+    """Why the backlog leaves the open issue out; empty for one that it analyzes.
+
+    It leaves out what a new issue would not have had analyzed either, such as the
+    issue of the digest, which the assistant's bot opened, an issue whose box is
+    ticked, on `rendered` as the rendering that `reader` holds shows it, and an
+    issue with a first analysis already: GitHub counts the comments of an issue, so
+    only one with comments costs a request. A text whose rendering couldn't be read
+    counts as the box ticked, with its reason.
+    """
+    reason = cheap_reason(issue)
+    if reason:
+        return reason
+    box = box_of(issue, config, reader)
+    if isinstance(box, LeftOut):
+        return f"{UNREAD_REASON} ({box.reason})"
+    if box:
+        return KEPT_OUT
     if issue.get("comments") and any(
         kind_of(comment) == "analysis" for comment in github.comments(issue["number"])
     ):
@@ -382,7 +477,9 @@ def backlog_issue(
     if "pull_request" in issue:
         raise AssistantError(f"#{number} is a pull request, not an issue.")
     reason = "closed" if issue["state"] != "open" else ""
-    reason = reason or left_out_of_backlog(github, issue, config)
+    if not reason and not cheap_reason(issue):
+        issue = read_now(github, issue, reader)
+    reason = reason or left_out_of_backlog(github, issue, config, reader)
     if reason:
         return Plan(
             number, notes=[f"The {BACKLOG} leaves #{number} out now: {reason}."]

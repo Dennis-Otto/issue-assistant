@@ -490,14 +490,6 @@ def without_box(body: str | None, config: Config) -> str:
     return opt_out_of(body or "", config.opt_out_field, config.opt_out_options)[2]
 
 
-def opted_out(issue: dict[str, Any], config: Config) -> bool:
-    """Whether the AI stays out of the issue at its reporter's wish, also when it
-    reads for another issue: the box is ticked and the issue still muted. Both ways
-    back remove the label: the reporter's /assistant again and a maintainer's
-    /assistant unmute."""
-    return MUTED in label_names(issue) and box_ticked(text_of(issue), config)
-
-
 def follow_up_due(
     comments: list[dict[str, Any]],
     author: str,
