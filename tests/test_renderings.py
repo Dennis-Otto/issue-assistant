@@ -1356,3 +1356,276 @@ def test_the_reads_of_a_command_come_together_for_one_notice():
     empty = assistant.Renderings()
     empty.add(assistant.Renderings(lowest=700))
     assert empty.lowest == 700
+
+
+# The decisions of the renderings at their edges (#636)
+
+RENDERINGS = assistant.renderings
+
+
+def test_the_bare_rows_of_a_row_lose_the_blanks_at_their_end_alone():
+    assert RENDERINGS.bare_rows("> a | b  ") == ("a | b", "a | b")
+    assert RENDERINGS.bare_rows("> - a | b \t") == ("- a | b", "a | b")
+
+
+@pytest.mark.parametrize(
+    ("row", "cells"),
+    [
+        ("a|b", 2),
+        ("|a|b|", 2),
+        ("a|", 1),
+        ("|", 1),
+        ("||", 1),
+        ("a\\|", 1),
+        ("a\\||", 1),
+    ],
+)
+def test_the_cells_of_a_row_without_its_outer_pipes(row, cells):
+    """A `|` at either end of a row separates no cells, and a row of one `|` is one
+    cell; an escaped `|` at the end is text."""
+    assert RENDERINGS.cells_of(row) == cells
+
+
+@pytest.mark.parametrize(
+    ("source", "cells"),
+    [
+        # A delimiter row counts only right below the row of its header.
+        ("|a|b|\n```\nx\n```\n|-|-|\n", 0),
+        # A delimiter row after the marker of an ordered list, read without it.
+        ("|a|\n1. |-|\n", 1),
+        # A header that is a list marker alone without its quote markers.
+        ("- \n|-|-|\n", 2),
+        # A delimiter row that is none, then a table further down.
+        ("|a|b|\n|-|x|\n|c|\n|-|\n", 1),
+        # A table at the very end of the text, without a line break after it.
+        ("|a|b|\n|-|-|", 2),
+    ],
+)
+def test_the_estimate_finds_each_table_where_it_can_start(source, cells):
+    assert assistant.rendering_estimate(source, REPOSITORY).cells == cells
+
+
+def test_the_aligned_cells_of_every_table_weigh_more():
+    """Each table whose delimiter row aligns a column weighs ALIGNED_CELL_BYTES for
+    each of its cells, the second as the first."""
+    source = "|a|\n|:-|\n\n|b|\n|:-|\n"
+    assert assistant.rendering_estimate(source, REPOSITORY).size == (
+        8 * len(source)
+        + 2 * assistant.TABLE_BYTES
+        + 2 * assistant.ALIGNED_CELL_BYTES
+        + 2 * assistant.COLON_BYTES
+    )
+
+
+def test_a_shortcode_weighs_an_emoji_besides_its_colons():
+    size = 8 * len(":tada:")
+    assert assistant.rendering_estimate(":tada:", REPOSITORY).size == (
+        size + assistant.EMOJI_BYTES + 2 * assistant.COLON_BYTES
+    )
+
+
+def test_a_comment_without_an_id_has_none():
+    assert assistant.comment_id({}) == ""
+    assert assistant.comment_id({"id": 7}) == "7"
+
+
+def estimated(number, size, cells=0):
+    text = assistant.Text(REPOSITORY, assistant.ISSUE, number, f"Issue {number}.")
+    return text, RENDERINGS.Estimate(size, cells)
+
+
+def numbers(requests):
+    return [[text.number for text in request] for request in requests]
+
+
+def test_a_request_takes_texts_up_to_its_budget_exactly():
+    """A request holds texts up to REQUEST_BYTES and REQUEST_CELLS, both included;
+    the next request counts from nothing."""
+    whole, half = assistant.REQUEST_BYTES, assistant.REQUEST_BYTES // 2
+    assert numbers(RENDERINGS.packed([estimated(1, half), estimated(2, half)])) == [
+        [1, 2]
+    ]
+    asked = [estimated(1, whole), estimated(2, half), estimated(3, half)]
+    assert numbers(RENDERINGS.packed(asked)) == [[1], [2, 3]]
+    whole, half = assistant.REQUEST_CELLS, assistant.REQUEST_CELLS // 2
+    asked = [estimated(1, 0, half), estimated(2, 0, half)]
+    assert numbers(RENDERINGS.packed(asked)) == [[1, 2]]
+    asked = [estimated(1, 0, whole), estimated(2, 0, half), estimated(3, 0, half)]
+    assert numbers(RENDERINGS.packed(asked)) == [[1], [2, 3]]
+
+
+def test_a_later_read_gets_no_failure_or_point_below_none():
+    limits = assistant.Limits(60.0, failures=10, points=150)
+    spent = assistant.Renderings(failed=12, points=200)
+    left = limits.after(spent, 1.0)
+    assert (left.failures, left.points) == (0, 0)
+
+
+def test_the_reads_of_a_command_add_up_their_failures_and_keep_the_lowest():
+    first = assistant.Renderings(failed=1, lowest=700)
+    first.add(assistant.Renderings(failed=2, lowest=800))
+    assert (first.failed, first.lowest) == (3, 700)
+
+
+def test_a_rendering_of_the_cap_exactly_is_kept():
+    text = assistant.Text(REPOSITORY, assistant.ISSUE, 1, "Issue 1.")
+    taken = RENDERINGS.Taken()
+    taken.keep(text, "Issue 1.", "x" * assistant.CAP)
+    assert text.key in taken.html and not taken.fallen
+
+
+def test_a_text_estimated_at_the_cap_exactly_is_asked_for():
+    github = GitHubOfRenderings()
+    body = "a" * (assistant.CAP // assistant.TEXT_BYTE)
+    assert assistant.rendering_estimate(body, REPOSITORY).size == assistant.CAP
+    text = issue(github, 1, body)
+    assert read(github, [text]).of(text) == html_of(body)
+
+
+@pytest.mark.parametrize(
+    ("error", "limited"),
+    [
+        # The primary rate limit, by its words alone or by its type alone.
+        (
+            assistant.GitHubError("gh graphql: API rate limit exceeded", status=403),
+            True,
+        ),
+        (assistant.GitHubError("gh graphql: x", types={"RATE_LIMITED"}), True),
+        (assistant.GitHubError("gh graphql: x", types={"rate_limited"}), False),
+        (assistant.GitHubError("gh graphql: x", status=502), False),
+    ],
+)
+def test_a_rate_limit_is_read_from_the_words_or_the_type_of_the_error(error, limited):
+    assert RENDERINGS.rate_limited(error) is limited
+
+
+@pytest.mark.parametrize(
+    ("error", "found"),
+    [
+        ({"type": "NOT_FOUND", "path": ["repository", "i1"]}, True),
+        ({"type": "FORBIDDEN", "path": ["repository", "i1"]}, True),
+        ({"type": "INTERNAL", "path": ["repository", "i1"]}, False),
+        ({"type": "NOT_FOUND", "path": ["repository", "i2"]}, False),
+        ("NOT_FOUND", False),
+    ],
+)
+def test_a_null_is_refused_only_by_a_null_type_on_its_very_path(error, found):
+    assert RENDERINGS.refused({"errors": [error]}, ["repository", "i1"]) is found
+
+
+def test_a_last_page_of_cursors_ends_at_no_cursor_of_another_shape():
+    page = {"pageInfo": {"hasNextPage": False, "endCursor": 5}, "edges": []}
+    body = {"data": {"repository": {"issue": {"comments": page}}}}
+    assert assistant.page_of(body) == ([], None, False)
+
+
+def test_a_request_counts_its_seconds_and_a_point_up_to_the_slow_bound():
+    """A request that takes SLOW_SECONDS exactly costs one point; the seconds of the
+    requests add up."""
+    github = GitHubOfRenderings(seconds=assistant.SLOW_SECONDS)
+    texts = [issue(github, 1), issue(github, 2, repository=OTHER)]
+    renderings = read(github, texts, assistant.Limits(60.0))
+    assert renderings.requests == 2
+    assert renderings.points == 2
+    assert renderings.seconds == 2 * assistant.SLOW_SECONDS
+
+
+def test_the_lowest_remaining_of_an_earlier_read_stays_the_lowest():
+    github = GitHubOfRenderings()
+    renderings = read(github, [issue(github, 1)], assistant.Limits(60.0, lowest=900))
+    assert renderings.lowest == 900
+
+
+def test_errors_of_a_rate_limit_in_an_answer_that_gh_passed_stop_the_renderings():
+    github = GitHubOfRenderings()
+    github.failing = lambda aliases, request: done(
+        {"data": None, "errors": [{"type": "RATE_LIMITED", "message": "Limited."}]}
+    )
+    renderings = read(github, [issue(github, 1), issue(github, 2)])
+    assert renderings.fallbacks == {assistant.OTHER_LIMIT: 2}
+    assert len(github.requests) == 1
+
+
+def test_each_window_that_starts_later_gets_its_cursor():
+    """Two windows of one request start after a comment that GitHub shows
+    collapsed: each gets the cursor of the comment before it, the second too."""
+    github = GitHubOfRenderings()
+    first = comments(github, 1, ["a", "b"], hidden=frozenset({0}))
+    second = comments(github, 2, ["x", "y"], hidden=frozenset({0}))
+    renderings = read(github, [*first, *second])
+    assert rendered(renderings, [first[1], second[1]]) == [html_of("b"), html_of("y")]
+    assert (
+        sum(request["query"] == assistant.CURSORS for request in github.requests) == 2
+    )
+
+
+def test_a_request_that_loses_all_its_texts_leaves_the_next_to_go():
+    github = GitHubOfRenderings()
+    held = comments(github, 12, ["c0", "c1"])
+    other = issue(github, 13)
+    github.failing = lambda aliases, request: (
+        SHAPES["a body cut off"] if is_cursors(request) else None
+    )
+    renderings = read(github, [held[0], task(held[1]), other])
+    assert renderings.of(held[1]) is None
+    assert renderings.of(other) == html_of("Issue 13.")
+
+
+def changed_answer(github, change):
+    """A `failing` that changes the repository of each answer to a request of
+    renderings, and leaves the reads of cursors alone."""
+
+    def failing(aliases, request):
+        if request["query"] == assistant.CURSORS:
+            return None
+        answer = json.loads(
+            github.answered(REPOSITORY, request, {"cost": 1, "remaining": 5000}).stdout
+        )
+        change(answer)
+        return done(answer)
+
+    return failing
+
+
+def answer_text(github, number, body=None):
+    if body is not None:
+        github.answers[(REPOSITORY, number)] = body
+    return assistant.Text(REPOSITORY, assistant.ANSWER, number, body or "Gone.")
+
+
+def test_an_answer_that_went_leaves_the_next_answer_to_be_taken():
+    github = GitHubOfRenderings()
+    texts = [answer_text(github, 1), answer_text(github, 2, "Answer 2.")]
+    renderings = read(github, texts)
+    assert rendered(renderings, texts) == [None, html_of("Answer 2.")]
+    assert renderings.fallbacks == {assistant.CHANGED: 1}
+
+
+def test_an_answer_whose_discussion_is_null_without_a_reason_fails():
+    github = GitHubOfRenderings()
+    text = answer_text(github, 1, "Answer 1.")
+    github.failing = changed_answer(
+        github, lambda answer: answer["data"]["repository"].update(a1=None)
+    )
+    renderings = read(github, [text])
+    assert renderings.fallbacks == {assistant.FAILED: 1}
+
+
+@pytest.mark.parametrize("entry", [None, "x", {"w0": ["x"]}])
+def test_a_window_of_an_issue_of_another_shape_fails_its_request(entry):
+    github = GitHubOfRenderings()
+    texts = comments(github, 12, ["a"])
+    github.failing = changed_answer(
+        github, lambda answer: answer["data"]["repository"].update(c12=entry)
+    )
+    renderings = read(github, texts)
+    assert renderings.fallbacks == {assistant.FAILED: 1}
+
+
+def test_the_comments_of_an_issue_that_went_leave_those_of_the_next_issue():
+    github = GitHubOfRenderings()
+    texts = [*comments(github, 1, ["a"]), *comments(github, 2, ["b"])]
+    github.gone = {1}
+    renderings = read(github, texts)
+    assert rendered(renderings, texts) == [None, html_of("b")]
+    assert renderings.fallbacks == {assistant.NULL_ANSWER: 1}

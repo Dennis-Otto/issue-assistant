@@ -196,6 +196,37 @@ def test_the_noise_and_the_size_of_step_2():
     assert assistant.graded_needed(0.0, 0.05) == 0
 
 
+def test_no_graded_issue_shows_no_difference():
+    """Without a graded issue, a measure shows a difference of 0, never of a whole
+    share, and a count measure no bound at all."""
+    found = assistant.compared([], "type")
+    assert (found.graded, found.better, found.worse, found.differing) == (0, 0, 0, 0)
+    assert found.difference == 0.0
+    counted = assistant.compared([], "area")
+    assert (counted.difference, counted.wrong) == (0.0, 0.0)
+    assert counted.bound is None and counted.wrong_bound is None
+
+
+def test_an_issue_whose_right_and_wrong_choices_change_alike_is_neither():
+    """A count measure counts an issue as better or worse by its net change, right
+    choices gained less wrong ones: one more right and one more wrong is neither,
+    though it differs."""
+    pairs = [(arm(area=(1, 0)), arm(area=(2, 1)))] * 3 + [
+        (arm(area=(1, 0)), arm(area=(2, 0))),
+        (arm(area=(1, 0)), arm(area=(1, 1))),
+    ]
+    found = assistant.compared(pairs, "area")
+    assert (found.better, found.worse, found.differing) == (1, 1, 5)
+
+
+def test_a_number_of_graded_issues_is_marked_below_the_fewest_that_size_step_2():
+    """FEWEST_GRADED is the size that step 2 needs for a margin of 5 points where
+    6 % of the issues differ; a number from it on stands without the mark."""
+    assert assistant.graded_needed(0.06, 0.05) == assistant.FEWEST_GRADED
+    assert assistant.few(assistant.FEWEST_GRADED - 1) == "148*"
+    assert assistant.few(assistant.FEWEST_GRADED) == "149"
+
+
 def test_type_is_right_when_it_is_one_of_the_types_people_chose():
     # An issue with two types is right on either; an answer without one, as spam,
     # is wrong where people chose one, and so is one without a priority.
@@ -376,6 +407,51 @@ def test_a_file_too_large_or_missing_is_refused(tmp_path):
         assistant.read_paired(path)
     with pytest.raises(assistant.AssistantError, match="can't read a file"):
         assistant.read_paired(tmp_path / "missing.json")
+
+
+def test_a_file_of_the_largest_size_is_read(tmp_path):
+    """PAIRED_BYTES is the size of the largest file that is read, not the first
+    that is refused."""
+    path = tmp_path / "paired.json"
+    data = full_run().as_json().encode("utf-8")
+    path.write_bytes(data + b" " * (assistant.PAIRED_BYTES - len(data)))
+    assert path.stat().st_size == assistant.PAIRED_BYTES
+    assert assistant.read_paired(path) == full_run()
+
+
+def test_a_number_beyond_the_largest_float_is_refused(tmp_path):
+    """JSON reads 1e999 as an infinite float, which no cost of a replay is."""
+    path = tmp_path / "paired.json"
+    data = full_run().as_json()
+    assert '"cost": 0.25,' in data
+    path.write_text(data.replace('"cost": 0.25,', '"cost": 1e999,', 1), "utf-8")
+    with pytest.raises(assistant.AssistantError, match="is no number of 0 or more"):
+        assistant.read_paired(path)
+
+
+def test_the_file_of_a_run_puts_each_value_on_a_row_of_its_own():
+    """Indented by one space, a file of hundreds of samples stays small and still
+    shows one value on each row, as a diff of two files reads them."""
+    assert full_run().as_json().startswith('{\n "format": 1,\n "repository": ')
+
+
+@pytest.mark.parametrize(
+    ("text", "deeper"),
+    [
+        # A backslash outside a string hides the bracket after it: that bracket
+        # nests nothing, and closes nothing either.
+        ("\\[" + "[" * 33, True),
+        ("\\]" + "[" * 33, True),
+        ("\\[" + "[" * 32, False),
+        # A bracket that closes takes off one level, never more, and never sets one.
+        ("[" * 32 + "]" + "[[", True),
+        ("[" * 32 + "]" + "[", False),
+        ("[]" + "[" * 32, False),
+        ("[{}]" + "{" * 33, True),
+    ],
+)
+def test_the_depth_of_a_file_counts_each_bracket_once(text, deeper):
+    assert assistant.nests_deeper(text, assistant.PAIRED_DEPTH) is deeper
 
 
 # The report
@@ -576,6 +652,9 @@ def test_a_report_without_costs_or_graded_types_says_so():
     )
     text = assistant.render_paired_report([run])
     assert "No issue is graded on Type in D against A, so nothing to size." in text
+    assert assistant.step_two_lines(assistant.pooled([run])) == [
+        "No issue is graded on Type in D against A, so nothing to size."
+    ]
     assert "| A | 1 | 0 | – | – | 40.0 | – |" in text
     costless = assistant.render_paired_report(
         [
@@ -622,6 +701,82 @@ def test_the_paired_report_holds_no_text_of_an_issue(tmp_path):
         *assistant.arm_json(assistant.EMPTY_ARM),
     }
     assert words - names == {"owner/project", "claude", "claude-opus-5-5", "2026-11-28"}
+
+
+def test_the_report_names_the_second_replay_of_a_only_where_the_run_has_it():
+    again = "with it again (A′) where the run has it, "
+    noise = " A′ against A shows how often the engine changes its answer by itself."
+    text = assistant.render_paired_report([pilot(2)])
+    assert f"cleaned (A), {again}and with the reading rendered (D)" in text
+    assert f"the same moment.{noise}\n" in text
+    run = paired_run([sample(n, {A: arm(), D: arm()}) for n in (1, 2)], arms="AD")
+    text = assistant.render_paired_report([run])
+    assert "cleaned (A), and with the reading rendered (D), all with one memo and " in (
+        text
+    )
+    assert "the same moment.\n" in text and "A′" not in text
+
+
+def test_each_measure_has_the_columns_of_its_kind():
+    """A measure that is right or wrong on an issue has a difference and its lower
+    bound; a count measure has the right and the wrong choices per issue."""
+    samples = assistant.pooled([full_run()])
+    arms = assistant.arms_of([full_run()])
+    yes_no = assistant.measure_rows(samples, "type", arms)
+    assert yes_no[2].endswith("| Differ (95 %) | Difference | Lower bound |")
+    count = assistant.measure_rows(samples, "area", arms)
+    assert count[2].endswith(
+        "| Differ (95 %) | Right per issue (lower bound) | Wrong per issue (upper "
+        "bound) |"
+    )
+
+
+def test_a_report_counts_the_samples_whose_context_alone_changed():
+    samples = [
+        triple(1, own_text=True, context=True),
+        triple(2, context=True),
+        triple(3, context=True),
+        triple(4),
+    ]
+    text = assistant.render_paired_report([paired_run(samples)])
+    assert (
+        "- **Their own text changed in D:** 1; only their context changed: 2." in text
+    )
+
+
+def test_an_arm_of_which_no_replay_counted_what_it_took_out_shows_a_dash():
+    """A replay of a file of before #585 counted nothing of the converter: its arm
+    shows a dash, whatever the other arms counted."""
+    counted = dict.fromkeys(assistant.TAKEN_OUT, 0) | {"unknown": 2}
+    run = paired_run(
+        [
+            sample(
+                n,
+                {A: arm(taken=None), D: arm(taken=counted)},
+            )
+            for n in (1, 2)
+        ],
+        arms="AD",
+    )
+    text = assistant.render_paired_report([run])
+    assert "| Unknown to the converter | – | 4 |" in text
+    assert "- **Not counted by the converter:** 2 of 4 replays" in text
+
+
+def test_a_question_both_arms_ask_rightly_is_graded_and_neither_better_nor_worse():
+    run = paired_run(
+        [
+            triple(1, a=arm(asks=True), d=arm(asks=True), asked=True),
+            triple(2, d=arm(asks=True), asked=False),
+            triple(3, asked=False),
+        ]
+    )
+    text = assistant.render_paired_report([run])
+    assert (
+        "- **D against A:** the duplicates differ on 0 and the question on 1 of 3 "
+        "samples. Nothing to grade on the duplicates. Of 3 graded on the questions, "
+        "0 better and 1 worse." in text
+    )
 
 
 # The command

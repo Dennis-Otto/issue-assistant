@@ -14,6 +14,7 @@ import subprocess
 import sys
 from datetime import date, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import yaml
@@ -2915,6 +2916,167 @@ def test_the_attachments_that_evaluate_didn_t_download_are_counted_apart(
     assert set(assistant.NOTICE_TITLES) == {name for name, _ in assistant.REMOVED} | {
         "undownloaded"
     }
+
+
+def test_d_counts_the_requests_of_its_own_replay(root, config, github, monkeypatch):
+    """A result of D's search that the memo doesn't hold is asked for in its replay;
+    the request fails, and D counts it, its failure and its points."""
+    searched(github)
+    found_issue = closed(3, 60) | {"body": "Three"}
+    github.search = lambda query: [
+        found_issue | {"repository_url": f"https://api.github.com/repos/{REPOSITORY}"}
+    ]
+    monkeypatch.setattr(
+        assistant.paired_runs.Limits,
+        "of_evaluation",
+        lambda samples: assistant.Limits(60.0),
+    )
+    github.rendering.failing = lambda aliases, request: (
+        SHAPES["a 504 with an HTML page"] if "i3" in aliases else None
+    )
+    engine = ArmsEngine(root, replies(20, times=2))
+    _, run, _ = paired(root, config, github, engine, count=1, skip=(21, 22))
+    d = run["samples"][0]["arms"]["D"]
+    assert (d["calls"]["requests"], d["calls"]["failed"]) == (1, 1)
+    assert d["calls"]["points"] == assistant.FAILED_POINTS
+    assert d["fallbacks"]["request"] == 1
+
+
+def test_a_paired_run_takes_up_to_its_most_samples(root, config, github):
+    """MOST_PAIRED samples are the most that a run may ask for: here every issue
+    is skipped, so the run ends before its first replay."""
+    report = root.parent / "project-paired.md"
+    engine = ArmsEngine(root, {})
+    skip = frozenset(range(1, 1000))
+    lines, tables = assistant.evaluate_paired(
+        github, config, assistant.MOST_PAIRED, "AD", skip, report, engine, DAY
+    )
+    assert tables == "" and lines and engine.read == []
+    most = assistant.MOST_PAIRED
+    with pytest.raises(assistant.AssistantError, match=f"to {most}, not {most + 1}"):
+        assistant.evaluate_paired(
+            github, config, assistant.MOST_PAIRED + 1, "AD", skip, report, engine, DAY
+        )
+
+
+def test_each_arm_records_what_its_answer_chose_and_what_it_read(
+    root, config, github, monkeypatch
+):
+    """A answers with no duplicate and no question, D with a sure duplicate and a
+    question. A, which runs first, reads the comments of the older issue and the
+    releases, which the memo doesn't hold yet; D reads them from the memo, and only
+    the issue that its duplicate names. A reads cleaned, so it counts no rendering,
+    and each arm its own seconds."""
+    clock = iter([100.0, 101.23456, 200.0, 202.5])
+    monkeypatch.setattr(
+        assistant.paired_runs, "time", SimpleNamespace(monotonic=lambda: next(clock))
+    )
+    duplicate = {"number": 7, "confidence": "high", "reason": "The same card."}
+    answers = {
+        20: [
+            make_answer(),
+            make_answer(
+                duplicates=[duplicate],
+                missing_information=["The version of the card."],
+            ),
+        ]
+    }
+    _, run, _ = paired(
+        root, config, github, ArmsEngine(root, answers), count=1, skip=(21, 22)
+    )
+    arms = run["samples"][0]["arms"]
+    a, d = arms["A"], arms["D"]
+    assert (a["duplicates"], a["sure"], a["asks"]) == ([], None, False)
+    assert (d["duplicates"], d["sure"], d["asks"]) == ([7], 7, True)
+    assert (a["seconds"], d["seconds"]) == (1.235, 2.5)
+    assert a["calls"] == {
+        "searches": 0,
+        "reads": 2,
+        "requests": 0,
+        "failed": 0,
+        "points": 0,
+        "seconds": 0.0,
+    }
+    assert d["calls"]["reads"] == 1
+    assert set(a["fallbacks"].values()) == {0}
+
+
+def test_an_arm_whose_context_fails_counts_nothing_of_it(
+    root, config, github, monkeypatch
+):
+    real = assistant.paired_runs.write_context
+
+    def write(then, number, mode, config, *, reading, counted):
+        if reading == assistant.READING_RENDERED:
+            raise assistant.AssistantError("#20 failed.")
+        return real(then, number, mode, config, reading=reading, counted=counted)
+
+    monkeypatch.setattr(assistant.paired_runs, "write_context", write)
+    engine = ArmsEngine(root, replies(20, times=1))
+    _, run, _ = paired(root, config, github, engine, count=1, skip=(21, 22))
+    d = run["samples"][0]["arms"]["D"]
+    assert d["failed"] == "context"
+    assert set(d["fallbacks"].values()) == {0}
+    assert set(d["notices"].values()) == {0}
+    assert set(d["taken"].values()) == {0}
+    assert (d["calls"]["requests"], d["calls"]["failed"], d["calls"]["points"]) == (
+        0,
+        0,
+        0,
+    )
+    assert d["calls"]["seconds"] == 0.0
+
+
+def test_an_arm_whose_duplicate_github_fails_to_read_chooses_nothing(
+    root, config, github
+):
+    """Its answer parsed, but GitHub failed on the issue that it names: the arm
+    fails, and none of its labels counts."""
+    duplicate = {"number": 7, "confidence": "high", "reason": "The same card."}
+    answers = {20: [make_answer(), make_answer(duplicates=[duplicate])]}
+    github.fail("^GET issues/7$", assistant.GitHubError("HTTP 502"))
+    _, run, _ = paired(
+        root, config, github, ArmsEngine(root, answers), count=1, skip=(21, 22)
+    )
+    d = run["samples"][0]["arms"]["D"]
+    assert d["failed"] == "github"
+    assert set(map(tuple, d["choices"].values())) == {(0, 0)}
+    assert (d["duplicates"], d["sure"]) == ([], None)
+
+
+def test_a_sample_whose_own_text_reads_the_same_changed_only_its_context(
+    root, config, github
+):
+    marked(github)
+    github.store[20] |= {
+        "body": "The live card stays empty.",
+        "body_html": "<p>The live card stays empty.</p>",
+    }
+    engine = ArmsEngine(root, replies(20, times=2))
+    _, run, _ = paired(root, config, github, engine, count=1, skip=(21, 22))
+    (sample,) = run["samples"]
+    (_, cleaned), (_, rendered) = engine.read
+    assert cleaned["issue.md"] == rendered["issue.md"]
+    assert (sample["own_text"], sample["context"]) == (False, True)
+
+
+def test_d_counts_the_attachments_of_its_own_reading(root, config, github):
+    """An attachment that the source names and the rendering doesn't show is one
+    that A counts and D doesn't."""
+    log = "https://github.com/user-attachments/files/101/home-assistant.log"
+    github.store[20]["body"] = f"It fails.\n\n[home-assistant.log]({log})"
+    github.store[20]["body_html"] = '<p dir="auto">It fails.</p>'
+    engine = ArmsEngine(root, replies(20, times=2))
+    _, run, _ = paired(root, config, github, engine, count=1, skip=(21, 22))
+    arms = run["samples"][0]["arms"]
+    assert arms["A"]["notices"]["undownloaded"] == 1
+    assert arms["D"]["notices"]["undownloaded"] == 0
+
+
+def test_a_run_without_a_rendering_or_a_text_left_out_says_so():
+    with pytest.raises(assistant.AssistantError) as raised:
+        assistant.paired_runs.rendered_at_all(assistant.Renderings(), 3)
+    assert str(raised.value).endswith("first replay. Texts left out: 0.")
 
 
 def test_the_paired_json_is_written_after_each_sample(root, config, github):
