@@ -1,3 +1,0 @@
-### Bug fixes
-
-- The AI no longer runs for an answer that the assistant would throw away. On a locked issue, a maintainer's comment, the reporter's answer and the reporter's comment after a release start no AI and count no run of the day, and `/assistant again`, `ask` and `duplicate` are refused with 😕; `not-duplicate`, `waiting`, `mute` and `unmute` still work. A real run by hand on a closed or locked discussion, or a `release-reply` by hand on an open issue, ends before the AI and writes nothing. A dry run by hand there shows in its summary what it would post or do, below a line that says a real run doesn't, as on a closed issue.
