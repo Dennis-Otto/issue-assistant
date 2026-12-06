@@ -14,6 +14,7 @@ import pytest
 import issue_assistant as assistant
 from support import (
     BOT_USER,
+    BOX_TICKED,
     BUG_BODY,
     NOW,
     REPOSITORY,
@@ -146,7 +147,6 @@ def test_a_run_by_hand_takes_the_area_of_the_form_from_its_rendering(decided):
         "above the cap",
         "a null answer",
         "a failed request",
-        "an edit before the request",
     ],
 )
 def test_an_issue_whose_rendering_can_t_be_read_gets_no_area_label_and_no_owners(
@@ -172,6 +172,48 @@ def test_an_issue_whose_rendering_can_t_be_read_gets_no_area_label_and_no_owners
         f"::notice::#12: GitHub's rendering of its text couldn't be read ({reason}), "
         "so its form chooses no area label and no owners.\n"
     ) in capsys.readouterr().out
+
+
+def test_an_edit_before_the_request_takes_the_area_from_the_issue_as_it_is_now(
+    decided, capsys
+):
+    """The reporter edits the issue before the job asks for its rendering: the issue
+    as GitHub holds it now chooses the area and the owners, read once more."""
+    opened = make_issue(body=TEXTS["form-shown-only"]["text"] + "\nTypo", labels=())
+    github = FakeGitHub(decided, make_issue(**shown("form-shown-only"), labels=()))
+    taken = reader()
+    plan = assistant.handle_event(
+        github, "issues", event("opened", opened), decided, reader=taken
+    )
+    assert plan.mode == "triage"
+    assert github.writes[:2] == ["add docs to #12", "assign #12 to ann"]
+    assert requests(github) == 2
+    assert not taken.renderings.reasons
+    assert "couldn't be read" not in capsys.readouterr().out
+
+
+def test_an_issue_edited_again_before_its_second_request_gets_no_area(decided):
+    """Read once more, and edited once more: the form chooses nothing."""
+    issue = make_issue(body=BUG_BODY, labels=())
+    github = FakeGitHub(decided, dict(issue))
+    github.store[12]["body"] = BUG_BODY + "\nEdited."
+    real = github.issue
+    github.issue = lambda number: {**real(number), "body": BUG_BODY + "\nAgain."}
+    taken = reader()
+    assert assistant.add_form_labels(github, issue, decided, taken) == []
+    assert requests(github) == 2
+    assert set(taken.renderings.reasons.values()) == {assistant.CHANGED}
+
+
+def test_a_reason_that_is_not_an_edit_is_kept():
+    taken = reader()
+    issue = make_issue(body=BUG_BODY)
+    assert not taken.changed(issue)
+    taken.renderings = assistant.Renderings()
+    key = (REPOSITORY, assistant.ISSUE, 12, "")
+    taken.renderings.fall(key, assistant.FAILED)
+    assert not taken.changed(issue)
+    assert taken.renderings.reasons == {key: assistant.FAILED}
 
 
 SHAPES_FAILED = assistant.subprocess.CompletedProcess(["gh"], 1, "", "gh: HTTP 502")
@@ -253,6 +295,90 @@ def test_the_language_follows_the_rendering_when_the_reporter_answers(
     ]
     assistant.reopen_if_answered(github, issue, at(0.5), config, reader=reader())
     assert chosen == ["de"]
+
+
+def asked_by_a_maintainer(config, days, *comments):
+    """An issue without an analysis whose questions a maintainer asked `days` ago."""
+    github = FakeGitHub(
+        config, make_issue(body=ENGLISH, labels=("bug", "needs-info"), days_ago=17)
+    )
+    github.event_store[12] = [
+        {
+            "event": "labeled",
+            "label": {"name": "needs-info"},
+            "actor": {"login": "owner", "type": "User"},
+            "created_at": at(days),
+        }
+    ]
+    asked = make_comment(7, "owner", "Which version?", days, association="OWNER")
+    github.comment_store[12] = [*comments, asked]
+    return github
+
+
+def test_the_language_follows_the_rendering_when_the_reporter_is_reminded(
+    config, monkeypatch
+):
+    chosen = spied(monkeypatch, assistant.sweeps)
+    github = asked_by_a_maintainer(config, 16, reporter_comment(6, 16.5))
+    issue = github.store[12]
+    assert assistant.sweep_waiting(github, issue, NOW, config.lifecycle, reader())
+    assert chosen == ["de"]
+
+
+def test_a_waiting_issue_that_gets_no_comment_reads_no_rendering(config, monkeypatch):
+    chosen = spied(monkeypatch, assistant.sweeps)
+    github = asked_by_a_maintainer(config, 5, reporter_comment(6, 5.5))
+    issue = github.store[12]
+    assert assistant.sweep_waiting(github, issue, NOW, config.lifecycle, reader()) == []
+    assert chosen == [] and requests(github) == 0
+
+
+def readers_of_the_language(monkeypatch, module):
+    """The readers that the callers in `module` gave for the language."""
+    given = []
+    real = assistant.decisions.issue_language
+
+    def language(issue, comments, reader=None, github=None):
+        given.append(reader)
+        return real(issue, comments, reader, github)
+
+    monkeypatch.setattr(module, "issue_language", language)
+    return given
+
+
+def test_the_closing_of_a_duplicate_reads_the_language_with_the_sweep_s_reader(
+    config, monkeypatch
+):
+    given = readers_of_the_language(monkeypatch, assistant.sweeps)
+    github = FakeGitHub(
+        config,
+        make_issue(7, labels=("bug",)),
+        make_issue(labels=("bug", "needs-triage", "possible-duplicate")),
+    )
+    body = assistant.render_marker("analysis", lang="en", questions=0, duplicate=7)
+    github.comment_store[12] = [make_comment(50, "bot", body, 3)]
+    taken = reader()
+    issue = github.store[12]
+    assert assistant.sweep_duplicate(github, issue, NOW, config.lifecycle, taken) == [
+        "#12: closed as a duplicate of #7."
+    ]
+    assert given == [taken]
+
+
+def test_a_reporter_s_again_reads_the_language_with_the_command_s_reader(
+    config, monkeypatch
+):
+    given = readers_of_the_language(monkeypatch, assistant.commands)
+    issue = make_issue(
+        labels=("bug", "needs-triage", "assistant-muted"), body=BOX_TICKED
+    )
+    github = FakeGitHub(config, issue)
+    comment = make_comment(5, "reporter", "/assistant again", 0)
+    github.comment_store[12] = [comment]
+    taken = reader()
+    plan = assistant.again(github, github.store[12], comment, False, config, taken)
+    assert plan.mode == "triage"
+    assert given == [taken]
 
 
 def test_the_language_follows_the_rendering_when_a_fix_is_merged_and_released(
@@ -353,15 +479,31 @@ def test_the_release_awaits_and_names_only_the_fixes_that_github_shows(config):
 
 def test_a_description_without_a_rendering_labels_nothing_and_says_so(config, capsys):
     github = FakeGitHub(config, make_issue(labels=("bug",)))
-    github.pull_store = [make_pull(body="Fixes #12" + TOO_LARGE)]
+    github.pull_store = [make_pull(body="Fixes #12")]
+    github.rendering.failing = lambda aliases, request: SHAPES_FAILED
     notice = (
         "#12: GitHub's rendering of the description of #40 couldn't be read "
-        f"({assistant.ESTIMATED_TOO_LARGE}); it stays as it is, and the next sweep "
-        "reads it again."
+        f"({assistant.FAILED}); it stays as it is, and the next sweep reads it again."
     )
     assert assistant.mark_fixed(github, NOW, reader=reader()) == [notice]
     assert f"::notice::{notice}\n" in capsys.readouterr().out
-    assert github.writes == [] and requests(github) == 0
+    assert github.writes == []
+
+
+def test_a_description_too_large_to_render_counts_as_github_s_link(config, capsys):
+    """Its rendering never fits, so waiting for it would keep the issue for good."""
+    github = FakeGitHub(config, make_issue(labels=("bug",)))
+    github.pull_store = [make_pull(body="Fixes #12" + TOO_LARGE)]
+    notice = (
+        "#12: the description of #40 is too large to render "
+        f"({assistant.ESTIMATED_TOO_LARGE}); GitHub's link counts as the fix."
+    )
+    done = assistant.mark_fixed(github, NOW, reader=reader())
+    assert done[0] == notice
+    assert f"::notice::{notice}\n" in capsys.readouterr().out
+    assert "add fixed-in-next-release to #12" in github.writes
+    # None for the description, one for the language of the issue's comment.
+    assert requests(github) == 1
 
 
 def test_a_fixing_pull_request_without_a_rendering_stays_awaited(config, capsys):

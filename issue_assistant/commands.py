@@ -306,8 +306,13 @@ def add_form_labels(
 ) -> list[str]:
     """Add the labels that the area field of the form chooses and that the issue
     lacks, and give all that it chooses: on `rendered` from the rendering of its
-    text, which `reader` reads once for the command."""
+    text, which `reader` reads once for the command. When the text was edited
+    before the request, the issue as it is now chooses, read once more, so that an
+    early edit doesn't leave it without an area label for good."""
     reader.read_issues(github, [issue])
+    if reader.changed(issue):
+        issue = github.issue(issue["number"])
+        reader.read_issues(github, [issue])
     chosen = form_labels(issue, config, reader)
     missing = [name for name in chosen if name not in label_names(issue)]
     github.add_labels(issue["number"], missing)

@@ -43,6 +43,7 @@ from .issues import (
     marker,
 )
 from .reading import CLEANED_READER, LeftOut, TextReader
+from .renderings import ARRIVED_TOO_LARGE, ESTIMATED_TOO_LARGE
 from .settings import DEFAULT_LIFECYCLE, Lifecycle, label_names, requests_a_feature
 from .values import command, created, day_of, days_between, login, moment, over
 
@@ -50,6 +51,8 @@ from .values import command, created, day_of, days_between, login, moment, over
 # that turning locking on in a repository with many old issues stays within the
 # limits of GitHub for writes.
 LOCKS_PER_SWEEP = 25
+# Why the rendering of a text never comes, however often a sweep asks for it.
+TOO_LARGE = (ESTIMATED_TOO_LARGE, ARRIVED_TOO_LARGE)
 
 # Pull requests merged this long ago still mark the issues they fix, in case the
 # event of the merge was missed.
@@ -361,6 +364,16 @@ def mark_fixed(
             if not github.owns(reference) or reference["state"] == "CLOSED":
                 continue
             denial = description_denies(pull, github.repository, number, reader)
+            if isinstance(denial, LeftOut) and denial.reason in TOO_LARGE:
+                # Its rendering never fits: GitHub's link decides, as the release
+                # reads such a fix, so that the issue doesn't wait for good.
+                large = (
+                    f"#{number}: the description of #{pull['number']} is too large "
+                    f"to render ({denial.reason}); GitHub's link counts as the fix."
+                )
+                command("notice", large)
+                done.append(large)
+                denial = False
             if isinstance(denial, LeftOut):
                 unread = (
                     f"#{number}: GitHub's rendering of the description of "

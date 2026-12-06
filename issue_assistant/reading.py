@@ -40,6 +40,7 @@ from .github import GitHub
 from .issues import collapsed
 from .renderings import (
     ANSWER,
+    CHANGED,
     COMMENT,
     CONTEXT_RENDERING_LIMITS,
     DISCUSSION,
@@ -402,6 +403,18 @@ class TextReader:
         """Ask for the renderings of the texts of the issues, none a text of the
         task; nothing on `cleaned`."""
         self.read(github, other_texts(self.repository, issues))
+
+    def changed(self, item: dict[str, Any]) -> bool:
+        """Whether the rendering of the issue `item` was left out because its text
+        changed before the request. That reason is forgotten, so that a read of the
+        issue as it is now asks for its rendering again."""
+        key = (self.repository, ISSUE, item["number"], "")
+        renderings = self.renderings
+        if renderings is None or renderings.reasons.get(key) != CHANGED:
+            return False
+        del renderings.reasons[key]
+        renderings.fallbacks[CHANGED] -= 1
+        return True
 
     def discussion(self, item: dict[str, Any]) -> Read:
         return self.markdown(
