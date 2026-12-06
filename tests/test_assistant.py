@@ -13950,6 +13950,28 @@ def test_a_duplicate_closes_three_days_after_the_notice(config):
     assert body.startswith("<!-- issue-assistant:closed-duplicate of=7 -->")
 
 
+def test_two_duplicates_that_name_each_other_close_only_one(config):
+    github = FakeGitHub(
+        config,
+        make_issue(7, labels=("bug", "possible-duplicate")),
+        make_issue(labels=("bug", "possible-duplicate")),
+    )
+    for number, other in ((7, 12), (12, 7)):
+        body = assistant.render_marker("duplicate", lang="en", duplicate=other)
+        github.comment_store[number] = [make_comment(50 + number, "bot", body, 3)]
+    lines = assistant.sweep(github, NOW)
+    states = {number: github.store[number]["state"] for number in (7, 12)}
+    assert sorted(states.values()) == ["closed", "open"]
+    (closed,) = [number for number, state in states.items() if state == "closed"]
+    (kept,) = [number for number, state in states.items() if state == "open"]
+    assert lines == [
+        f"#{closed}: closed as a duplicate of #{kept}.",
+        f"#{kept}: stays open, the duplicate notice was objected to or is outdated.",
+    ]
+    assert github.labels_of(kept) == {"bug"}
+    assert not github.posted(kept)
+
+
 def test_a_duplicate_waits_for_the_three_days(config):
     github = possible_duplicate(config, 2.9)
     assert assistant.sweep(github, NOW) == []

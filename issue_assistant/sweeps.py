@@ -423,6 +423,8 @@ def mark_fixed(
     # Read once, by the first issue to mark.
     releases = cache(github.releases)
     entries: list[Entry] = []
+    # The issues that an earlier pull request of this sweep marks: a later one
+    # leaves them alone, and a mark that GitHub failed waits for the next sweep.
     marking: set[int] = set()
     for pull in sorted(pulls, key=lambda item: item["mergedAt"]):
         if pull["baseRefName"] != branch:
@@ -970,6 +972,15 @@ def sweep_duplicate(
     )
     kind, said = marker(notice)  # type: ignore[misc]
     original = other_issue(github, int(said["duplicate"]), number)
+    outdated = relabeled(
+        github,
+        number,
+        [POSSIBLE_DUPLICATE],
+        line=(
+            f"#{number}: stays open, the duplicate notice was objected to or"
+            " is outdated."
+        ),
+    )
     # A notice from before an original had to be vouched for closes nothing; a
     # maintainer who names the original vouches for it.
     if (
@@ -978,18 +989,16 @@ def sweep_duplicate(
         or original["state"] != "open"
         or (kind == "analysis" and not vouched_for(original))
     ):
-        return relabeled(
-            github,
-            number,
-            [POSSIBLE_DUPLICATE],
-            line=(
-                f"#{number}: stays open, the duplicate notice was objected to or"
-                " is outdated."
-            ),
-        )
+        return outdated
     posted = posted_since(comments, "closed-duplicate", created(notice))
 
     def close() -> list[str]:
+        # The step decides for every issue before it writes, so an earlier write of
+        # this sweep may have closed the original since: of two notices that name
+        # each other, one issue closes and the other stays open.
+        current = other_issue(github, original["number"], number)
+        if not current or current["state"] != "open":
+            return outdated.write()
         if not posted:
             language = issue_language(issue, comments, reader, github)
             github.comment(
