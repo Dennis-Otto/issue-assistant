@@ -4,6 +4,16 @@ All notable changes of the issue assistant. The complete notes of every version,
 
 ## Unreleased
 
+## [1.19.3](https://github.com/Dennis-Otto/issue-assistant/compare/v1.19.2...v1.19.3) (2026-12-06)
+
+### Bug fixes
+
+- The box of the opt-out now counts also when its words or the heading of its field run over three rows or more, go on in a second paragraph of the item, or have a line break, a link or markup inside them; a short name of the field never counts inside a longer word.
+- The AI no longer runs for an answer that the assistant would throw away. On a locked issue, a maintainer's comment, the reporter's answer and the reporter's comment after a release start no AI and count no run of the day, and `/assistant again`, `ask` and `duplicate` are refused with 😕; `not-duplicate`, `waiting`, `mute` and `unmute` still work. A real run by hand on a closed or locked discussion, or a `release-reply` by hand on an open issue, ends before the AI and writes nothing. A dry run by hand there shows in its summary what it would post or do, below a line that says a real run doesn't, as on a closed issue.
+- The language of the assistant's own comments, the area label of a form with its owners, and whether the description of a merged pull request denies a fix now follow GitHub's own rendering of the texts, as the AI reads them since 1.19.0. A text whose rendering can't be read chooses nothing: no area label and no owners, no words for the language, and the sweep labels no fix for a pull request whose description it can't read until it can. With `reading = "cleaned"` they read the cleaned source as before.
+- A comment on a closed and locked issue no longer reopens it, labels it or gives it `needs-triage`. A locked issue stays as it is for a comment, as for an edit, also when its author has write access.
+- A busy sweep now reads the descriptions of the fixes and the texts that choose the language of its comments once for each step, so that in a repository with many fixed issues waiting for a release and many issues to lock, every comment of the sweep comes in the language of its issue and no description of a fix is left unread.
+
 ## [1.19.2](https://github.com/Dennis-Otto/issue-assistant/compare/v1.19.1...v1.19.2) (2026-12-01)
 
 ### Bug fixes
