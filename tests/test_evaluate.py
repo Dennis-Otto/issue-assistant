@@ -6,7 +6,6 @@ the engine's command line would, and answers by what it finds there.
 """
 
 import dataclasses
-import itertools
 import json
 import os
 import re
@@ -3270,13 +3269,18 @@ def test_the_seconds_of_the_renderings_are_kept_to_the_millisecond(
 ):
     """The run and the arm that asks for a rendering in its replay keep the seconds
     that their requests took, to the millisecond: here each request takes 0.1234
-    seconds of the clock of the test, which counts on with each look at it. The run
-    asks twice, D once, for a result of its search that the memo doesn't hold."""
+    seconds of the clock of the test, which moves on only while a request is sent,
+    however often the reading looks at it. The run asks twice, D once, for a result
+    of its search that the memo doesn't hold."""
     real = assistant.github.read_renderings
-    ticks = itertools.count()
+    now = [0.0]
 
     def reading(texts, limits, send, wait):
-        return real(texts, limits, send, lambda: next(ticks) * 0.1234, wait)
+        def sending(request, timeout):
+            now[0] += 0.1234
+            return send(request, timeout)
+
+        return real(texts, limits, sending, lambda: now[0], wait)
 
     monkeypatch.setattr(assistant.github, "read_renderings", reading)
     searched(github)
