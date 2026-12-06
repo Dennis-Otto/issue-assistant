@@ -7869,6 +7869,278 @@ def test_a_row_goes_on_with_fenced_code_by_its_containers():
     assert assistant.code_row("", "> ") == (False, False)
 
 
+@pytest.mark.parametrize(
+    ("text", "found"),
+    [
+        # In a list item, a row that starts with less than the item's blanks ends the
+        # code and the item where the fence has its own list mark; a list mark
+        # counts as blanks as wide as it is, so one blank is too few.
+        ("- ```\n  a\nb", (10, True)),
+        ("- ```\n a\nb", (6, True)),
+        ("- ```\nX>", (6, True)),
+        # Where the fence is only below the first list item, it may stand outside
+        # the item that its blanks seem to put it in: the code may go on.
+        ("- a\n  ```\nb", (10, False)),
+        # So may a row that starts a quote after blanks.
+        ("- ```\n >", (6, False)),
+        # A blank row in the quotes of the code goes on with it, blanks after the
+        # last `>` too, but a form feed is no blank.
+        ("> > - ```\n> >\n> >   ```", (23, True)),
+        ("> - ```\n> \n>   ```", (18, True)),
+        ("> - ```\n>\f\n>   ```", (8, False)),
+        # Only spaces and tabs go before and after a closing fence.
+        ("- ```\n  \f```", (12, True)),
+        ("- ```\n  X```", (12, True)),
+        ("- ```\n  ```\f\n  a", (16, True)),
+        ("- ```\n  ```X\n  a", (16, True)),
+        ("- ```\n  ``` \n  a", (12, True)),
+        ("- ```\n  ```\n  a", (11, True)),
+        # Blanks before a closing fence in a list item, or a tab: the code surely
+        # ends before it.
+        ("- ```\n   ```\nb", (6, False)),
+        ("> ```\n>\t```\n> a", (6, False)),
+        ("- a\n```\nb\n  ```\nc", (10, False)),
+        # In a quote, four blanks after the `>`, one of them the mark's, leave the
+        # closing fence outside indented code; code that nothing closes ends with
+        # the text.
+        ("> ```\n>    ```\n> a", (14, True)),
+        ("> ```\n>  ```\n> a", (12, True)),
+        ("> ```\n> a", (9, True)),
+    ],
+)
+def test_where_the_fenced_code_ends_that_a_row_opens(text, found):
+    """Fences.closed: after the closing row, or before a row that the code may not
+    hold, and whether the code surely ends there."""
+    fences = assistant.Fences(text, assistant.HtmlRows(text))
+    assert fences.closed(assistant.markup.FENCE_ROW.search(text)) == found
+
+
+@pytest.mark.parametrize(
+    ("text", "position", "held"),
+    [
+        # Up to the end of the closing row, not its line break, nor a row after it.
+        ("```\na\n```\nb", 8, True),
+        ("```\na\n```\nb", 9, False),
+        ("```\na\n```\nb\n```", 10, False),
+        # After the `>` of a quote, a second `>` four blanks on, one of them the
+        # mark's, starts a quote of its own, and four blanks before a fence in a
+        # quote leave it a fence; four blanks before the first mark make code.
+        (">    > ```\n>    > a", 18, True),
+        (">    ```\n> a", 11, True),
+        ("    > ```\n    > a", 16, False),
+        # A fence on the row of the label of a footnote is hard to tell.
+        ("[^1]: ```\n      a\n      ```", 16, False),
+    ],
+)
+def test_where_fenced_code_surely_holds_a_position(text, position, held):
+    assert assistant.Fences(text, assistant.HtmlRows(text)).holds(position) is held
+
+
+def found_structures(text):
+    """The structures that structures_of finds in a text, each as its parts of the
+    text, without those that it finds none of."""
+    found = dataclasses.asdict(assistant.structures_of(text))
+    return {
+        name: sorted(text[start:end] for start, end in spans)
+        if isinstance(spans, (list, set))
+        else spans
+        for name, spans in found.items()
+        if spans and name != "deep"
+    }
+
+
+@pytest.mark.parametrize(
+    ("text", "cells"),
+    [
+        # A table in a quote right after a table starts at the row that ended it.
+        ("a | b\n|-|-|\nc | d | e\n> f | g\n> |-|-|\n> h | i | j", ["| e", "| j"]),
+        # A delimiter row on the first row has no header, and the next one counts.
+        ("|-|-|\na | b\n|-|-|\nc | d | e", ["| e"]),
+        # A delimiter row of a list item below a header outside it starts no table.
+        ("a\n- |-|\nb | c", []),
+        # A delimiter row, or a header, indented as code starts none, and a table
+        # further on still counts.
+        ("a | b\n    |-|-|\nc | d | e", []),
+        ("    a | b\n|-|-|\nc | d | e", []),
+        ("    a | b\n    |-|-|\n\nf | g\n|-|-|\nc | d | e", ["| e"]),
+        # So does one after a delimiter row of other cells than its header.
+        ("a | b\n|-|-|-|\n\nf | g\n|-|-|\nc | d | e", ["| e"]),
+        # A header in an HTML block starts none.
+        ("<!--\na | b -->\n|-|-|\nc | d | e", []),
+        # In a list item, a row is code from four columns past the delimiter row.
+        ("- a | b\n  |-|-|\n  c | d | e\n    f | g | h", ["| e", "| h"]),
+        ("- a | b\n  |-|-|\n  c | d | e\n      f | g | h", ["| e"]),
+        # The rows of a table go on to the last one of the text, of one character
+        # too, and a second table after a blank row counts as well.
+        ("a | b\n|-|-|\nc | d | e\nf", ["| e"]),
+        ("a | b\n|-|-|\nc | d | e\n\nf | g\n|-|-|\nh | i | j", ["| e", "| j"]),
+        # A row with a tab after the `>` goes on the table, and so does the next.
+        ("> a | b\n> |-|-|\n>\tc | d | e\n> f | g | h", ["| e", "| h"]),
+    ],
+)
+def test_the_cells_beyond_the_header_of_each_table_of_a_text(text, cells):
+    """Each text is as GitHub showed it (`gh api markdown`, 2026-12-06)."""
+    assert found_structures(text).get("cells", []) == cells
+
+
+@pytest.mark.parametrize(
+    ("text", "infos"),
+    [
+        # A row that an HTML block surely holds shows its words, after fenced code
+        # that surely ends; after a fence that the reading can't tell, the words go.
+        ("```\na\n```\n<div>\n```x y\n</div>", []),
+        ("```\na\n\t```\nb\n<div>\n```x y\n</div>", ["x y"]),
+        # A fence of a list item below a declaration that runs over rows.
+        ("<!x\n- ```a b", ["a b"]),
+    ],
+)
+def test_the_words_of_a_fence_that_go_after_an_html_block(text, infos):
+    assert found_structures(text).get("infos", []) == infos
+
+
+@pytest.mark.parametrize(
+    ("text", "found"),
+    [
+        # The source of math or of a drawing up to its closing fence, after a fence
+        # on the row of the label of a footnote, which GitHub shows as it is, and
+        # after a fence that a backtick in its info string makes code of a row.
+        ("[^1]:```\n```math\n>", {"plain": [">"]}),
+        ("```x`\n```math\na", {"plain": ["a"]}),
+        ("- ```mermaid\n```math\n>", {"plain": [">"]}),
+        # A tab after the `>` of the fence.
+        (">\t```math\n> a", {"plain": ["> a"]}),
+        (">\t```mermaid\n> a", {"drawn": ["> a"], "readable": ["> a"]}),
+        ("```mermaid\na", {"drawn": ["a"], "readable": ["a"]}),
+        # A drawing whose only row is its closing fence holds nothing, and blanks
+        # after a closing fence leave it one.
+        ("```mermaid\n>```", {}),
+        ("```mermaid\na\n``` \nb", {"drawn": ["a"], "readable": ["a"]}),
+        # Math between `$$` rows, and the math after them on the last row.
+        ("$$\n$$$$", {"dollars": True, "plain": ["$$\n$$"]}),
+        ("$$\na\n$$ $b$", {"dollars": True, "plain": ["$$\na\n$$", "$b$"]}),
+        ("\n$$\n$$", {"dollars": True, "plain": ["$$\n$$"]}),
+        ("$$\r&#36;&#36;$$", {"dollars": True, "math": ["$$\r&#36;&#36;$$"]}),
+        # A dollar sign in the info string of a fence, or in math of a fence, opens
+        # no other math.
+        ("```$x$", {"dollars": True, "infos": ["$x$"]}),
+        ("* ```math\n>$b$", {"dollars": True, "plain": [">$b$"]}),
+        (">>```math\r>&#36;x&#36;", {"dollars": True, "math": [">&#36;x&#36;"]}),
+        ("<a>\n```math\n$b$", {"dollars": True, "plain": ["$b$"]}),
+        (
+            " >```mermaid\n>$",
+            {"dollars": True, "drawn": [">$"], "readable": [">$"]},
+        ),
+        (
+            "- ```&#36;\n&#36;x&#36;",
+            {"dollars": True, "infos": ["&#36;"], "plain": ["&#36;x&#36;"]},
+        ),
+    ],
+)
+def test_the_math_and_the_drawings_of_fences_and_dollar_signs(text, found):
+    assert found_structures(text) == found
+
+
+@pytest.mark.parametrize(
+    ("text", "titles"),
+    [
+        # Indented code from the first row, or after a line break of its own.
+        ("\t[a](y 't')", []),
+        ('\r\t[a](y "t")', []),
+        ('\ta\n\t[b](c "t")', []),
+        # A code span of a row holds the `](` only where it opens before it and
+        # closes after it; a run of backticks that closes nothing holds nothing.
+        (':````[a](b "t")\n````', [' "t"']),
+        ('`[a](b "t")``', [' "t"']),
+        ('``[a](b "t")`', [' "t"']),
+        ('`a``[b](y "t")', [' "t"']),
+        # A backtick after a backslash opens nothing, and the next one may; a code
+        # span that closes before the `](` holds nothing after it.
+        ('\\`[a](b "t")`', [' "t"']),
+        ('\\` `[a](b "t")`', []),
+        ('`a` `[b](c "t")`', []),
+        # A backtick of an earlier row of the paragraph may open a code span that
+        # holds the link; here, it closes on its row. One of an earlier paragraph
+        # opens none.
+        ("`\n`[a](y 't')`", [" 't'"]),
+        ('`a`\n\n`[b](c "t")`', []),
+        ('`a`\n\nx\n\n`[b](c "t")`', []),
+        # A `](` right before the `](` of the title, with no blank between them, is
+        # in the destination of the same link.
+        ('[a ](](y "t")', [' "t"']),
+        # A `]` that a link before it took, or that opens nothing, leaves no link.
+        ('[a]]](y "t")', []),
+        ('][a]](y "t")', []),
+        ('[a](> "t")[b]](y "u")', [' "t"']),
+        ('    [a](y "t")\n](y "u")', []),
+    ],
+)
+def test_the_titles_of_links_around_code_and_brackets(text, titles):
+    """Each text is as GitHub showed it (`gh api markdown`, 2026-12-06)."""
+    assert found_structures(text).get("titles", []) == titles
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        # A code span before the `<rp>` on its row holds nothing after it.
+        ("a <ruby>b`c`<rp>(</rp>d</ruby> e", "a b`c`d e"),
+        # A backtick in a section of CDATA, in a tag or in an autolink that
+        # CommonMark reads first starts no code span.
+        ("a <![CDATA[ `b` ]]> <video>c</video> d", "a   d"),
+        ("-<![CDATA[`<video>a", "-<![CDATA[`"),
+        ("a <b `x` <video>c</video> d", "a <b `x`  d"),
+        ("a <http://x`y> `<video>`c</video> d", "a  ``c d"),
+        ("`<<rp>a", "`<"),
+        ("``<video>`a`", "``"),
+        ("`a`<relative-time>b", "`a` "),
+        # A start tag of an element that GitHub's parser keeps open hides the rest
+        # in an HTML block, where it ignores the end tag of the video.
+        ("<div>\n<video>a<div>b</video> c\n\nd", "\n"),
+        # An `<rp>` ends at the next `<rp>` or `<rt>` that starts its content,
+        # where a `ruby` holds it, and at its `</ruby>`, unless a `<ruby>` in it
+        # opened another.
+        ("<ruby>a<rp><rp>b</rp>c</ruby> d", "ac d"),
+        ("x\n<ruby>a<rp><rt>b</rt>c</rp> d", "x\nabc d"),
+        ("<ruby>a<rp>(<ruby>x</ruby>y</rp>z</ruby> w", "az w"),
+        # Outside a ruby, an `<rp>` hides its content to its end tag or to the end.
+        ("<ruby>a</ruby><rp><rt>b</rt>c</rp> d", "a d"),
+        ("<rp>a</ruby>b", ""),
+        # At the top of the text, an end tag alone on a row after a blank row ends
+        # the content, also after a list item in it.
+        ("<video>\n- a\n  \n</video>\nb", "\nb"),
+        # Rows that end with a carriage return.
+        ("# <video>a\rb", "# \rb"),
+        ("\r><b>\r<x<video>a", "\r>\r<x"),
+        # A start tag that the reading of a tag of a list item took in.
+        ("- <b>\n<x<><x<video>a", "- \n<x"),
+        ("- a\n <b>\n1<!x\n<relative-time>b\n", "- a\n \n1b\n"),
+    ],
+)
+def test_what_the_hidden_elements_and_the_code_spans_before_them_show(text, shown):
+    """Each text is as GitHub showed it (`gh api markdown`, 2026-12-06), but for
+    `<relative-time>`, whose words GitHub's script replaces with a date."""
+    assert assistant.shown_text(text)[0] == shown
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        # Markup over rows of the HTML block of an instruction ends at its `>`.
+        ("<?x\r>\n<!-- a", "\n"),
+        (" <?\n><!-- a", ""),
+        # A quoted value of a tag over the rows of an HTML block ends at its quote.
+        ('<div>\n<a title="\nb>c\n">d', "\nd"),
+        ('<div>\n1. <!-- --><a x=\n-\n"> b', "\n1.  b"),
+        (">\n<table><b\n''", ">\n"),
+        # A tag that its block doesn't end takes the block below.
+        ("<div\n\n- <p", "\n- "),
+    ],
+)
+def test_where_a_tag_or_markup_over_the_rows_of_an_html_block_ends(text, shown):
+    """Each text is as GitHub showed it (`gh api markdown`, 2026-12-06)."""
+    assert assistant.shown_text(text)[0] == shown
+
+
 def test_every_footnote_goes_with_the_rest():
     note = assistant.FOOTNOTE_NOTE
     text = f"a[^1] b[^2]\n\n[^1]: one\n\n    more\n\nmiddle\n\n[^2]: two\n{DEEP_QUOTE}"
