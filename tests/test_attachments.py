@@ -523,6 +523,11 @@ def test_the_autolink_leaves_out_what_github_leaves_out():
     assert attachments.autolinked("a(b)c)", 0, 6) == 5
     assert attachments.autolinked("a&amp;", 0, 6) == 1
     assert attachments.autolinked("a&;", 0, 3) == 2
+    # Only letters make an entity: of `&1;`, the `;` alone goes.
+    assert attachments.autolinked("a&1;", 0, 4) == 3
+    # A `)` that a `(` of the address opens stays, and of two, the second goes.
+    assert attachments.autolinked("a(b)", 0, 4) == 4
+    assert attachments.autolinked("(a))", 0, 4) == 3
 
 
 def test_a_query_or_a_fragment_still_counts():
@@ -1814,6 +1819,27 @@ ADDRESS_EDGES = {
         [],
     ),
     "a tag written with a reference": (f'<img src="https&#58;//{IMAGE[8:]}">', [IMAGE]),
+    # The same in the description of an image in a text that holds no `https://`:
+    # the description is read for the tags all the same.
+    "a tag written with a reference in a description of a relative image": (
+        f'![<img src="https&#58;//{IMAGE[8:]}">](p.png)',
+        [],
+    ),
+    # The description of an image runs from its own `![` to its `]`, over an image
+    # and a link that is none inside it: the page shows all of it as the text of
+    # the picture.
+    "a tag before an image in a description": (
+        f'![<img src="{IMAGE}"> ![x](y.png)](z.png)',
+        [],
+    ),
+    "brackets of a link that is none in a description": (
+        f"![[a]({L1} x) b](z.png)",
+        [],
+    ),
+    # An invisible character outside the `<` of an autolink is apart from it.
+    "an invisible character before an autolink": (f"See \u200b<{L1}>", [L1]),
+    # Code shows an address among other characters: its start counts.
+    "an address in a code span that goes on": (f"`{L1}/x`", [L1]),
 }
 
 
@@ -1978,3 +2004,28 @@ def test_the_command_reads_images_and_no_comment_of_a_task_by_default(
     assert attachments.attachments_command(None, 12, root, "token") == 0
     (arguments,) = given
     assert arguments[4:] == (True, assistant.READING_CLEANED, "")
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        # Code of a block shows an address as text, also on the second and on the
+        # last row; the row after a fence that ends is a paragraph, which links it.
+        (f"\n    {L1}", [(L1, False)]),
+        (f"Log:\n\n    {L1}", [(L1, False)]),
+        (f"```\nlog\n```\n{L1}", [(L1, True)]),
+        # A value with a space is no address that a tag shows.
+        (f'<a href="{L1} x">log</a>', []),
+        # An invisible character at the end of an address, after a link that holds
+        # two schemes, is in the address, which leads nowhere then.
+        (f"See http://a/http://b {L1}\u200b", []),
+        # Outside a table, GitHub's autolink takes a `|` with it, and links another
+        # address; in a destination, it reads an escape, and links another one too.
+        (f"See {L1}|x", []),
+        (f"[log]({L1}\\_x)", []),
+        # What a void element holds in `<math>` is hidden, also a tag over two rows.
+        (f'<math><br><img\nsrc="{IMAGE}"></math>', []),
+    ],
+)
+def test_each_address_counts_only_as_the_page_shows_it(text, shown):
+    assert assistant.shown_links(text) == shown
