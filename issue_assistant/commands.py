@@ -21,6 +21,7 @@ from .constants import (
     REFUSED,
     STALE,
 )
+from .decisions import form_labels, issue_language
 from .digests import CLOSINGS
 from .github import GitHub
 from .issues import (
@@ -28,10 +29,8 @@ from .issues import (
     command_of,
     exemption,
     follow_up_due,
-    form_labels,
     is_bot,
     is_maintainer,
-    issue_language,
     kind_of,
     marker,
     muted_label,
@@ -40,6 +39,7 @@ from .issues import (
     runs_of,
     text_of,
 )
+from .reading import CLEANED_READER, TextReader
 from .settings import Config, answers_category, label_names, limit
 from .values import command, created, login
 
@@ -109,13 +109,15 @@ def handle_command(
     comment: dict[str, Any],
     given: Command,
     config: Config,
+    reader: TextReader = CLEANED_READER,
 ) -> Plan:
     """Carry out the command of a maintainer or of the reporter and react to it:
     👀 when it is done or its task starts, 😕 when it is refused, with the reason
-    in the summary of the run."""
+    in the summary of the run. `reader` reads the texts that choose the language of
+    the assistant's comments, on `rendered` their renderings."""
     number = issue["number"]
     maintainer = is_maintainer(comment)
-    plan = carry_out(github, issue, comment, given, maintainer, config)
+    plan = carry_out(github, issue, comment, given, maintainer, config, reader)
     if isinstance(plan, str):
         github.react(comment["id"], REFUSED)
         return Plan(number, notes=[plan])
@@ -130,6 +132,7 @@ def carry_out(
     given: Command,
     maintainer: bool,
     config: Config,
+    reader: TextReader = CLEANED_READER,
 ) -> Plan | str:
     """What the command did and the task it gives the engine, or why it is refused."""
     number = issue["number"]
@@ -150,9 +153,9 @@ def carry_out(
             "issue."
         )
     if name == "again":
-        return again(github, issue, comment, maintainer, config)
+        return again(github, issue, comment, maintainer, config, reader)
     if name == "duplicate":
-        return mark_duplicate(github, issue, given.argument, config)
+        return mark_duplicate(github, issue, given.argument, config, reader)
     if name == "not-duplicate":
         github.remove_label(number, POSSIBLE_DUPLICATE)
         return Plan(number, notes=[f"#{number} is no duplicate: it stays open."])
@@ -182,6 +185,7 @@ def again(
     comment: dict[str, Any],
     maintainer: bool,
     config: Config,
+    reader: TextReader = CLEANED_READER,
 ) -> Plan | str:
     """A new first analysis, which decides anew about a duplicate.
 
@@ -220,7 +224,7 @@ def again(
         if plan.mode == "none":
             return plan.notes[-1]
         if not records:
-            language = issue_language(issue, comments)
+            language = issue_language(issue, comments, reader, github)
             github.comment(number, render_let_in(login(issue["user"]), language, at))
         if own_mute:
             github.remove_label(number, MUTED)
@@ -256,7 +260,11 @@ def muted_by_reporter(
 
 
 def mark_duplicate(
-    github: GitHub, issue: dict[str, Any], argument: str, config: Config
+    github: GitHub,
+    issue: dict[str, Any],
+    argument: str,
+    config: Config,
+    reader: TextReader = CLEANED_READER,
 ) -> Plan | str:
     """The notice of a duplicate that a maintainer named, with possible-duplicate;
     the sweep closes the issue after the same days as an analysis's notice, unless
@@ -277,7 +285,7 @@ def mark_duplicate(
         return f"#{number} is exempt ({exempt}) and never closes as a duplicate."
     # Without its notice, possible-duplicate closes nothing.
     github.add_labels(number, [POSSIBLE_DUPLICATE])
-    language = issue_language(issue, github.comments(number))
+    language = issue_language(issue, github.comments(number), reader, github)
     github.comment(
         number, render_duplicate(named, login(issue.get("user")), language, config)
     )
@@ -290,11 +298,20 @@ def mark_duplicate(
     )
 
 
-def add_form_labels(github: GitHub, issue: dict[str, Any], config: Config) -> None:
-    missing = [
-        name for name in form_labels(issue, config) if name not in label_names(issue)
-    ]
+def add_form_labels(
+    github: GitHub,
+    issue: dict[str, Any],
+    config: Config,
+    reader: TextReader = CLEANED_READER,
+) -> list[str]:
+    """Add the labels that the area field of the form chooses and that the issue
+    lacks, and give all that it chooses: on `rendered` from the rendering of its
+    text, which `reader` reads once for the command."""
+    reader.read_issues(github, [issue])
+    chosen = form_labels(issue, config, reader)
+    missing = [name for name in chosen if name not in label_names(issue)]
     github.add_labels(issue["number"], missing)
+    return chosen
 
 
 def answered(
@@ -423,6 +440,7 @@ def reopen_if_answered(
     config: Config,
     *,
     edited: bool = False,
+    reader: TextReader = CLEANED_READER,
 ) -> Plan:
     """Reopen an issue the assistant closed once its reporter answers.
 
@@ -498,7 +516,7 @@ def reopen_if_answered(
     for name in (STALE, NEEDS_INFO):
         github.remove_label(number, name)
     github.add_labels(number, [NEEDS_TRIAGE])
-    language = issue_language(issue, comments)
+    language = issue_language(issue, comments, reader, github)
     github.comment(number, render_reopened(author, language))
     plan = Plan(number, notes=["Reopened after the reporter's answer."])
     asked = follow_up_due(comments, author, config.lifecycle.max_follow_ups)

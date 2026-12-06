@@ -55,7 +55,7 @@ on:
         type: boolean
         default: false
       reading:
-        description: "How the jobs attachments and analyze read the texts for the AI: rendered, from GitHub's renderings, each text without one left out, with a note in its place, or cleaned, from their sources as written; empty for [context] reading of config.toml, and rendered without it"
+        description: "How the jobs attachments and analyze read the texts for the AI, and the event job for what the assistant decides by itself: rendered, from GitHub's renderings, each text without one left out, with a note in its place, or cleaned, from their sources as written, cleaned by a model of what GitHub shows that can keep text which the page doesn't show; empty for [context] reading of config.toml, and rendered without it"
         type: string
         default: ""
       backlog_issue:
@@ -290,6 +290,7 @@ jobs:
         with:
           command: event
           dry-run: ${{ inputs.dry_run }}
+          reading: ${{ inputs.reading }}
       # The AI runs on GitHub's egress-firewall runner, a technical preview, or on
       # the runner that the variable ISSUE_ASSISTANT_AI_RUNNER names in its place,
       # such as ubuntu-24.04, should GitHub rename or end it. There Harden-Runner

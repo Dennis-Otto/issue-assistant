@@ -10,6 +10,12 @@ counts what the converter took out of the renderings, by kind and name, never a 
 of a text (#585). `cleaned`, the way back, reads each text from its source, cleaned
 as `shown` and `as_shown` clean it, and asks GitHub for no rendering. The discussion
 assistant stays on `cleaned` in this step.
+
+What the assistant decides by itself reads the same renderings on `rendered`: the
+language of its comments, the area label of a form with its owners, and whether the
+description of a merged pull request denies a fix. None of their texts is a text of
+the task, and a text left out decides nothing; it never falls back to its cleaned
+source, since anyone can write a text too large to render.
 """
 
 from __future__ import annotations
@@ -17,7 +23,7 @@ from __future__ import annotations
 import re
 import time
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from .converter import (
@@ -38,6 +44,7 @@ from .renderings import (
     CONTEXT_RENDERING_LIMITS,
     DISCUSSION,
     ISSUE,
+    PULL,
     Limits,
     RenderingKey,
     Renderings,
@@ -170,15 +177,17 @@ def issue_texts(
     comments: list[dict[str, Any]],
     reporter_only: bool = False,
     task: str = "",
+    first: bool = True,
 ) -> list[Text]:
     """The issue and its comments, in their order, as texts of renderings: a
     comment that GitHub shows collapsed is never asked for, nor, with
     `reporter_only`, one that its reporter didn't write. The issue is a text of the
-    task, and so is the comment whose REST id is `task`, the one that started a
-    follow-up or a reply."""
+    task unless `first` is False, as for what the assistant decides by itself, and
+    so is the comment whose REST id is `task`, the one that started a follow-up or a
+    reply."""
     number = issue["number"]
     reporter = login(issue.get("user"))
-    return [Text(repository, ISSUE, number, body_of(issue), first=True)] + [
+    return [Text(repository, ISSUE, number, body_of(issue), first=first)] + [
         Text(
             repository,
             COMMENT,
@@ -264,10 +273,27 @@ class TextReader:
     converted: dict[tuple[RenderingKey, bool], Converted] = field(default_factory=dict)
     taken: TakenOut = field(default_factory=TakenOut)
 
+    @property
+    def renders(self) -> bool:
+        """Whether the reader reads GitHub's renderings: on `rendered`."""
+        return self.reading == READING_RENDERED
+
     def read(self, github: GitHub, texts: list[Text]) -> None:
-        """Ask GitHub for the renderings of the texts; nothing on `cleaned`."""
-        if self.reading != READING_RENDERED:
+        """Ask GitHub for the renderings of the texts; nothing on `cleaned`.
+
+        A text whose rendering or reason an earlier read of the command holds is
+        read once: it stays in the list, not asked for, as a collapsed comment does,
+        so that each comment keeps its place among those of its issue, by which the
+        windows of the request find it, and it keeps what it holds."""
+        if not self.renders:
             return
+        held = self.renderings or Renderings()
+        texts = [
+            replace(text, hidden=True)
+            if text.key in held.html or text.key in held.reasons
+            else text
+            for text in texts
+        ]
         began = time.monotonic()
         found = github.renderings(texts, self.limits)
         self.limits = self.limits.after(found, time.monotonic() - began)
@@ -338,10 +364,44 @@ class TextReader:
         key = (repository or self.repository, ISSUE, item["number"], "")
         return self.markdown(key, body_of(item), notes)
 
-    def comment(self, number: int, item: dict[str, Any]) -> Read:
+    def comment(self, number: int, item: dict[str, Any], notes: bool = True) -> Read:
         """A comment of the issue `number`."""
         key = (self.repository, COMMENT, number, comment_id(item))
-        return self.markdown(key, body_of(item))
+        return self.markdown(key, body_of(item), notes)
+
+    def pull(self, item: dict[str, Any], notes: bool = False) -> Read:
+        """The description of the pull request `item` of this repository, with a
+        space for each note, as the sweep reads it for the denial of a fix."""
+        key = (self.repository, PULL, item["number"], "")
+        return self.markdown(key, body_of(item), notes)
+
+    def read_pulls(self, github: GitHub, pulls: list[dict[str, Any]]) -> None:
+        """Ask for the renderings of the descriptions of the pull requests, none a
+        text of the task; nothing on `cleaned`."""
+        self.read(
+            github,
+            [
+                Text(self.repository, PULL, pull["number"], body_of(pull))
+                for pull in pulls
+            ],
+        )
+
+    def read_reporter(
+        self, github: GitHub, issue: dict[str, Any], comments: list[dict[str, Any]]
+    ) -> None:
+        """Ask for the renderings of the issue and of the comments of its reporter,
+        none a text of the task; nothing on `cleaned`."""
+        self.read(
+            github,
+            issue_texts(
+                self.repository, issue, comments, reporter_only=True, first=False
+            ),
+        )
+
+    def read_issues(self, github: GitHub, issues: list[dict[str, Any]]) -> None:
+        """Ask for the renderings of the texts of the issues, none a text of the
+        task; nothing on `cleaned`."""
+        self.read(github, other_texts(self.repository, issues))
 
     def discussion(self, item: dict[str, Any]) -> Read:
         return self.markdown(

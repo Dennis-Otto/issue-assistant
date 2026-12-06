@@ -74,7 +74,9 @@ from .reading import (
     READING_VARIABLE,
     READINGS,
     LeftOutTask,
+    TextReader,
 )
+from .renderings import DECISION_RENDERING_LIMITS
 from .running import (
     analyze,
     choose_engine,
@@ -249,9 +251,10 @@ TASK_COMMANDS = ("engine", "attachments", "context", "analyze", "apply", "usage"
 # The commands that read only the checkout, so they run anywhere, also on a computer
 # without GH_REPO; the others, but install and accuracy-page, call GitHub.
 OFFLINE_COMMANDS = ("check", "endpoints", "engine", "analyze", "usage")
-# The commands that read texts for the AI and so take the reading, from READING or
-# [context] reading; every other one reads none and leaves both alone.
-READING_COMMANDS = ("context", "attachments", "evaluate")
+# The commands that read texts, for the AI or for what the assistant decides by
+# itself, and so take the reading, from READING or [context] reading; every other
+# one reads none and leaves both alone.
+READING_COMMANDS = ("context", "attachments", "evaluate", "event", "sweep")
 SCRIPT_OPTIONS: dict[str, dict[str, dict[str, Any]]] = {
     "evaluate": {
         "--issues": {
@@ -720,8 +723,8 @@ def issue_command(
     reading: str = READING_CLEANED,
 ) -> int:
     """The commands of an event and of the issues: event, attachments, context,
-    apply, sweep and sync-labels; `reading` is the switch of context and
-    attachments."""
+    apply, sweep and sync-labels; `reading` is the switch of context, attachments,
+    event and sweep."""
     if fixture_name:
         fixture = read_fixture(root, fixture_name)
         # The tasks of the discussions read a discussion, every other an issue.
@@ -763,17 +766,25 @@ def issue_command(
         output("count", str(count))
         return 0
     if arguments.command == "event":
-        return event_command(run, github, config)
+        return event_command(run, github, config, reading)
     if arguments.command == "apply":
         return apply_command(run, github, config, arguments)
     if arguments.command == "sweep":
-        return sweep_command(run, github, config)
+        return sweep_command(run, github, config, reading)
     run.title = "Labels"
     summary(run.title, sync_labels(github, config), run.dry_run, github.previews)
     return 0
 
 
-def event_command(run: CommandRun, github: GitHub, config: Config) -> int:
+def decision_reader(github: GitHub, reading: str) -> TextReader:
+    """A reader of the texts of what the assistant decides by itself, with the
+    limits of its renderings for one command."""
+    return TextReader(github.repository, reading, DECISION_RENDERING_LIMITS)
+
+
+def event_command(
+    run: CommandRun, github: GitHub, config: Config, reading: str = READING_CLEANED
+) -> int:
     name = os.environ["GITHUB_EVENT_NAME"]
     payload = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text("utf-8"))
     # The person who started the run, or who ran it again; else its sender.
@@ -781,7 +792,9 @@ def event_command(run: CommandRun, github: GitHub, config: Config) -> int:
     given = os.environ.get(BACKLOG_VARIABLE, "").strip() or "0"
     if not given.isdecimal():
         raise AssistantError(f"{BACKLOG_VARIABLE} is no issue number: {given!r}.")
-    plan = handle_event(github, name, payload, config, actor, int(given))
+    reader = decision_reader(github, reading)
+    plan = handle_event(github, name, payload, config, actor, int(given), reader)
+    reader.notice()
     output("issue", str(plan.issue or ""))
     output("mode", plan.mode)
     run.title = f"Issue assistant: #{plan.issue}, next task {plan.mode}"
@@ -833,16 +846,24 @@ def apply_command(
     return 0
 
 
-def sweep_command(run: CommandRun, github: GitHub, config: Config) -> int:
+def sweep_command(
+    run: CommandRun, github: GitHub, config: Config, reading: str = READING_CLEANED
+) -> int:
+    """The sweep, then the feedback and the digest, each with a reader of its own,
+    so that a sweep that used up its limits leaves the digest its renderings."""
     run.title = "Issue lifecycle"
     now = datetime.now(UTC)
     event = os.environ.get("GITHUB_EVENT_NAME", "")
     github.remember()
+    reader = decision_reader(github, reading)
+    digest_reader = decision_reader(github, reading)
     try:
-        done = sweep(github, now, config.releases, config.lifecycle)
+        done = sweep(github, now, config.releases, config.lifecycle, reader)
     except SweepIncomplete as incomplete:
+        reader.notice()
         command("error", f"{incomplete}; the next sweep tries again.")
-        counted, sections = report(github, config, now, event)
+        counted, sections = report(github, config, now, event, digest_reader)
+        digest_reader.notice()
         summary(
             run.title,
             incomplete.done
@@ -853,6 +874,8 @@ def sweep_command(run: CommandRun, github: GitHub, config: Config) -> int:
             sections,
         )
         return 1
-    counted, sections = report(github, config, now, event)
+    reader.notice()
+    counted, sections = report(github, config, now, event, digest_reader)
+    digest_reader.notice()
     summary(run.title, done + counted, run.dry_run, github.previews, sections)
     return 0

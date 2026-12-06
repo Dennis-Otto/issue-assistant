@@ -12,7 +12,6 @@ from typing import Any
 from .cleaning import shown_references
 from .constants import BOT, DIGEST, MAX_TEXT, MUTED, PINNED
 from .github import GitHub
-from .languages import ANSWER_LANGUAGES, detect_language
 from .patterns import INVISIBLE, fenced, without_references
 from .settings import DEFAULT_LIFECYCLE, Config, Label, Lifecycle, label_names
 from .values import created, login
@@ -185,18 +184,6 @@ def form_fields(body: str) -> dict[str, str]:
     reporter hides the box of the opt-out; a label that comes twice keeps its last
     answer, in the place of the first."""
     return dict(form_parts(body)[1])
-
-
-def form_labels(issue: dict[str, Any], config: Config) -> list[str]:
-    """The labels that the answer of the area field chooses, as GitHub shows it.
-
-    GitHub joins the options of a dropdown with `multiple: true` with ", "; an
-    option that holds ", " itself stays one answer.
-    """
-    area = form_fields(as_shown(text_of(issue))).get(config.area_field, "")
-    options = {option for label in config.labels for option in label.form_options}
-    answers = {area} if area in options else set(area.split(", "))
-    return [label.name for label in config.labels if answers & set(label.form_options)]
 
 
 def labels_of_form(form: dict[str, Any]) -> list[str]:
@@ -403,26 +390,6 @@ def opted_out(issue: dict[str, Any], config: Config) -> bool:
     back remove the label: the reporter's /assistant again and a maintainer's
     /assistant unmute."""
     return MUTED in label_names(issue) and box_ticked(text_of(issue), config)
-
-
-def issue_language(issue: dict[str, Any], comments: list[dict[str, Any]]) -> str:
-    """The language of the assistant's last analysis, or the one the reporter writes
-    in, as GitHub shows their words: a comment of theirs that GitHub shows collapsed
-    chooses nothing. The marker of an analysis counts also when it is collapsed."""
-    for comment in reversed(comments):
-        found = marker(comment)
-        if found and found[0] in {"analysis", "follow-up"} and "lang" in found[1]:
-            language = found[1]["lang"]
-            return language if language in ANSWER_LANGUAGES else "en"
-    author = login(issue.get("user"))
-    body = as_shown(text_of(issue))
-    answers = " ".join(form_fields(body).values()) or body
-    texts = [answers] + [
-        as_shown(text_of(comment))
-        for comment in comments
-        if login(comment.get("user")) == author and not collapsed(comment)
-    ]
-    return detect_language(" ".join(texts))
 
 
 def follow_up_due(

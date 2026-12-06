@@ -1236,6 +1236,29 @@ def test_no_html_makes_the_converter_slow(parts):
     )
 
 
+def decided(html):
+    """What the assistant decides by itself on a rendering: the converter's Markdown
+    with a space for each note, the area of a form, the language and the denial."""
+    shown = assistant.Visible()(assistant.markdown_of(html, html, False).text)
+    return (
+        assistant.form_fields(shown),
+        assistant.detect_language(shown),
+        assistant.denies(shown, "owner/project", 12),
+    )
+
+
+# Timed: mutmut's trampolines slow it down in its copy (#553).
+@pytest.mark.mutation_unsafe
+@pytest.mark.parametrize("parts", CONVERTER_TEXTS.values(), ids=CONVERTER_TEXTS)
+def test_the_decisions_on_a_rendering_stay_linear(parts):
+    eighth, whole = built(parts, 8), built(parts)
+    measured = growth(lambda: decided(eighth), lambda: decided(whole))
+    assert measured.times < GROWTH and measured.whole < CEILING, (
+        f"{measured.eighth:.4f} s on an eighth of the text, "
+        f"{measured.whole:.4f} s on the whole, {measured.times:.2f} times as long"
+    )
+
+
 @pytest.mark.parametrize("parts", CONVERTER_TEXTS.values(), ids=CONVERTER_TEXTS)
 def test_the_converter_cuts_each_slow_html_to_its_longest(parts):
     """What the timing of the converter checks besides the clock, in a test of its

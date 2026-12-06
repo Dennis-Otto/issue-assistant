@@ -9,6 +9,7 @@ import pytest
 
 import issue_assistant as assistant
 from support import (
+    BUG_HTML,
     FakeGitHub,
     analysis,
     make_answer,
@@ -227,6 +228,8 @@ def test_the_jobs_of_a_run_by_hand_answer_again_with_override(
     monkeypatch, tmp_path, sample_root, config
 ):
     github = answered(config)
+    # The event job takes the area of the form from its rendering.
+    github.store[12]["body_html"] = BUG_HTML
     answer = {"ISSUE": "12", "MODE": "triage", "RESULT": json.dumps(make_answer())}
 
     def run(command, inputs, **env):
