@@ -24,7 +24,8 @@ from .issues import (
     text_of,
 )
 from .languages import ANSWER_LANGUAGES, detect_language
-from .reading import LeftOut, Read, TextReader
+from .reading import LeftOut, Read, TextReader, issue_texts
+from .renderings import Text
 from .settings import Config
 from .values import command, login
 
@@ -84,6 +85,35 @@ def form_area(
     return [label.name for label in config.labels if answers & set(label.form_options)]
 
 
+def recorded_language(comments: list[dict[str, Any]]) -> str | None:
+    """The language that the marker of the assistant's last analysis or follow-up
+    records, also when GitHub shows it collapsed; None without one."""
+    for comment in reversed(comments):
+        found = marker(comment)
+        if found and found[0] in {"analysis", "follow-up"} and "lang" in found[1]:
+            language = found[1]["lang"]
+            return language if language in ANSWER_LANGUAGES else "en"
+    return None
+
+
+def language_texts(
+    reader: TextReader, issue: dict[str, Any], comments: list[dict[str, Any]]
+) -> list[Text]:
+    """The texts that issue_language reads with `reader` for the issue: the issue
+    and its reporter's comments among the first LANGUAGE_COMMENTS, none a text of
+    the task; none when a marker records the language. A step of the sweep reads
+    them for all its comments in one go, so that issue_language finds them held."""
+    if recorded_language(comments) is not None:
+        return []
+    return issue_texts(
+        reader.repository,
+        issue,
+        comments[:LANGUAGE_COMMENTS],
+        reporter_only=True,
+        first=False,
+    )
+
+
 def issue_language(
     issue: dict[str, Any],
     comments: list[dict[str, Any]],
@@ -100,11 +130,9 @@ def issue_language(
     already, and a text left out counts as no words, with a notice of counts and
     reasons alone; English when no text gives any. On `cleaned`, every comment of
     the reporter counts, cleaned by `as_shown`."""
-    for comment in reversed(comments):
-        found = marker(comment)
-        if found and found[0] in {"analysis", "follow-up"} and "lang" in found[1]:
-            language = found[1]["lang"]
-            return language if language in ANSWER_LANGUAGES else "en"
+    language = recorded_language(comments)
+    if language is not None:
+        return language
     author = login(issue.get("user"))
     if reader is None or not reader.renders:
         body = as_shown(text_of(issue))

@@ -321,7 +321,8 @@ def test_the_language_follows_the_rendering_when_the_reporter_is_reminded(
     chosen = spied(monkeypatch, assistant.sweeps)
     github = asked_by_a_maintainer(config, 16, reporter_comment(6, 16.5))
     issue = github.store[12]
-    assert assistant.sweep_waiting(github, issue, NOW, config.lifecycle, reader())
+    decision = assistant.sweep_waiting(github, issue, NOW, config.lifecycle, reader())
+    assert decision.write()
     assert chosen == ["de"]
 
 
@@ -329,7 +330,8 @@ def test_a_waiting_issue_that_gets_no_comment_reads_no_rendering(config, monkeyp
     chosen = spied(monkeypatch, assistant.sweeps)
     github = asked_by_a_maintainer(config, 5, reporter_comment(6, 5.5))
     issue = github.store[12]
-    assert assistant.sweep_waiting(github, issue, NOW, config.lifecycle, reader()) == []
+    decision = assistant.sweep_waiting(github, issue, NOW, config.lifecycle, reader())
+    assert decision.texts == [] and decision.write() == []
     assert chosen == [] and requests(github) == 0
 
 
@@ -359,9 +361,8 @@ def test_the_closing_of_a_duplicate_reads_the_language_with_the_sweep_s_reader(
     github.comment_store[12] = [make_comment(50, "bot", body, 3)]
     taken = reader()
     issue = github.store[12]
-    assert assistant.sweep_duplicate(github, issue, NOW, config.lifecycle, taken) == [
-        "#12: closed as a duplicate of #7."
-    ]
+    decision = assistant.sweep_duplicate(github, issue, NOW, config.lifecycle, taken)
+    assert decision.write() == ["#12: closed as a duplicate of #7."]
     assert given == [taken]
 
 
@@ -825,3 +826,125 @@ def test_the_converter_gives_no_decision_a_word_that_github_hides():
             }
             for word in text["github hides"]:
                 assert word not in answers, (path.name, word)
+
+
+LOCKING = assistant.Lifecycle(lock_closed_after_days=90)
+
+
+def busy(config, fixed, locks):
+    """A busy sweep: `fixed` open German issues from #100 on, each labeled fixed
+    and fixed by a pull request from #500 on merged 20 days ago, outside the
+    lookback of the merges, and in v1.10.0; and `locks` German issues from #300 on,
+    closed 91 days ago, which LOCKING locks."""
+    issues = [
+        make_issue(
+            100 + index,
+            body=GERMAN,
+            labels=("bug", "fixed-in-next-release"),
+            days_ago=30,
+        )
+        for index in range(fixed)
+    ] + [
+        make_issue(
+            300 + index,
+            body=GERMAN,
+            labels=("bug",),
+            state="closed",
+            days_ago=101,
+            closed_at=at(91),
+        )
+        for index in range(locks)
+    ]
+    github = FakeGitHub(config, *issues)
+    github.pull_store = [
+        make_pull(500 + index, fixes=(100 + index,), days_ago=20)
+        for index in range(fixed)
+    ]
+    github.release_store = [make_release()]
+    github.contained = {
+        (f"{pull['number']:040x}", "v1.10.0") for pull in github.pull_store
+    }
+    for index in range(fixed):
+        github.event_store[100 + index] = [
+            {
+                "event": "labeled",
+                "label": {"name": "fixed-in-next-release"},
+                "actor": BOT_USER,
+                "created_at": at(20),
+            }
+        ]
+    return github
+
+
+def released_in_german(github, number, pull):
+    return github.posted(number) == [
+        assistant.render_released("reporter", make_release(), [pull], "de", LOCKING)
+    ]
+
+
+def locked_in_german(github, number):
+    return github.store[number]["locked"] and github.posted(number) == [
+        assistant.render_locked("de", LOCKING)
+    ]
+
+
+def test_a_busy_sweep_gives_every_later_issue_its_language(config):
+    """Each step reads the texts of the language of all its comments in one go, a
+    hundred to a request, before its first comment: with one request for each, the
+    limits of the sweep ran out after 60, and the later comments came in English
+    for good."""
+    github = busy(config, 40, 25)
+    taken = reader()
+    done = assistant.sweep(github, NOW, lifecycle=LOCKING, reader=taken)
+    assert len(done) == 65
+    assert all(
+        released_in_german(github, 100 + index, 500 + index) for index in range(40)
+    )
+    assert all(locked_in_german(github, 300 + index) for index in range(25))
+    assert taken.renderings.stopped is None and not taken.renderings.reasons
+    # The descriptions, the language of the releases and that of the locks.
+    assert requests(github) == 3
+
+
+def test_a_busy_sweep_reads_every_description(config):
+    """The descriptions of the fixes of all the released issues go in one read, so
+    that the denial of the last issue counts too: with a request for each issue,
+    the last 40 of 100 were left out and counted as fixes."""
+    github = busy(config, 99, 0)
+    github.store[12] = make_issue(labels=("bug", "fixed-in-next-release"), days_ago=30)
+    github.event_store[12] = github.event_store[100]
+    github.pull_store += [
+        make_pull(40, days_ago=20, **shown("fix-shown-only")),
+        make_pull(41, days_ago=20, **shown("deny-fence")),
+    ]
+    github.contained |= {(f"{40:040x}", "v1.10.0"), (f"{41:040x}", "v1.10.0")}
+    taken = reader()
+    done = assistant.sweep(github, NOW, lifecycle=LOCKING, reader=taken)
+    # Issue #12 is the last of the open issues, after the other 99.
+    assert done[-1] == "#12: closed, released in v1.10.0."
+    (comment,) = github.posted(12)
+    assert "#40" in comment and "#41" not in comment
+    assert len(done) == 100 and not taken.renderings.reasons
+    assert requests(github) == 3
+
+
+def test_a_failed_request_of_a_step_still_gives_every_comment_its_language(config):
+    """A request that fails is split in halves, so one failure of the read of a
+    step gives no comment of it English."""
+    github = busy(config, 0, 25)
+    failed = []
+
+    def failing(aliases, request):
+        if len(aliases) > 1 and not failed:
+            failed.append(aliases)
+            return SHAPES_FAILED
+        return None
+
+    github.rendering.failing = failing
+    taken = reader()
+    assistant.sweep(github, NOW, lifecycle=LOCKING, reader=taken)
+    assert failed
+    assert all(locked_in_german(github, 300 + index) for index in range(25))
+    assert not taken.renderings.reasons
+    # The failed request and its halves.
+    assert requests(github) == 3

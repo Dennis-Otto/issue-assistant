@@ -5609,7 +5609,8 @@ def test_a_reporter_s_comment_on_a_closed_and_locked_issue_runs_no_release_reply
     config,
 ):
     """A reporter with write access can comment on an issue that a release closed
-    and that is locked since; apply_release_reply reopens no locked issue."""
+    and that is locked since; a locked issue stays as it is, so no release reply
+    runs and its marker stays."""
     github = closed_by_release(config)
     github.store[12]["locked"] = True
     marker = github.comment_store[12][1]["body"]
@@ -5621,9 +5622,46 @@ def test_a_reporter_s_comment_on_a_closed_and_locked_issue_runs_no_release_reply
         event("created", github.issue(12), comment=comment),
         config,
     )
-    assert (plan.mode, plan.notes[-1]) == ("none", LOCKED)
+    assert (plan.mode, plan.notes[-1]) == ("none", "Locked: stays closed.")
     assert github.comment_store[12][1]["body"] == marker
     assert github.store[12]["state"] == "closed"
+    assert not github.writes_made()
+
+
+def locked_after(config, closing):
+    """Issue #12, closed by the assistant `closing`ly and locked since."""
+    if closing == "unanswered":
+        github = closed_unanswered(config)
+    else:
+        github = closed_by_release(config)
+    if closing == "duplicate":
+        notice = assistant.render_closed_duplicate(7, "en")
+        github.comment_store[12][-1] = make_comment(2, "bot", notice, 0.5)
+    if closing == "released while muted":
+        github.store[12]["labels"].append({"name": "assistant-muted"})
+    github.store[12]["locked"] = True
+    return github
+
+
+@pytest.mark.parametrize(
+    "closing", ["unanswered", "duplicate", "released", "released while muted"]
+)
+def test_a_comment_on_a_locked_closed_issue_changes_nothing(config, closing):
+    """A reporter with write access can comment on a locked issue: whatever closed
+    it, it stays closed, with its labels, and gets no comment and no AI run."""
+    github = locked_after(config, closing)
+    labels = github.labels_of(12)
+    comment = make_comment(9, "reporter", "Here is the log", 0, "COLLABORATOR")
+    github.comment_store[12].append(comment)
+    plan = assistant.handle_event(
+        github,
+        "issue_comment",
+        event("created", github.issue(12), comment=comment),
+        config,
+    )
+    assert (plan.mode, plan.notes) == ("none", ["Locked: stays closed."])
+    assert github.store[12]["state"] == "closed"
+    assert github.labels_of(12) == labels
     assert not github.writes_made()
 
 
@@ -14025,6 +14063,28 @@ def test_a_duplicate_closes_three_days_after_the_notice(config):
     assert github.labels_of(12) == {"bug", "duplicate"}
     (body,) = github.posted(12)
     assert body.startswith("<!-- issue-assistant:closed-duplicate of=7 -->")
+
+
+def test_two_duplicates_that_name_each_other_close_only_one(config):
+    github = FakeGitHub(
+        config,
+        make_issue(7, labels=("bug", "possible-duplicate")),
+        make_issue(labels=("bug", "possible-duplicate")),
+    )
+    for number, other in ((7, 12), (12, 7)):
+        body = assistant.render_marker("duplicate", lang="en", duplicate=other)
+        github.comment_store[number] = [make_comment(50 + number, "bot", body, 3)]
+    lines = assistant.sweep(github, NOW)
+    states = {number: github.store[number]["state"] for number in (7, 12)}
+    assert sorted(states.values()) == ["closed", "open"]
+    (closed,) = [number for number, state in states.items() if state == "closed"]
+    (kept,) = [number for number, state in states.items() if state == "open"]
+    assert lines == [
+        f"#{closed}: closed as a duplicate of #{kept}.",
+        f"#{kept}: stays open, the duplicate notice was objected to or is outdated.",
+    ]
+    assert github.labels_of(kept) == {"bug"}
+    assert not github.posted(kept)
 
 
 def test_a_duplicate_waits_for_the_three_days(config):

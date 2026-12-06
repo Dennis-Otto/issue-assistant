@@ -458,12 +458,17 @@ def reopen_if_answered(
     comments gets no more of them. One closed as a duplicate goes to the
     maintainers (to_maintainers), and so does one that a release closed while it
     is muted, at any time: no AI reads it, and its closing comment said so. Those
-    closings ask for a comment, so an edit leaves them as they are, as it leaves a
-    locked issue: its reporter may still edit its text, but could answer no
-    question in a comment.
+    closings ask for a comment, so an edit leaves them as they are.
+
+    A locked issue stays as it is, for an edit and for a comment, whatever closed
+    it: no reopening, no label and no comment. Its reporter may still edit its
+    text, and a reporter with write access may still comment on it, but the sweep
+    locks only an issue that is done, and its comment asks for a new issue. Such a
+    reporter can reopen or unlock the issue themselves, and the maintainers'
+    lists leave out an issue of a person with write access anyway.
     """
     number = issue["number"]
-    if edited and issue.get("locked"):
+    if issue.get("locked"):
         return Plan(number, notes=["Locked: stays closed."])
     author = login(issue.get("user"))
     events = github.events(number)
