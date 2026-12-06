@@ -1863,11 +1863,17 @@ def test_only_the_part_of_a_word_that_looks_like_a_key_goes():
 
 def test_a_shortened_download_drops_the_character_that_it_cut(config, root, opener):
     """The download stops at MOST_BYTES, here within the two bytes of an `ä`: that
-    character goes, and the text says that only its start is read."""
+    character goes, and the text says that only its start is read. The issue shows
+    only the first MOST_CHARACTERS of the text, so the decoding is checked by
+    itself as well: no replacement character, and no `ä` too few."""
     data = ("x" + "ä" * (attachments.MOST_BYTES // 2)).encode()
+    kept = "x" + "ä" * (attachments.MOST_BYTES // 2 - 1)
+    assert attachments.decoded(data[: attachments.MOST_BYTES], True) == kept
     text = context_with(config, opener, make_issue(body=LOG), files={LOG: data})
     assert "Only its first 20,000 characters are read." in text
     assert attachments.UNREAD["missing"] not in text
+    assert "x" + "ä" * (attachments.MOST_CHARACTERS - 1) in text
+    assert "�" not in text
 
 
 def test_a_shortened_download_says_so_whatever_its_length(config, root, opener):

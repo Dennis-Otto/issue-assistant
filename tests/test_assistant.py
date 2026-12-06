@@ -9618,15 +9618,19 @@ def test_a_comment_start_in_a_value_of_a_tag_that_ends_on_its_row_starts_none(
         ("<!----> <a -->", False),
     ],
 )
+@pytest.mark.parametrize("before", ["", "x"])
 def test_a_comment_runs_on_where_a_tag_follows_its_end_before_commonmark_s(
-    text, runs_on
+    before, text, runs_on
 ):
     """GitHub's HTML parser ends a comment at a `--!>` or a `--->`, and reads what
     follows it as HTML up to the `-->` at which CommonMark ends the comment, which
-    a tag there may hold in a quoted value (`gh api -X POST markdown`, 2026-11-23)."""
-    close = assistant.comment_close(text, 0)
+    a tag there may hold in a quoted value (`gh api -X POST markdown`, 2026-11-23).
+    A comment that starts later in the text counts its bounds from its own `<!--`."""
+    text = before + text
+    opening = len(before)
+    close = assistant.comment_close(text, opening)
     search = assistant.Searches(text)
-    assert assistant.comment_runs_on(text, 0, close, search) is runs_on
+    assert assistant.comment_runs_on(text, opening, close, search) is runs_on
 
 
 @pytest.mark.parametrize(
@@ -9642,14 +9646,17 @@ def test_a_comment_runs_on_where_a_tag_follows_its_end_before_commonmark_s(
         ('<!-- a --!> <a title="---> b', True),
     ],
 )
-def test_a_comment_runs_on_from_the_first_end_of_the_parser(text, runs_on):
+@pytest.mark.parametrize("before", ["", "x"])
+def test_a_comment_runs_on_from_the_first_end_of_the_parser(before, text, runs_on):
     """The parser ends a comment at its first `--!>` and CommonMark at its first
     `-->` without a `-` before it, from the `<!---` on: a tag after the first of the
-    one and before the other may hide the rest."""
-    close = assistant.comment_close(text, 0)
-    assert assistant.comment_runs_on(text, 0, close, assistant.Searches(text)) is (
-        runs_on
-    )
+    one and before the other may hide the rest, also after text before the `<!--`."""
+    text = before + text
+    opening = len(before)
+    close = assistant.comment_close(text, opening)
+    assert assistant.comment_runs_on(
+        text, opening, close, assistant.Searches(text)
+    ) is (runs_on)
 
 
 def comment_closes_of(text, *inside):

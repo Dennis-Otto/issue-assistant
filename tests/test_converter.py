@@ -1757,12 +1757,14 @@ def test_each_part_that_the_converter_takes_out_counts_once_by_its_name(html, co
 
 
 def test_content_right_at_the_deepest_bound_shows_and_one_element_deeper_counts():
-    """DEEPEST elements hold the content that the converter writes: 127 `<b>` in a
-    `<p>` make 128 with the root, and their text shows."""
-    shown = "<p>" + "<b>" * 127 + "zqx" + "</b>" * 127 + "</p>"
+    """DEEPEST elements hold the content that the converter writes: DEEPEST − 1
+    `<b>` in a `<p>` make DEEPEST with the root, and their text shows."""
+    inner = assistant.converter.DEEPEST - 1
+    shown = "<p>" + "<b>" * inner + "zqx" + "</b>" * inner + "</p>"
     result = converted(shown)
     assert "zqx" in result.text and not counted(result)
-    deeper = "<p>" + "<b>" * 128 + "zqx" + "</b>" * 128 + "</p>"
+    inner += 1
+    deeper = "<p>" + "<b>" * inner + "zqx" + "</b>" * inner + "</p>"
     result = converted(deeper)
     assert "zqx" not in result.text and counted(result) == {"depth": 1}
 
@@ -1918,6 +1920,24 @@ def test_the_rules_of_the_attributes_decide_what_the_converter_knows(html, unkno
 
 
 @pytest.mark.parametrize(
+    "html",
+    [
+        f'<div class="{name}">x</div>'
+        for name in sorted(assistant.converter.CODE_CLASSES)
+    ]
+    + [
+        f'<a class="{name}" href="#">x</a>'
+        for name in sorted(assistant.converter.REFERENCE_CLASSES)
+    ],
+)
+def test_every_class_that_the_converter_allows_is_known(html):
+    """Each class of code on a `<div>` and of a reference on an `<a>` is one that
+    the converter knows; the cases above hold one that it does not."""
+    found = converted(f'<p dir="auto">{html}</p>')
+    assert dict(found.counts["unknown"]) == {}
+
+
+@pytest.mark.parametrize(
     ("text", "written"),
     [
         ("a < b", "a < b"),
@@ -1949,13 +1969,15 @@ def test_the_holdings_stop_once_their_searches_read_the_source_budget_times_over
     """BUDGET times the length of the source and one: 16 × 4 = 64 characters for
     `abc`. A search that finds nothing reads the 3 of the source, one that finds its
     text the characters from the cursor to the end of it."""
-    held = assistant.converter.Holdings("abc")
-    for number in range(21):
-        assert not held.holds(f"x{number}")
+    budget = assistant.converter.Holdings.BUDGET * (len("abc") + 1)
     # 64 − 21 × 3 = 1 character is left, enough to find a text at the cursor.
+    misses = (budget - 1) // len("abc")
+    held = assistant.converter.Holdings("abc")
+    for number in range(misses):
+        assert not held.holds(f"x{number}")
     assert held.holds("a")
     held = assistant.converter.Holdings("abc")
-    for number in range(22):
+    for number in range(misses + 1):
         assert not held.holds(f"x{number}")
     assert not held.holds("a")
 
