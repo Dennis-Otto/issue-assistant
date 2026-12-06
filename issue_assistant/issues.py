@@ -42,8 +42,23 @@ FORM_HEADING = re.compile(r"^###[ \t]+(.*)$", re.MULTILINE)
 # hyphen, an asterisk, a plus or a number with a dot or a parenthesis, and a blank
 # or the end of the row, as an item may start with its mark alone on its row.
 LIST_MARK = re.compile(r"(?:[-*+]|[0-9]{1,9}[.)])(?:[ \t\r]|$)")
-# A word of the name of a field, as box_ticked compares the rows with it.
-NAME_WORD = re.compile(r"\w+")
+# The start of a heading of a row, after its quotes and blanks, which ends a list
+# item that the row is indented less than.
+ATX_HEADING = re.compile(r"#{1,6}(?:[ \t\r]|$)")
+# A piece of the words of a box or the name of its field, as box_ticked compares
+# them: letters and digits one after the other, with an underscore only inside a
+# word, as the page shows `ISSUE_ASSISTANT_AI_RUNNER` and `_x_`. The words count
+# when their letters are those of a run of whole pieces, so markup inside a word
+# splits it into pieces that still count, while a name inside a longer word doesn't.
+SHOWN_LETTERS = re.compile(r"[^\W_]+(?:_+[^\W_]+)*")
+# What the page may show as no words between them: the destination of an inline
+# link (one level of parentheses), the label of a reference link, the mark of a
+# footnote and an HTML tag. Each stops at the next bracket, so a row is read once.
+# The rows are read with and without them, as the page shows them as typed where
+# the link or the note is not defined.
+NOT_SHOWN = re.compile(
+    r"\]\((?:[^()\s]|\([^()\s]*\))*+\)|\]\[[^\[\]]*\]|\[\^[^\[\]\s]*\]|</?[A-Za-z][^<>]*>"
+)
 
 
 def is_bot(user: dict[str, Any] | None) -> bool:
@@ -231,9 +246,12 @@ def box_ticked(body: str | None, config: Config) -> bool:
     field ticked (opt_out_of): the heading and the box need not be written as GitHub
     writes them, since the page shows `- \\[x]`, `+ [x]`, `1. [x]` and `> - [x]` ticked
     under `### Automated analysis ###` or `<h3>Automated analysis</h3>` all the
-    same. Where it can't tell, it counts the box as ticked. A ticked box whose row
+    same. Where it can't tell, it counts the box as ticked. A ticked box whose item
     holds the words of the box in the forms, Config.opt_out_options, counts without
     any heading of its field above it, as the page shows it under the field before.
+    The words of the box and the name of the field count as whole words of the page
+    over every row of their item or paragraph, with markup, a link, a `<br>` or the
+    mark of a footnote between their letters, and never inside a longer word.
     """
     body = body or ""
     # A text without `[x]` once its backslashes are out has no ticked box to read.
@@ -281,9 +299,94 @@ def after_quotes(row: str, at: int) -> int:
     return at
 
 
-def holds_name(words: list[str], name: list[str]) -> bool:
-    """Whether the words hold those of the name, one right after the other."""
-    return f" {' '.join(name)} " in f" {' '.join(words)} "
+class Runs:
+    """Reads rows one after the other for the letters of the `words`, as the page
+    shows the words of a row and of the rows before it in one paragraph or item.
+
+    The words count where their letters are those of a run of whole pieces
+    (SHOWN_LETTERS) that ends in the row just read: `Auto**mated**`,
+    `Automated<br>analysis` and words over three rows count, while `nonautomated`,
+    `again` and `Expected` hold no `automated`, `AI` or `X`. Each row is read once
+    without what NOT_SHOWN takes out and once as it stands, and either reading
+    counts, so a link or a note that the page shows as typed counts as well. Of the
+    rows before, it keeps fewer letters than the longest of the words have: all that
+    a run that goes on into the row just read needs, so each row is read a bounded
+    number of times, and a run of the longest words found once doesn't count again
+    on the next row. A row that holds one of the words as it is written, between
+    two characters that are no part of a word, counts at once, and its pieces are
+    read only when a row of the same paragraph or item follows."""
+
+    def __init__(self, words: tuple[str, ...]) -> None:
+        self.letters = [
+            shown
+            for word in words
+            if (shown := "".join(SHOWN_LETTERS.findall(word.casefold())))
+        ]
+        # A run of the letters of one of the words, with each piece whole: a NUL
+        # stands between two pieces and at both ends.
+        self.run = re.compile(
+            "\0(?:"
+            + "|".join("\0?".join(map(re.escape, shown)) for shown in self.letters)
+            + ")\0"
+        )
+        # One of the words as it is written: between two characters that are no part
+        # of a word, the pieces of the row there are those of the word.
+        written = "|".join(
+            re.escape(word.casefold()) for word in words if SHOWN_LETTERS.search(word)
+        )
+        self.written = re.compile(rf"(?<!\w)(?:{written})(?!\w)" if written else "(?!)")
+        self.size = max(map(len, self.letters), default=0)
+        # The pieces at the end of the rows before, without and with NOT_SHOWN, each
+        # after a NUL; and the row whose pieces are still to be added to them.
+        self.tails = ("", "")
+        self.unread = ""
+
+    def end(self) -> None:
+        """Ends the paragraph or the item: no run goes on over it."""
+        self.tails = ("", "")
+        self.unread = ""
+
+    def read(self, row: str) -> bool:
+        """Whether a run of the words ends in the row."""
+        if self.unread:
+            self.pieces(self.unread)
+        if self.written.search(row.casefold()):
+            self.unread = row
+            return True
+        return self.pieces(row)
+
+    def pieces(self, row: str) -> bool:
+        """Adds the pieces of the row to the tails: whether a run of the words ends
+        in it."""
+        self.unread = ""
+        # Each part that NOT_SHOWN takes out starts with a bracket or a `<`.
+        hidden = (
+            NOT_SHOWN.sub("", row) if "<" in row or "[" in row or "]" in row else row
+        )
+        found, tail = self.after(self.tails[0], hidden)
+        if hidden == row and self.tails[1] == self.tails[0]:
+            self.tails = (tail, tail)
+            return found
+        also, other = self.after(self.tails[1], row)
+        self.tails = (tail, other)
+        return found or also
+
+    def after(self, tail: str, row: str) -> tuple[bool, str]:
+        """Whether a run of the words ends in the row after the `tail`, and the tail
+        after the row: its last whole pieces, with fewer letters than `size`."""
+        pieces = "\0".join(SHOWN_LETTERS.findall(row.casefold()))
+        if not pieces:
+            return False, tail
+        seen = f"{tail}\0{pieces}"
+        found = self.run.search(f"{seen}\0") is not None
+        # A piece and its NUL take two characters at least, so the tail is among the
+        # last 2 * size characters.
+        start = seen.find("\0", max(0, len(seen) - 2 * self.size))
+        kept = seen[start:] if start >= 0 else ""
+        while len(kept) - kept.count("\0") >= self.size:
+            start = kept.find("\0", 1)
+            kept = kept[start:] if start > 0 else ""
+        return found, kept
 
 
 def opt_out_of(
@@ -293,27 +396,28 @@ def opt_out_of(
     is a ticked box, up to the next heading of a form; and the text without the
     rows below the name up to that heading, to tell a click from an edit.
 
-    A box whose row holds the words of one of the `options`, the boxes of the field
+    A box whose item holds the words of one of the `options`, the boxes of the field
     in the forms, also names the field, counts when it is ticked and is left out of
     the text, wherever it stands: the page shows it under the field above it when
     the heading of its own field is missing.
 
-    A row names the field when its words, or the words of the row above and its
-    own, hold the words of the name one right after the other, in any case and
-    whatever stands around them: `### Automated analysis ###`, `> ### …`, `#### …`,
-    `### *…*`, `<h3>…</h3>`, a heading over two rows, and also a row of text, which
-    the page shows as no heading: where it can't tell, the AI stays out. A row that
-    is a box names no field, and a name without a word names it only as `### name`.
+    A row names the field when a run of the letters of the name ends in it (Runs),
+    over the rows of its paragraph, in any case and whatever stands around and
+    between its words: `### Automated analysis ###`, `> ### …`, `#### …`, `### *…*`,
+    `<h3>…</h3>`, `### Automated<br>analysis`, `### Auto**mated** analysis`, a
+    heading over rows, and also a row of text, which the page shows as no heading:
+    where it can't tell, the AI stays out. A box, ticked or not, names no field and
+    ends the paragraph, as a blank row does, and a name without a letter names the
+    field only as `### name`.
 
     The boxes and the names are read without backslashes, as the page ticks
     `- \\[x]` and `- [x\\]`; the heading that ends the field is read as stored, as
     the page shows `\\### Note` as text. Each row is read a bounded number of
     times."""
-    name = NAME_WORD.findall(field.casefold())
+    name = Runs((field,))
     rows = text.split("\n")
     named, ticked, of_options = option_boxes(rows, options)
-    inside = alone = before = False
-    above: list[str] = []
+    inside = alone = False
     kept = []
     for number, row in enumerate(rows):
         bare = row.replace("\\", "")
@@ -321,18 +425,15 @@ def opt_out_of(
         state = bare[at : at + 3] if marked or alone else ""
         box = state in ("[x]", "[X]")
         alone = marked and at == len(bare)
-        # A box names no field, ticked or not.
-        folded = "" if box or state == "[ ]" else bare.casefold()
-        # A row without a word of the name adds none to a name.
-        own = NAME_WORD.findall(folded) if any(w in folded for w in name) else []
         heading = row.startswith("###") and FORM_HEADING.match(row)
-        if name:
-            names = holds_name(own, name) or (
-                not before and holds_name(above + own, name)
-            )
-        else:
+        if not name.letters:
             names = bool(heading and heading[1].strip() == field)
-        above, before = own, names
+        elif box or state == "[ ]" or at == len(bare):
+            # A box names no field, ticked or not, and a blank row ends a paragraph.
+            names = False
+            name.end()
+        else:
+            names = name.read(bare)
         if box:
             ticked = ticked or inside
         elif names:
@@ -352,42 +453,47 @@ def option_boxes(
     of the field in the forms; whether such a box is ticked; and the rows of those
     boxes.
 
-    The words follow the box, one right after the other, in any case, on its row or
-    going on to the row below, as an item goes on there; they are read without
-    backslashes, as the boxes are. Each row is read a bounded number of times."""
-    boxes = [
-        words for option in options if (words := NAME_WORD.findall(option.casefold()))
-    ]
-    found = ticked = alone = False
+    The words follow the box, in any case, as Runs reads them, over every row of its
+    item, as the page shows the item: up to the next box, up to a blank row that a
+    row indented less than the box follows, or up to a heading indented less than
+    the box. They are read without backslashes, as the boxes are. Each row is read a
+    bounded number of times."""
+    reader = Runs(options)
+    found = ticked = alone = gap = False
     boxed: set[int] = set()
-    # The words after an unmatched box on the row above, and whether it is ticked.
-    above: list[str] = []
-    above_ticked = False
-    for number, row in enumerate(rows if boxes else []):
+    # The row of the box whose item goes on, whether it is ticked, and its column.
+    item: tuple[int, bool, int] | None = None
+    for number, row in enumerate(rows if reader.letters else []):
         bare = row.replace("\\", "")
         at, marked = after_marks(bare)
         state = bare[at : at + 3] if marked or alone else ""
         alone = marked and at == len(bare)
         if state in ("[x]", "[X]", "[ ]"):
-            words = NAME_WORD.findall(bare[at + 3 :].casefold())
-            box, box_ticked = number, state != "[ ]"
-            holds = holds_option(words, boxes)
-            above, above_ticked = ([] if holds else words), box_ticked
+            item, gap = (number, state != "[ ]", at), False
+            reader.end()
+            words = bare[at + 3 :]
+        elif item is None:
+            continue
+        elif at == len(bare):
+            # A blank row: the item goes on only to a row indented as far as its box.
+            gap = True
+            continue
+        elif after_quotes(bare, 0) < item[2] and (
+            gap or ATX_HEADING.match(row, after_quotes(row, 0))
+        ):
+            # A row indented less than the box after a blank row, or a heading
+            # indented less, ends the item: the page shows it outside the item.
+            item = None
+            continue
         else:
-            words = NAME_WORD.findall(bare.casefold()) if above else []
-            box, box_ticked = number - 1, above_ticked
-            holds = bool(above) and holds_option(above + words, boxes)
-            above = []
-        if holds:
+            gap = False
+            words = bare
+        if reader.read(words):
             found = True
-            ticked = ticked or box_ticked
-            boxed.add(box)
+            ticked = ticked or item[1]
+            boxed.add(item[0])
+            item = None
     return found, ticked, boxed
-
-
-def holds_option(words: list[str], boxes: list[list[str]]) -> bool:
-    """Whether the words hold those of one of the boxes, one right after the other."""
-    return any(holds_name(words, box) for box in boxes)
 
 
 def without_box(body: str | None, config: Config) -> str:
