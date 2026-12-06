@@ -4,6 +4,16 @@ All notable changes of the issue assistant. The complete notes of every version,
 
 ## Unreleased
 
+## [1.19.3](https://github.com/Dennis-Otto/issue-assistant/compare/v1.19.2...v1.19.3) (2026-12-06)
+
+
+### Bug fixes
+
+* a locked issue stays as it is for a comment, and each step of the sweep reads its texts in one go ([#645](https://github.com/Dennis-Otto/issue-assistant/issues/645)) ([d64b8b6](https://github.com/Dennis-Otto/issue-assistant/commit/d64b8b6665aae0d98b15e8190932d956452dd268))
+* the AI runs for no answer that the assistant would throw away ([#638](https://github.com/Dennis-Otto/issue-assistant/issues/638)) ([2a8ec75](https://github.com/Dennis-Otto/issue-assistant/commit/2a8ec757d8a3a0230aa132e88db1fc55c1a18f28))
+* the box of the opt-out counts also when its words run over rows or hold markup ([#640](https://github.com/Dennis-Otto/issue-assistant/issues/640)) ([4ad92c9](https://github.com/Dennis-Otto/issue-assistant/commit/4ad92c97d2ae09f6086495770dbb2f711b3ac2fd))
+* the language, the area label and the denial of a fix follow what GitHub shows ([#642](https://github.com/Dennis-Otto/issue-assistant/issues/642)) ([29010fc](https://github.com/Dennis-Otto/issue-assistant/commit/29010fcf8545a7815e4e6a533ca08647706d2dad))
+
 ## [1.19.2](https://github.com/Dennis-Otto/issue-assistant/compare/v1.19.1...v1.19.2) (2026-12-01)
 
 ### Bug fixes
