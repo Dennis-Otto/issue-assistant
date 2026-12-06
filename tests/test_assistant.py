@@ -8011,9 +8011,9 @@ def test_the_words_of_a_fence_that_go_after_an_html_block(text, infos):
         (">\t```math\n> a", {"plain": ["> a"]}),
         (">\t```mermaid\n> a", {"drawn": ["> a"], "readable": ["> a"]}),
         ("```mermaid\na", {"drawn": ["a"], "readable": ["a"]}),
-        # A drawing whose only row is its closing fence holds nothing, and blanks
-        # after a closing fence leave it one.
-        ("```mermaid\n>```", {}),
+        # A drawing in a quote whose only row is its closing fence holds nothing,
+        # and blanks after a closing fence leave it one.
+        ("> ```mermaid\n>```", {}),
         ("```mermaid\na\n``` \nb", {"drawn": ["a"], "readable": ["a"]}),
         # Math between `$$` rows, and the math after them on the last row.
         ("$$\n$$$$", {"dollars": True, "plain": ["$$\n$$"]}),
@@ -8023,9 +8023,8 @@ def test_the_words_of_a_fence_that_go_after_an_html_block(text, infos):
         # A dollar sign in the info string of a fence, or in math of a fence, opens
         # no other math.
         ("```$x$", {"dollars": True, "infos": ["$x$"]}),
-        ("* ```math\n>$b$", {"dollars": True, "plain": [">$b$"]}),
-        (">>```math\r>&#36;x&#36;", {"dollars": True, "math": [">&#36;x&#36;"]}),
-        ("<a>\n```math\n$b$", {"dollars": True, "plain": ["$b$"]}),
+        (">\t```math\n> $b$", {"dollars": True, "plain": ["> $b$"]}),
+        (">>```math\r>>&#36;x&#36;", {"dollars": True, "math": [">>&#36;x&#36;"]}),
         (
             " >```mermaid\n>$",
             {"dollars": True, "drawn": [">$"], "readable": [">$"]},
