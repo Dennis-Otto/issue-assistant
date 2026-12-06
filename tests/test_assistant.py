@@ -4934,6 +4934,20 @@ SHORT_NAMES = [
 ]
 
 
+# Letters of a short name of the field split by a blank or punctuation still name
+# it, as markup between them does: the price is that the AI stays out.
+SPLIT_NAMES = [
+    ("AI", "This is a I/O bug.\n- [x] I tried it twice.\n"),
+    ("AI", "Is it A.I.?\n- [x] I tried it twice.\n"),
+]
+
+
+@pytest.mark.parametrize(("field", "text"), SPLIT_NAMES)
+def test_a_short_name_of_the_field_split_by_a_blank_still_names_it(config, field, text):
+    config = dataclasses.replace(config, opt_out_field=field, opt_out_options=())
+    assert assistant.box_ticked(text, config)
+
+
 @pytest.mark.parametrize(("field", "options", "text"), SHORT_NAMES)
 def test_a_short_name_of_the_field_counts_only_as_whole_words(
     config, field, options, text
@@ -4989,6 +5003,10 @@ OPTION = "Don't let the AI assistant read this issue."
         ("- [x] Don’t let the AI assistant read this issue.", "ticked"),
         (f"```\n- [x] {OPTION}\n```", "price"),
         (f"<!--\n- [x] {OPTION}\n-->", "price"),
+        # The words of the box below its item, which the page shows outside it.
+        ("- [x] Don't let the AI\n```\nassistant read this issue.\n```", "price"),
+        ("- [x] Don't let the AI\n> assistant read this issue.", "price"),
+        ("- [x] Don't let the AI\n***\nassistant read this issue.", "price"),
         (f"| a |\n|---|\n| - [x] {OPTION} |", "no box"),
         (f"- [ ] {OPTION}", "unticked"),
         # Another box, which the page shows ticked: not the one of the opt-out.
