@@ -45,6 +45,7 @@ from .renderings import (
     COMMENT,
     CONTEXT_RENDERING_LIMITS,
     DISCUSSION,
+    FAILED,
     ISSUE,
     PULL,
     Limits,
@@ -425,12 +426,23 @@ class TextReader:
         """Whether the rendering of the issue `item` was left out because its text
         changed before the request. That reason is forgotten, so that a read of the
         issue as it is now asks for its rendering again."""
+        return self.forgot(item, CHANGED)
+
+    def failed(self, item: dict[str, Any]) -> bool:
+        """Whether the rendering of the issue `item` was left out because its request
+        failed. That reason is forgotten, so that the request goes once more, as that
+        of a text of the task does (#598)."""
+        return self.forgot(item, FAILED)
+
+    def forgot(self, item: dict[str, Any], reason: str) -> bool:
+        """Whether the rendering of the issue `item` was left out for `reason`, which
+        is forgotten then, so that the next read asks for it again."""
         key = (self.repository, ISSUE, item["number"], "")
         renderings = self.renderings
-        if renderings is None or renderings.reasons.get(key) != CHANGED:
+        if renderings is None or renderings.reasons.get(key) != reason:
             return False
         del renderings.reasons[key]
-        renderings.fallbacks[CHANGED] -= 1
+        renderings.fallbacks[reason] -= 1
         return True
 
     def discussion(self, item: dict[str, Any]) -> Read:

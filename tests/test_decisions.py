@@ -1136,6 +1136,37 @@ def reader_of_now(github, issue):
     return taken
 
 
+@pytest.mark.parametrize("action", ["opened", "edited"])
+def test_a_request_of_the_box_that_fails_once_goes_once_more(boxed, action):
+    """A failed request of the rendering at the opening or at an edit goes once more
+    (#598), so that a one-off failure mutes nothing."""
+    github = FakeGitHub(boxed, make_issue(body=BOX_UNTICKED))
+    failures = [SHAPES_FAILED]
+    github.rendering.failing = lambda aliases, request: (
+        failures.pop() if failures else None
+    )
+    changes = {}
+    if action == "edited":
+        changes = github.edit(12, "reporter", body=BOX_UNTICKED + "\nMore.")
+    payload = event(action, github.issue(12), "reporter", changes=changes)
+    taken = reader()
+    assistant.handle_event(github, "issues", payload, boxed, reader=taken)
+    assert requests(github) == 2 and not taken.renderings.reasons
+    assert not muted(github) and not github.comment_store.get(12)
+
+
+def test_a_maintainer_s_issue_whose_rendering_can_t_be_read_gets_no_comment(boxed):
+    """It is muted on the safe side, but no one is told: a maintainer's issue gets no
+    analysis anyway."""
+    issue = make_issue(body=BUG_BODY + TOO_LARGE, author="owner", association="OWNER")
+    github = FakeGitHub(boxed, dict(issue))
+    plan = assistant.handle_event(
+        github, "issues", event("opened", issue, "owner"), boxed, reader=reader()
+    )
+    assert plan.notes == [UNREAD_NOTE.format(reason=assistant.ESTIMATED_TOO_LARGE)]
+    assert muted(github) and not github.comment_store.get(12)
+
+
 def test_the_reporter_ends_a_mute_of_an_unread_rendering(boxed):
     """An issue without the field, muted since its rendering couldn't be read: the
     reporter's /assistant again ends it, once its page can be read, while it waits

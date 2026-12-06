@@ -323,10 +323,14 @@ def read_now(
     """Ask for the rendering of the text of the issue, no text of the task, and give
     the issue whose text it read: when the text was edited before the request, the
     issue as it is now, read once more, so that an early edit doesn't leave it
-    without an area label for good; nothing on `cleaned`."""
+    without an area label for good; nothing on `cleaned`. A request that failed goes
+    once more, as that of a text of the task does (#598): the box of the opt-out
+    counts as ticked on a text left out."""
     reader.read_issues(github, [issue])
     if reader.changed(issue):
         issue = github.issue(issue["number"])
+        reader.read_issues(github, [issue])
+    if reader.failed(issue):
         reader.read_issues(github, [issue])
     return issue
 

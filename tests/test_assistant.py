@@ -5333,13 +5333,54 @@ def test_the_converter_records_the_boxes_and_blocks_of_the_page():
         "<div>" * 130 + f"<ul><li>{BOX_HTML} deep</li></ul>" + "</div>" * 130,
         f'<math-renderer class="js-inline-math"><b>{BOX_HTML}</b></math-renderer>',
     ]:
-        (unread,) = assistant.record_page(assistant.tree_of(html))
-        assert unread == ("box", "input", True, "", True)
-        assert assistant.shown_box((unread,), "Automated analysis", ()) == (True, True)
+        page = assistant.record_page(assistant.tree_of(html))
+        assert page[-1] == ("box", "input", True, "", True)
+        assert [block.kind for block in page] == ["block", "box"]
+        assert assistant.shown_box(page, "Automated analysis", ()) == (True, True)
     # A box that is no first content of its item is no box.
     assert page_record(
         f"<ul><li>text {BOX_HTML}</li><li><p>x</p>{BOX_HTML}</li></ul>"
     ) == [("block", "p", None, "x")]
+
+
+def test_the_words_inside_an_element_that_the_converter_doesn_t_enter_count():
+    """GitHub shows the words of an element that the converter doesn't know: they
+    still tick the box of the option and name the field, as the source does."""
+    unknown = '<span itemprop="x">'
+    shown = (
+        '<foo><h3>Automated <img alt="analysis" src="a.png"></h3>'
+        '<rp>hidden</rp><span class="sr-only">!</span></foo>'
+    )
+    yes = f'<ul class="contains-task-list"><li class="task-list-item">{BOX_HTML} Yes'
+    for rendering in [
+        f'<ul class="contains-task-list"><li class="task-list-item">{BOX_HTML} '
+        f"{unknown}Don't let the AI <em>assistant</em> read this issue.</span></li></ul>",
+        f"<h3>{unknown}Automated analysis</span></h3>{yes}</li></ul>",
+        f"{shown}{yes}</li></ul>",
+    ]:
+        page = assistant.record_page(assistant.tree_of(rendering))
+        offered = assistant.shown_box(page, "Automated analysis", (OPTION,))
+        assert offered == (True, True), rendering
+    assert page_record(shown) == [("block", "foo", None, "automated\0analysis")]
+
+
+def test_a_box_is_told_by_its_type_and_checked_alone():
+    """Other attributes of the input of a box, such as a new label of GitHub, make no
+    box unread: a ticked box outside the field doesn't tick the opt-out."""
+    for drift in [
+        BOX_HTML.replace("Completed task", "Task done"),
+        BOX_HTML.replace("<input ", '<input data-x="1" '),
+    ]:
+        html = (
+            f'<ul class="contains-task-list"><li class="task-list-item">{drift} I '
+            "searched the issues</li></ul><h3>Automated analysis</h3>"
+            '<ul class="contains-task-list"><li class="task-list-item">'
+            f"{EMPTY_BOX_HTML} {OPTION}</li></ul>"
+        )
+        page = assistant.record_page(assistant.tree_of(html))
+        offered = assistant.shown_box(page, "Automated analysis", (OPTION,))
+        assert offered == (True, False)
+        assert page_record(html)[0] == ("box", "li", True, "i\0searched\0the\0issues")
 
 
 def test_the_words_of_the_box_hold_the_letters_of_an_option_over_whole_pieces():

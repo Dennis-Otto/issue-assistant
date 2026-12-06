@@ -122,7 +122,9 @@ def handle_event(
             github.add_labels(number, [NEEDS_TRIAGE])
         ticked = box_of(shown, config, reader)
         if isinstance(ticked, LeftOut):
-            return keep_out_unread(github, shown, ticked.reason, config, reader, [])
+            # A maintainer's issue gets no analysis anyway: muted without a comment.
+            told: list[dict[str, Any]] | None = None if is_maintainer(issue) else []
+            return keep_out_unread(github, shown, ticked.reason, config, reader, told)
         if ticked:
             return keep_out_the_ai(github, number, config)
         if is_maintainer(issue):
@@ -210,16 +212,19 @@ def keep_out_unread(
     reason: str,
     config: Config,
     reader: TextReader,
-    comments: list[dict[str, Any]],
+    comments: list[dict[str, Any]] | None,
 ) -> Plan:
     """GitHub's rendering of the text of the issue couldn't be read, for `reason`, so
     the box of [forms] opt_out_field counts as ticked: the issue is muted, and the
     reporter learns why in a comment, once, in the language of the assistant's
-    comments, and that their /assistant again lets the AI in. The note and the notice
-    name the reason, never a word of the text."""
+    comments, and that their /assistant again lets the AI in; with `comments` None,
+    for an issue of a maintainer, no one does. The note and the notice name the
+    reason, never a word of the text."""
     number = issue["number"]
     mute(github, number, config)
-    if not any(kind_of(comment) == UNREAD_PAGE for comment in comments):
+    if comments is not None and not any(
+        kind_of(comment) == UNREAD_PAGE for comment in comments
+    ):
         language = issue_language(issue, comments, reader, github)
         github.comment(number, render_unread(login(issue.get("user")), language))
     note = (

@@ -429,7 +429,7 @@ def test_an_issue_whose_reporter_keeps_the_ai_out_is_no_sample(config):
 )
 def test_evaluate_leaves_out_a_sample_whose_page_shows_the_box_ticked(config, reading):
     """On `rendered`, the box of a muted issue follows GitHub's rendering of its text,
-    one request for each; an issue that isn't muted needs none."""
+    one request for them all; an issue that isn't muted needs none."""
     pages = {case["id"]: case for case in OPT_OUT_RENDERED}
     muted = ("bug", "assistant-muted")
     github = FakeGitHub(
@@ -444,7 +444,7 @@ def test_evaluate_leaves_out_a_sample_whose_page_shows_the_box_ticked(config, re
     rendered = reading == assistant.READING_RENDERED
     assert [sample.number for sample in samples] == [29 if rendered else 30, 28]
     assert left_out == {"kept out": 1}
-    assert len(github.rendering.requests) == 2 * rendered
+    assert len(github.rendering.requests) == rendered
 
 
 def test_the_labels_then_undo_each_change_after_the_moment():

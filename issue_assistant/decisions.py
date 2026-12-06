@@ -7,8 +7,9 @@ of its texts, which a `TextReader` of its command reads once, by number, as the 
 reads them; a text left out decides nothing, and nothing falls back to its cleaned
 source, since anyone can write a text too large to render. The box reads the page
 of the rendering (shown_box), and a text left out counts as the box ticked, on the
-safe side. On `cleaned`, each reads the source cleaned by `as_shown`, as before. The denial of a fix in the description
-of a merged pull request reads the same way, in the sweep (`description_denies`).
+safe side. On `cleaned`, each reads the source cleaned by `as_shown`, as before.
+The denial of a fix in the description of a merged pull request reads the same way,
+in the sweep (`description_denies`).
 """
 
 from __future__ import annotations

@@ -22,7 +22,10 @@ Markdown.
 - Inside an element that the converter doesn't enter, because it doesn't know it or
   because it lies below DEEPEST open elements, each box counts as `unread`, whatever
   its place and words: the decision can't tell what the page shows there, so it takes
-  the safe side.
+  the safe side. Its words still count, as the page shows them: as words of the box
+  or block around it, or else as a block of their own.
+- A box is told by its type and `checked` alone, whatever other attributes GitHub
+  gives its input.
 
 Each node of the tree is read once, and each text goes to one record, so the time
 grows with the length of the page.
@@ -149,6 +152,27 @@ def unread_boxes(element: HtmlElement) -> list[ShownBlock]:
     return found
 
 
+def shown_words(element: HtmlElement) -> list[str]:
+    """The words that the page shows of an element that the converter doesn't enter,
+    read as record_page reads them elsewhere, each node once."""
+    found: list[str] = []
+    pending: list[HtmlElement | str] = [element]
+    while pending:
+        node = pending.pop()
+        if isinstance(node, str):
+            found.append(node)
+        elif node.ended and node.tag in HIDDEN_TAGS or no_words(node):
+            continue
+        elif node.tag == "img":
+            found.append(f" {node.attributes.get('alt', '')} ")
+        else:
+            gap = "" if node.tag in JOINED else " "
+            pending.append(gap)
+            pending.extend(reversed(node.children))
+            pending.append(gap)
+    return found
+
+
 class Walked:
     """An element that the walk is in: the index of its next child, whether it chose
     the words that its text goes to, and whether it is the item of a box."""
@@ -194,7 +218,21 @@ def record_page(root: HtmlElement) -> ShownPage:
         tag = child.tag
         if child.ended and tag in HIDDEN_TAGS or no_words(child):
             continue
+        if is_box(child):
+            # A box is decided by its type and `checked` alone (first_box), whatever
+            # its other attributes say, and it holds nothing that goes unread.
+            if words is not None:
+                words.append(" ")
+            continue
         if not_entered(child, len(stack)):
+            # The page shows its words: they count where they stand, or as a block
+            # of their own, so that a ticked box of the option or the name of the
+            # field stays one there.
+            shown = shown_words(child)
+            if words is not None:
+                words += shown
+            else:
+                records.append((BLOCK, tag, None, shown))
             records += unread_boxes(child)
             continue
         if tag == "img":

@@ -13,6 +13,7 @@ from contextlib import ExitStack
 from copy import deepcopy
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
+from itertools import islice
 from pathlib import Path
 from typing import Any
 
@@ -51,6 +52,7 @@ from .reading import (
 from .renderings import (
     COMMENT,
     CONTEXT_RENDERING_LIMITS,
+    REQUEST_TEXTS,
     Limits,
     RenderingKey,
     Renderings,
@@ -291,11 +293,10 @@ def sample_of(
     keeps the AI out of it, the key of LEFT_OUT that says why it is none. The
     replay sees the labels of its form and of bots, not those that people chose.
 
-    On `rendered`, `reader` reads the rendering of a muted issue for its box."""
+    On `rendered`, `reader` holds the rendering of a muted issue for its box, which
+    samples_among read."""
     if is_bot(issue["user"]):
         return "bot"
-    if reader is not None and MUTED in label_names(issue):
-        reader.read_issues(github, [issue])
     if opted_out(issue, config, reader):
         return "kept out"
     duplicate = issue["duplicate_of"]
@@ -353,18 +354,28 @@ def samples_among(
 ) -> tuple[list[Sample], Counter[str]]:
     """The samples of the first `count` of the closed issues that have one, in their
     order, and how many of the others that it read for them it left out, by the key
-    of LEFT_OUT that says why."""
+    of LEFT_OUT that says why. With `reader`, it reads the renderings of the muted
+    issues for their box, those of REQUEST_TEXTS closed issues in one request."""
     chosen: list[Sample] = []
     left_out: Counter[str] = Counter()
     forms = issue_forms(config)
-    for issue in issues:
-        sample = sample_of(github, config, issue, forms, reader)
-        if isinstance(sample, str):
-            left_out[sample] += 1
-            continue
-        chosen.append(sample)
-        if len(chosen) == count:
-            break
+    pending = iter(issues)
+    while batch := list(islice(pending, REQUEST_TEXTS)):
+        muted = [
+            issue
+            for issue in batch
+            if MUTED in label_names(issue) and not is_bot(issue["user"])
+        ]
+        if reader is not None and muted:
+            reader.read_issues(github, muted)
+        for issue in batch:
+            sample = sample_of(github, config, issue, forms, reader)
+            if isinstance(sample, str):
+                left_out[sample] += 1
+                continue
+            chosen.append(sample)
+            if len(chosen) == count:
+                return chosen, left_out
     return chosen, left_out
 
 
