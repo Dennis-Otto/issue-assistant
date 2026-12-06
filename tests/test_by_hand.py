@@ -314,6 +314,23 @@ def test_a_release_reply_by_hand_on_a_closed_issue(config, change, mode):
     assert bool(github.writes_made()) == (mode == "release-reply")
 
 
+def test_a_release_reply_by_hand_on_an_open_issue_runs_no_ai(config):
+    """A release-reply reopens only a closed issue: on an open one a real run ends
+    before the AI and writes nothing, not even the area label of the form, and the
+    override can't change it. A dry run still plans the AI, to show what it would
+    do."""
+    github = closed_with_a_form(config, {})
+    plan = by_hand(github, config, mode="release-reply", override="true")
+    assert plan.mode == "none"
+    assert plan.notes[-1] == (
+        "#12 is open, so a release-reply has nothing to reopen: no AI run. "
+        "A dry run shows what it would do."
+    )
+    assert not github.writes_made()
+    github.dry_run = True
+    assert by_hand(github, config, mode="release-reply").mode == "release-reply"
+
+
 def test_the_person_who_runs_it_again_needs_the_role_as_well(
     monkeypatch, tmp_path, sample_root, config, capsys
 ):

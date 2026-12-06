@@ -69,7 +69,7 @@ export ISSUE_ASSISTANT_FIXTURE=issue.json
 PYTHONPATH=path/to/issue-assistant python3 -P -m issue_assistant context --mode triage
 ```
 
-A file may hold a discussion instead, under the key `discussion`, with its comments and their replies, as GitHub's GraphQL API gives it; `context` and `apply` read it for the task `discussion-answer`, and only for that task. No event chose it, so `apply` answers it as a run by hand does, whatever its category and its comments, but never when it is closed or locked. The discussion of the project's own [Workflow test](architecture/dry-runs.md#the-workflow-test), `tests/fixtures/smoke-discussion.json`, is an example:
+A file may hold a discussion instead, under the key `discussion`, with its comments and their replies, as GitHub's GraphQL API gives it; `context` and `apply` read it for the task `discussion-answer`, and only for that task. No event chose it, so `apply` answers it as a run by hand does, whatever its category and its comments. A fixture makes `apply` a dry run, so on a closed or locked discussion it shows the answer below a line that a real run posts nothing there, as for the fixture of a closed issue. The discussion of the project's own [Workflow test](architecture/dry-runs.md#the-workflow-test), `tests/fixtures/smoke-discussion.json`, is an example:
 
 ```sh
 gh api graphql -F number=12 --jq '{discussion: .data.repository.discussion}' -f query='

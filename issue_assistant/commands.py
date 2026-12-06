@@ -80,16 +80,21 @@ def limited(
     config: Config,
 ) -> Plan:
     """The plan of a run of the AI that an event asks for, or none while the issue is
-    muted or the run would pass a limit of the day; see within_limits.
+    locked or muted or the run would pass a limit of the day; see within_limits.
 
-    The labels are read anew: the event can have waited its turn behind the run
-    that muted the issue, and its own copy of them is older.
+    The issue is read anew: the event can have waited its turn behind the run that
+    muted or locked it, and its own copy is older. On a locked issue the apply job
+    posts nothing, so the AI would run for nothing, and no run of the day is
+    recorded; a dry run says the same, as it shows what a real run does.
     """
     if plan.mode == "none":
         return plan
     # An event of an issue always names it.
     assert plan.issue is not None
-    if MUTED in label_names(github.issue(plan.issue)):
+    current = github.issue(plan.issue)
+    if current.get("locked"):
+        return stopped(plan, f"#{plan.issue} is locked: no AI run.")
+    if MUTED in label_names(current):
         return stopped(
             plan,
             f"The assistant is muted on #{plan.issue} ({MUTED}): no AI run; "
@@ -137,6 +142,13 @@ def carry_out(
         return Plan(number, notes=[f"Unmuted on #{number}."])
     if issue["state"] != "open":
         return f"#{number} is closed; only mute and unmute work on a closed issue."
+    if issue.get("locked") and name in ("again", "ask", "duplicate"):
+        # Their answer or closing never comes: apply_answer posts nothing on a
+        # locked issue, and the sweep leaves it alone. The others change labels only.
+        return (
+            f"#{number} is locked; again, ask and duplicate don't work on a locked "
+            "issue."
+        )
     if name == "again":
         return again(github, issue, comment, maintainer, config)
     if name == "duplicate":
