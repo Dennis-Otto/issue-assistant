@@ -3,6 +3,7 @@
 import collections
 import dataclasses
 import html.entities
+import html.parser
 import json
 import math
 import re
@@ -214,6 +215,26 @@ SLOW_TEXTS = {
         ("- [x] Don't let the AI assistant read this issue.\n", 1_300)
     ],
     "words of the option after a box": ["- [ ] ", ("don't let the ai ", 3_800)],
+    "words of the option over many rows": [
+        "- [x] Don't let the\n  AI\n",
+        ("  assistant\n", 5_000),
+    ],
+    "paragraphs of an item without end": [
+        "- [x] Don't let the AI\n",
+        ("\n  assistant\n", 5_000),
+    ],
+    "names of the field over many rows": [
+        "Automated\n",
+        ("analysis automated\n", 3_400),
+        "- [x]\n",
+    ],
+    "link tails without end": [("- [x] a](", 7_000)],
+    "link tails with parentheses": ["- [x] a](", ("(x)", 21_000)],
+    "reference labels without end": [("- [x] a][", 7_000)],
+    "footnote marks without end": [("- [x] a[^", 7_000)],
+    "tags without end": [("- [x] a<b", 7_000)],
+    "pieces of one letter": ["- [x] ", ("a ", 32_000)],
+    "underscores without end": ["- [x] a", ("_a", 21_000), ("_", 21_000)],
     "unclosed comments": [("<!--", 16_384)],
     "unclosed tags": [("<a", 32_768)],
     "unclosed tags and comments": [("<a <!--\n", 8_192)],
@@ -4773,25 +4794,35 @@ def test_the_box_of_the_option_counts_without_the_heading_of_its_field():
     # Unticked, it offers the box and ticks nothing.
     unticked = "- [ ] Don't let the AI assistant read this issue.\n"
     assert assistant.opt_out_of(unticked, field, STARTER_OPTIONS) == (True, False, "")
-    # Its words may go on to the row below, as the item does on the page.
+    # Its words may go on over every row of its item, as the item does on the page,
+    # also into a second paragraph of the item.
     for text, ticked in [
         ("- [x] Don't let the AI\n  assistant read this issue.\n", True),
         ("- [ ] Don't let the AI\nassistant read this issue.\n", False),
+        ("- [x] Don't let the\nAI\nassistant read this issue.\n", True),
+        ("- [ ] Don't let the\nAI\nassistant read this issue.\n", False),
+        ("- [x] Don't let the AI\n\n  assistant read this issue.\n", True),
+        ("- [x] Don't let the AI\n  ### assistant read this issue.\n", True),
     ]:
         assert assistant.opt_out_of(text, field, STARTER_OPTIONS) == (
             True,
             ticked,
             text.split("\n", 1)[1],
         ), text
-    # The words one right after the other, after a box, and only words of a box.
+    # The words one right after the other, after a box, and only words of a box: a
+    # new box, a blank row and a row indented less than the box, or a heading
+    # indented less than the box, ends its item.
     for text in [
+        "- [x] Don't let the AI\n### assistant read this issue.\n",
+        "> - [x] Don't let the AI\n> # assistant read this issue.\n",
         "- [x] Don't let the AI read this assistant issue.\n",
         "Don't let the AI assistant read this issue.\n- [x] Other\n",
         "- [ x] Don't let the AI assistant read this issue.\n",
         "- [x] Let the AI assistant read this issue.\n",
+        "- [x] Do let the AI assistant read this issue.\n",
         "- [x] Don't let the AI\n- [x] assistant read this issue.\n",
         "- [x] Don't let the AI\n\nassistant read this issue.\n",
-        "- [x] Don't let the\nAI\nassistant read this issue.\n",
+        "  - [x] Don't let the AI\n\n assistant read this issue.\n",
     ]:
         assert assistant.opt_out_of(text, field, STARTER_OPTIONS) == (
             False,
@@ -4804,15 +4835,145 @@ def test_the_box_of_the_option_counts_without_the_heading_of_its_field():
     assert assistant.opt_out_of(text, field, ("🤖", ""))[:2] == (False, False)
 
 
+def rows_read(words, text):
+    """For each row of the text, whether a run of the words ends in it."""
+    runs = assistant.Runs(words)
+    return [runs.read(row) for row in text.split("\n")]
+
+
+def test_the_words_of_the_box_are_read_as_whole_words_of_the_page():
+    for text in [
+        "Don't let the AI<br>assistant read this issue.",
+        "Don't let the AI<br/>assistant read this issue.",
+        "Don't let the AI assis**tant** read this issue.",
+        "Don't let the AI assis`tant` read this issue.",
+        "_Don't let the AI assistant read this issue._",
+        "Don't let the AI <b>assistant</b> read this issue.",
+        "Don't let the [AI assistant](https://example.com) read this issue.",
+        "Don't let the [AI assistant](https://example.com/a_(b)) read this issue.",
+        "Don't let the [AI assistant][r] read this issue.",
+        "Don't let the AI[^1] assistant read this issue.",
+        # A reference or a note that is not defined, which the page shows as typed.
+        "Don't let the [AI][assistant] read this issue.",
+        "Don't let the AI][assistant] read this issue.",
+        "Don't let the AI](assistant) read this issue.",
+        "Don't let the AI [^assistant] read this issue.",
+        # Over rows, also with a tag of its own between them, or after a link.
+        "Don't let the\nAI\nassistant read this issue.",
+        "Don't let the AI\n<b>\nassistant</b> read this issue.",
+        "Don't let the [AI](https://example.com)\nassistant read this issue.",
+        "Don't let the AI assistant\nread this issue.",
+    ]:
+        assert rows_read(STARTER_OPTIONS, text)[-1], text
+    name = ("Automated analysis",)
+    for text in [
+        "### Automated<br>analysis",
+        "<h3>Automated<br>analysis</h3>",
+        "### Auto**mated** analysis",
+        "### Auto`mated` analysis",
+        "### [Automated](https://example.com) [analysis](https://example.com)",
+        "### Automated[^1] analysis",
+        "### _Automated analysis_",
+        "### Automated](analysis)",
+        "The\nautomated\nanalysis",
+    ]:
+        assert rows_read(name, text)[-1], text
+    # Never inside a longer word, nor as letters that only a word holds.
+    assert rows_read(name, "The nonautomated analysis") == [False]
+    assert rows_read(name, "Automated analysisx") == [False]
+    assert rows_read(("AI",), "It fails again.\nISSUE_ASSISTANT_AI_RUNNER") == [
+        False,
+        False,
+    ]
+    assert rows_read(("AI",), "_AI_ fails") == [True]
+    # A run found on one row doesn't count again on the next.
+    assert rows_read(name, "Automated analysis\nanalysis") == [True, False]
+    # Words as they are written count at once, and their pieces still go on into
+    # the next row.
+    assert rows_read(name, "### Automated analysis\nautomated\nanalysis") == [
+        True,
+        False,
+        True,
+    ]
+    # The end of a paragraph or an item ends every run, also one of the words as
+    # they are written.
+    runs = assistant.Runs(name)
+    assert not runs.read("Automated")
+    runs.end()
+    assert not runs.read("analysis")
+    assert runs.read("analysis automated analysis")
+    runs.end()
+    assert runs.tails == ("", "") and not runs.read("analysis")
+    # Of the rows before, it keeps the last whole pieces with fewer letters than the
+    # words: none after a piece longer than them.
+    runs = assistant.Runs(("abcd",))
+    assert runs.read("a bcd e") and runs.tails == ("\0e", "\0e")
+    assert not runs.read("x abcdefg") and runs.tails == ("", "")
+    assert not runs.read("abcdef") and runs.tails == ("", "")
+    assert not runs.read("ab <b>") and runs.tails == ("\0ab", "\0ab\0b")
+    assert runs.read("cd")
+    # Words without a letter give no run.
+    assert assistant.Runs(("🤖", "")).letters == []
+
+
+# The settings of a short name of the field, or a short word of its box, and a text
+# of an author who did not opt out, whose letters hold that name only inside longer
+# words or over the end of a word.
+SHORT_NAMES = [
+    ("X", (), "### Expected behaviour\n\n- [x] It works.\n"),
+    ("AI", (), "It fails again.\n- [x] I tried it twice.\n"),
+    ("AI", (), "Pair\nprogramming fails.\n- [x] I tried it twice.\n"),
+    ("Checklist", (), "I read the checklists.\n- [x] I tried it twice.\n"),
+    (
+        "Automated analysis",
+        (),
+        "The nonautomated analysis fails.\n- [x] I tried it twice.\n",
+    ),
+    ("Automated analysis", ("Yes",), "- [x] They establish a link.\n"),
+    ("Automated analysis", ("Yes",), "- [x] Eyes\n  sight is fine.\n"),
+]
+
+
+# Letters of a short name of the field split by a blank or punctuation still name
+# it, as markup between them does: the price is that the AI stays out.
+SPLIT_NAMES = [
+    ("AI", "This is a I/O bug.\n- [x] I tried it twice.\n"),
+    ("AI", "Is it A.I.?\n- [x] I tried it twice.\n"),
+]
+
+
+@pytest.mark.parametrize(("field", "text"), SPLIT_NAMES)
+def test_a_short_name_of_the_field_split_by_a_blank_still_names_it(config, field, text):
+    config = dataclasses.replace(config, opt_out_field=field, opt_out_options=())
+    assert assistant.box_ticked(text, config)
+
+
+@pytest.mark.parametrize(("field", "options", "text"), SHORT_NAMES)
+def test_a_short_name_of_the_field_counts_only_as_whole_words(
+    config, field, options, text
+):
+    config = dataclasses.replace(config, opt_out_field=field, opt_out_options=options)
+    assert not assistant.box_ticked(text, config)
+    assert not assistant.offers_box(text, config)
+
+
 def test_a_click_on_the_box_of_the_option_without_its_heading_answers_no_question(
     config,
 ):
     config = with_starter_forms(config)
-    box = f"{BUG_BODY}\n- [{{}}] Don't let the AI assistant read this issue.\n"
     waiting = ("bug", "needs-info", "stale")
-    github, plan = edited_box(config, box.format(" "), box.format("x"), labels=waiting)
-    assert (plan.mode, plan.notes) == ("none", [TICKED_NOTE])
-    assert github.labels_of(12) == {*waiting, "assistant-muted"}
+    # Also with its words over three rows, and in a second paragraph of its item.
+    for words in [
+        "Don't let the AI assistant read this issue.",
+        "Don't let the\n  AI\n  assistant read this issue.",
+        "Don't let the AI\n\n  assistant read this issue.",
+    ]:
+        box = f"{BUG_BODY}\n- [{{}}] {words}\n"
+        github, plan = edited_box(
+            config, box.format(" "), box.format("x"), labels=waiting
+        )
+        assert (plan.mode, plan.notes) == ("none", [TICKED_NOTE]), words
+        assert github.labels_of(12) == {*waiting, "assistant-muted"}, words
 
 
 OPTION = "Don't let the AI assistant read this issue."
@@ -4842,6 +5003,10 @@ OPTION = "Don't let the AI assistant read this issue."
         ("- [x] Don’t let the AI assistant read this issue.", "ticked"),
         (f"```\n- [x] {OPTION}\n```", "price"),
         (f"<!--\n- [x] {OPTION}\n-->", "price"),
+        # The words of the box below its item, which the page shows outside it.
+        ("- [x] Don't let the AI\n```\nassistant read this issue.\n```", "price"),
+        ("- [x] Don't let the AI\n> assistant read this issue.", "price"),
+        ("- [x] Don't let the AI\n***\nassistant read this issue.", "price"),
         (f"| a |\n|---|\n| - [x] {OPTION} |", "no box"),
         (f"- [ ] {OPTION}", "unticked"),
         # Another box, which the page shows ticked: not the one of the opt-out.
@@ -4855,6 +5020,152 @@ def test_the_box_of_the_option_keeps_the_ai_out_where_github_shows_it(
     head = next(case for case in OPT_OUT_BOXES if case["id"] == "v11")["text"]
     text = head.rpartition("\n- [x]")[0] + f"\n{box}\n\nThe end.\n"
     assert assistant.box_ticked(text, config) == (shown in ("ticked", "price"))
+
+
+# The box of the option, or the box "Keep it out." below a heading of its field,
+# written in 74 ways in place of the field of the opt-out of the bug form, below its
+# checklist, with GitHub's HTML of each (`gh api -X POST markdown`, mode gfm).
+OPT_OUT_WORDS = json.loads(
+    (Path(__file__).with_name("fixtures") / "opt-out-words.json").read_text("utf-8")
+)
+# The texts whose page shows no ticked box with the words of the option, which the
+# assistant still counts as ticked: where it can't tell, the AI stays out.
+WORDS_PRICE = {
+    "w56": "the box alone on its row, and its words on the rows below",
+    "w57": "the box alone on its row, and its words on the row below",
+    "w58": "a picture in place of a word of the box",
+    "w59": "a word of the box split over two rows",
+}
+# The elements that end a run of words on the page: the rows of the page.
+PAGE_BLOCKS = frozenset(
+    [
+        "blockquote",
+        "details",
+        "div",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "hr",
+        "li",
+        "ol",
+        "p",
+        "pre",
+        "section",
+        "summary",
+        "table",
+        "td",
+        "th",
+        "tr",
+        "ul",
+    ]
+)
+# What the page doesn't show as part of a word.
+NO_LETTERS = str.maketrans({"\u00ad": "", "\u200b": "", "\u200d": "", "\u00a0": " "})
+
+
+class ShownPage(html.parser.HTMLParser):
+    """What a page of GitHub's HTML shows: its rows, and each list item with the
+    state of its box and its words, with those of its paragraphs and of the lists
+    it holds. A box is the first thing in its item; the mark of a footnote and the
+    text of a picture are no words; a `<br>` is a blank."""
+
+    def __init__(self, page):
+        super().__init__()
+        self.rows, self.items, self.open, self.row = [], [], [], []
+        self.footnote = 0
+        self.feed(page)
+        self.close()
+        self.end_row()
+
+    def end_row(self):
+        words = " ".join("".join(self.row).translate(NO_LETTERS).split())
+        if words:
+            self.rows.append(words)
+        self.row = []
+
+    def text(self, data):
+        if self.footnote:
+            return
+        self.row.append(data)
+        for item in self.open:
+            item["words"].append(data)
+
+    def handle_starttag(self, tag, attrs):
+        attributes = dict(attrs)
+        if tag == "sup" or self.footnote:
+            self.footnote += tag == "sup"
+        elif tag == "input" and attributes.get("type") == "checkbox":
+            box = "[x]" if "checked" in attributes else "[ ]"
+            if self.open and not "".join(self.open[-1]["words"]).strip():
+                self.open[-1]["box"] = box
+            self.row.append(box + " ")
+        elif tag == "br":
+            self.text(" ")
+        if tag in PAGE_BLOCKS:
+            self.end_row()
+            self.text(" ")
+        if tag == "li":
+            self.open.append({"box": None, "words": []})
+
+    def handle_endtag(self, tag):
+        if tag == "sup" and self.footnote:
+            self.footnote -= 1
+            return
+        if tag in PAGE_BLOCKS:
+            self.end_row()
+            self.text(" ")
+        if tag == "li" and self.open:
+            item = self.open.pop()
+            words = " ".join("".join(item["words"]).translate(NO_LETTERS).split())
+            self.items.append((item["box"], words))
+
+    def handle_data(self, data):
+        self.text(data)
+
+
+def shown_words(text):
+    """The words that a reader takes from the text: its letters and digits, in any
+    case, with whatever stands between them as one blank."""
+    return f" {' '.join(re.findall(r'[^\W_]+', text.casefold()))} "
+
+
+def shown_ticked(page, case):
+    """Whether the page shows the box of the field ticked: the box of the option
+    with all its words one after the other in its item, or the box "Keep it out."
+    right below a row that shows the name of the field and nothing else."""
+    shown = ShownPage(page)
+    if case["id"].startswith("w"):
+        option = shown_words(OPTION)
+        return any(
+            box == "[x]" and option in shown_words(words) for box, words in shown.items
+        )
+    row = shown.rows.index("[x] Keep it out.")
+    return shown_words(shown.rows[row - 1]) == " automated analysis "
+
+
+@pytest.mark.parametrize("case", OPT_OUT_WORDS, ids=lambda case: case["id"])
+def test_the_box_counts_however_the_page_shows_its_words(config, case):
+    config = with_starter_forms(config)
+    ticked = shown_ticked(case["html"], case)
+    # A price is where the page shows no ticked box of the field.
+    assert not (ticked and case["id"] in WORDS_PRICE)
+    kept_out = ticked or case["id"] in WORDS_PRICE
+    assert assistant.box_ticked(case["text"], config) == kept_out
+    github, plan = opened_with(config, case["text"])
+    assert (plan.mode == "none") == kept_out
+
+
+def test_the_page_of_the_box_is_read_as_a_browser_shows_it():
+    shown = ShownPage(
+        '<h3>A<br>b<sup><a href="#fn">1</a></sup></h3><ul><li><input type="checkbox"'
+        ' checked=""> c\u00ad<em>d</em><p>e</p><ul><li>f</li></ul></li>'
+        '<li>g <input type="checkbox"></li><li><input type="checkbox"> h</li></ul>'
+    )
+    assert shown.rows == ["A b", "[x] cd", "e", "f", "g [ ]", "[ ] h"]
+    assert shown.items == [(None, "f"), ("[x]", "cd e f"), (None, "g"), ("[ ]", "h")]
 
 
 def test_the_event_command_reads_the_words_of_the_box_from_the_forms(
@@ -4909,7 +5220,7 @@ def test_a_ticked_box_is_a_list_item_with_an_x_in_brackets():
         "See [x]",
         "1234567890. [x]",
         "a - [x]",
-        "- [x]",
+        "-\u00a0[x]",
         "",
     ]:
         assert not assistant.ticked_row(row), row
@@ -7873,7 +8184,7 @@ SHOWN_TITLES = [
     f'[a\\]({URL} "Xyzzy")',
     f'[a\n\nb]({URL} "Xyzzy")',
     f'[a `b]({URL} "Xyzzy") c]({URL} "Xyzzy")`',
-    *(f'[a]({URL}{before}"Xyzzy")' for before in ("", "\f", "\v", " ")),
+    *(f'[a]({URL}{before}"Xyzzy")' for before in ("", "\f", "\v", "\u00a0")),
 ]
 
 
