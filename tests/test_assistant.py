@@ -6397,6 +6397,30 @@ def test_the_prompt_keeps_the_text_of_issues_apart_from_its_instructions(config,
         assert f"{steer} ({place})" in written, place
 
 
+# The context is written into config.root, which is then a copy of the sample.
+@pytest.mark.usefixtures("root")
+@pytest.mark.parametrize("mode", assistant.MODES)
+def test_every_task_names_a_step_in_another_program_only_from_the_docs(config, mode):
+    # A first analysis gave a menu of another program as a fact, from memory, and
+    # said itself that no file showed it. The checkout can't show such a menu, so
+    # the rules of every task say where the step may come from and what else to say.
+    github = FakeGitHub(config, make_issue())
+    if mode in assistant.DISCUSSION_MODES:
+        # The first answer to a discussion reads it in place of the issue.
+        github.discussion_store = [make_discussion(12)]
+    assistant.write_context(github, 12, mode, config)
+    rules = (config.root / ".issue-assistant" / "rules.md").read_text("utf-8")
+    rule = next(line for line in rules.splitlines() if "another program" in line)
+    assert "only as the documentation or the code of this repository shows" in rule
+    assert "the file in `references`" in rule
+    assert "add no path of your own" in rule
+    assert "should check it in that program" in rule
+    assert "Never give such a step as a fact from memory." in rule
+    # Beside the rule about invented options, which stays as it is.
+    before = rules.splitlines()[rules.splitlines().index(rule) - 1]
+    assert before.endswith("check them in the code or the documentation first.")
+
+
 def read_lines(path):
     return [json.loads(line) for line in path.read_text("utf-8").splitlines()]
 
