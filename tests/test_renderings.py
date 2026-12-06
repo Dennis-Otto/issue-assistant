@@ -822,15 +822,16 @@ def test_a_call_of_gh_ends_after_its_seconds(monkeypatch):
     assert len(timeouts) == 1 and renderings.fallbacks == {assistant.OUT_OF_TIME: 1}
 
 
-def test_a_request_that_the_time_spent_keeps_back_is_not_counted():
+@pytest.mark.parametrize("spent", [LIMITS.seconds, 200.0])
+def test_a_request_that_the_time_spent_keeps_back_is_not_counted(spent):
     """The time can run out between the look at the limits and the request, which
-    then doesn't go."""
+    then doesn't go: also where it ends right then, with no second left."""
     github = GitHubOfRenderings()
     # The start, the two looks at the limits, then the time left to the request.
-    times = iter([0.0, 0.0, 0.0, 200.0])
+    times = iter([0.0, 0.0, 0.0, spent])
     texts = [issue(github, 1)]
     renderings = assistant.read_renderings(
-        texts, LIMITS, github.send, lambda: next(times, 200.0)
+        texts, LIMITS, github.send, lambda: next(times, spent)
     )
     assert not github.requests and renderings.requests == 0
     assert renderings.fallbacks == {assistant.OUT_OF_TIME: 1}

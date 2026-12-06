@@ -8,6 +8,7 @@ and on the renderings of the texts of the fixtures of marker words.
 
 import json
 import re
+from collections import Counter
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -2052,3 +2053,128 @@ def test_only_the_address_that_the_page_links_as_its_text_loses_its_backslashes(
     assert converted(html, "https://example.com/~zqy/").text == (
         "a **\\~zqx** https://example.com/~zqy/"
     )
+
+
+# The decisions of the converter that its earlier tests left unchecked (#636)
+
+
+def test_a_rule_of_classes_takes_each_class_listed_or_matched_and_no_other():
+    """The rule of a class attribute holds for a value whose every class is on the
+    list or matches the pattern; a single class that is neither makes it unknown,
+    and without a pattern only the list counts."""
+    rule = assistant.converter.classes(frozenset({"a"}), re.compile(r"b[0-9]"))
+    assert [rule(value) for value in ("a", "b1", "a b1", "", "c", "a c", "b")] == [
+        True,
+        True,
+        True,
+        True,
+        False,
+        False,
+        False,
+    ]
+    listed = assistant.converter.classes(frozenset({"a"}))
+    assert (listed("a"), listed("b1")) == (True, False)
+
+
+def test_a_rule_of_a_value_takes_the_whole_value_that_its_pattern_matches():
+    rule = assistant.converter.matches(re.compile(r"[0-9]+"))
+    assert (rule("12"), rule("12a"), rule("")) == (True, False, False)
+
+
+def test_an_address_counts_only_as_the_source_holds_it_in_its_case():
+    """GitHub writes a link as the text holds it: an address that the source holds
+    only in another case is none that the text wrote."""
+    held = assistant.converter.Holdings("see https://example.com/A")
+    assert held.address("https://example.com/a") == ""
+    assert held.address("https://example.com/A") == "https://example.com/A"
+
+
+def rows_of(notes, *lines):
+    """The rows that MarkdownRows writes of `lines`, and whether it cut them."""
+    rows = assistant.converter.MarkdownRows(
+        notes, {kind: Counter() for kind in assistant.TAKEN_OUT}
+    )
+    for line in lines:
+        rows.write(line)
+    return rows.rows, rows.cut
+
+
+def test_the_rows_are_cut_once_they_reach_longest_characters_with_their_breaks():
+    """A row of LONGEST − 1 characters and its line break fill LONGEST exactly: it
+    is written whole, and the next row is cut before its first character. A row of
+    LONGEST characters is cut, and without the notes the cut leaves a space."""
+    longest = assistant.LONGEST
+    assert rows_of(True, "x" * (longest - 1)) == (["x" * (longest - 1)], False)
+    rows, cut = rows_of(True, "x" * (longest - 1), "yz")
+    assert rows[1:] == ["", assistant.CUT_NOTE] and cut
+    assert rows_of(False, "x" * longest) == (["x" * longest, " "], True)
+
+
+def test_a_paragraph_whose_only_row_the_cut_crosses_shows_no_address():
+    """The AI reads the row that the cut crosses only in part, so no address of it
+    counts, even one before the cut."""
+    html = (
+        f'<p dir="auto"><a href="{SHOWN_LOG}">{SHOWN_LOG}</a> '
+        f"{'x' * assistant.LONGEST}</p>"
+    )
+    result = converted(html, SHOWN_LOG)
+    assert result.text.endswith(assistant.CUT_NOTE) and result.shown == ()
+
+
+def test_code_right_at_the_deepest_bound_shows_and_one_element_deeper_counts():
+    """In code too, DEEPEST elements hold the content that the converter writes:
+    DEEPEST − 2 `<b>` in a `<code>` in a `<p>` make DEEPEST with the root."""
+    inner = assistant.converter.DEEPEST - 2
+    shown = "<p><code>" + "<b>" * inner + "zqx" + "</b>" * inner + "</code></p>"
+    result = converted(shown)
+    assert result.text == "`zqx`" and not counted(result)
+    inner += 1
+    deeper = "<p><code>" + "<b>" * inner + "zqx" + "</b>" * inner + "</code></p>"
+    result = converted(deeper)
+    assert "zqx" not in result.text and counted(result) == {"depth": 1}
+
+
+def test_a_quote_marks_the_blank_row_between_its_paragraphs_without_a_space():
+    html = '<blockquote>\n<p dir="auto">a</p>\n<p dir="auto">b</p>\n</blockquote>'
+    assert converted(html).text == "> a\n>\n> b"
+
+
+def test_an_alert_ends_where_its_element_ends():
+    """The paragraph after an alert is no row of its quote."""
+    html = (
+        '<div class="markdown-alert markdown-alert-note"><p class="markdown-alert-'
+        'title">Note</p><p>a</p>\n</div>\n<p>b</p>'
+    )
+    assert converted(html).text == "> [!NOTE]\n> a\n\nb"
+
+
+def test_an_empty_quote_writes_no_row():
+    """Only an empty list item keeps its row: a quote without content has none."""
+    assert converted("<blockquote>\n</blockquote>").text == ""
+    assert converted("<ul>\n<li></li>\n</ul>").text == "-"
+
+
+@pytest.mark.parametrize(
+    ("markup", "name"),
+    [
+        ("<!-- x -->", "<!-- -->"),
+        ("<!DOCTYPE x>", "<!>"),
+        ("<?x>", "<?>"),
+        ("</b>", "</b>"),
+    ],
+)
+def test_markup_without_text_stays_where_it_stands_inside_its_element(markup, name):
+    """A comment, a declaration, an instruction and an end tag that closes nothing
+    give no text but a space, in the element that holds them: the emphasis holds
+    both words."""
+    result = converted(f'<p dir="auto"><em>a{markup}b</em></p>')
+    assert result.text == "_a b_"
+    assert dict(result.counts["unknown"]) == {name: 1}
+
+
+def test_an_end_tag_closes_an_element_only_while_one_of_its_name_is_open():
+    """The second `</em>` finds no open `<em>`: it closes nothing, so the
+    paragraph keeps its text after it."""
+    result = converted('<p dir="auto"><em>a</em></em>b</p>')
+    assert result.text == "_a_ b"
+    assert dict(result.counts["unknown"]) == {"</em>": 1}

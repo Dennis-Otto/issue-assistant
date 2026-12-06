@@ -3262,3 +3262,54 @@ def test_the_evaluate_command_takes_skip_only_with_paired(
     for wrong in ("12,", "a", "1 2", "12345678901"):
         with pytest.raises(assistant.cli.argparse.ArgumentTypeError):
             assistant.issue_numbers(wrong)
+
+
+def test_the_seconds_of_the_renderings_are_kept_to_the_millisecond(
+    root, config, github, monkeypatch
+):
+    """The run and the arm that asks for a rendering in its replay keep the seconds
+    that their requests took, to the millisecond: here each request takes 0.1234
+    seconds of the clock of the test, which moves on only while a request is sent,
+    however often the reading looks at it. The run asks twice, D once, for a result
+    of its search that the memo doesn't hold."""
+    real = assistant.github.read_renderings
+    now = [0.0]
+
+    def reading(texts, limits, send, wait):
+        def sending(request, timeout):
+            now[0] += 0.1234
+            return send(request, timeout)
+
+        return real(texts, limits, sending, lambda: now[0], wait)
+
+    monkeypatch.setattr(assistant.github, "read_renderings", reading)
+    searched(github)
+    found_issue = closed(3, 60) | {"body": "Three"}
+    github.search = lambda query: [
+        found_issue | {"repository_url": f"https://api.github.com/repos/{REPOSITORY}"}
+    ]
+    monkeypatch.setattr(
+        assistant.paired_runs.Limits,
+        "of_evaluation",
+        lambda samples: assistant.Limits(60.0),
+    )
+    engine = ArmsEngine(root, replies(20, times=2))
+    _, run, _ = paired(root, config, github, engine, count=1, skip=(21, 22))
+    assert (run["renderings"]["requests"], run["renderings"]["seconds"]) == (2, 0.247)
+    d = run["samples"][0]["arms"]["D"]["calls"]
+    assert (d["requests"], d["seconds"]) == (1, 0.123)
+
+
+def test_each_arm_counts_what_went_of_its_issue_and_of_the_others_together(
+    root, config, github
+):
+    """The notices of an arm add up what went of the texts of its own issue and
+    of the other issues that it reads: here an invisible character of the issue
+    and one of the older issue #7, which the search finds."""
+    searched(github)
+    for number in (20, 7):
+        github.store[number]["body"] += " a\u200bb"
+    engine = ArmsEngine(root, replies(20, times=2))
+    _, run, _ = paired(root, config, github, engine, count=1, skip=(21, 22))
+    arms = run["samples"][0]["arms"]
+    assert arms["A"]["notices"]["removed"] == arms["D"]["notices"]["removed"] == 2

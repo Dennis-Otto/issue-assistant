@@ -1486,3 +1486,44 @@ def test_the_attachments_and_the_text_of_an_issue_share_one_conversion(monkeypat
     assert reader.shown(issue) == (("https://example.com/a", True),)
     assert reader.issue(issue) == "[docs](https://example.com/a)"
     assert calls == [True]
+
+
+def test_a_discussion_keeps_the_notes_and_a_pull_request_reads_a_space():
+    """A discussion and its answer, which the AI reads, keep each note of the
+    converter by default; the description of a pull request, which the sweep only
+    searches for the denial of a fix, reads a space in its place."""
+    discussion = {"number": 104, "body": "Value $x$ Error"}
+    reader = reader_of({(REPOSITORY, assistant.DISCUSSION, 104, ""): NOTED})
+    assert reader.discussion(discussion) == f"Value{assistant.MATH_NOTE}Error"
+    reader = reader_of({(REPOSITORY, assistant.PULL, 5, ""): NOTED})
+    assert reader.pull({"number": 5, "body": "Value $x$ Error"}) == "Value Error"
+
+
+def test_what_the_attachments_read_takes_no_page_of_the_text(monkeypatch):
+    """The addresses of a text come from the conversion with its notes, which the
+    text for the AI shares; only as_shown reads the page of the opt-out."""
+    pages = []
+    real = assistant.reading.converted_page
+
+    def counting(html, source, notes):
+        pages.append(notes)
+        return real(html, source, notes)
+
+    monkeypatch.setattr(assistant.reading, "converted_page", counting)
+    reader = reader_of({issue_key(12): LINKED})
+    issue = make_issue(body="[docs](https://example.com/a)")
+    assert reader.shown(issue) == (("https://example.com/a", True),)
+    assert pages == [] and reader.pages == {}
+
+
+@pytest.mark.parametrize("reason", [assistant.CHANGED, assistant.FAILED])
+def test_a_text_forgotten_to_be_read_again_is_no_longer_counted_as_left_out(reason):
+    """The notice counts the texts left out for each reason: an issue whose reason
+    is forgotten, so that it is read again, counts for none."""
+    reader = leaving_out(reason, issue_key(12), issue_key(13))
+    forget = reader.changed if reason == assistant.CHANGED else reader.failed
+    assert forget(make_issue(number=12))
+    assert reader.renderings.fallbacks[reason] == 1
+    assert forget(make_issue(number=13))
+    assert reader.renderings.fallbacks[reason] == 0
+    assert not forget(make_issue(number=13))
