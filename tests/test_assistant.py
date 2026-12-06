@@ -1921,6 +1921,7 @@ DATED_TEXTS = [
     # GitHub's sanitizer drops a start tag with a capital letter today, and the page
     # shows its words; the cleaning takes them out, on the safe side.
     ('a <Relative-Time datetime="2020-01-01T00:00:00Z">x</Relative-Time> b', "a   b"),
+    ('a <RELATIVE-TIME datetime="2020-01-01T00:00:00Z">x</RELATIVE-TIME> b', "a   b"),
     ('a <relative-time\ndatetime="2020-01-01T00:00:00Z">x</relative-time> b', "a   b"),
     (f"| a |\n|---|\n| {DATED}x</relative-time> b |", "| a |\n|---|\n|   b |"),
     (
@@ -9655,15 +9656,78 @@ def test_a_comment_start_in_a_value_of_a_tag_that_ends_on_its_row_starts_none(
         ("<!----> <a -->", False),
     ],
 )
+@pytest.mark.parametrize("before", ["", "x"])
 def test_a_comment_runs_on_where_a_tag_follows_its_end_before_commonmark_s(
-    text, runs_on
+    before, text, runs_on
 ):
     """GitHub's HTML parser ends a comment at a `--!>` or a `--->`, and reads what
     follows it as HTML up to the `-->` at which CommonMark ends the comment, which
-    a tag there may hold in a quoted value (`gh api -X POST markdown`, 2026-11-23)."""
-    close = assistant.comment_close(text, 0)
+    a tag there may hold in a quoted value (`gh api -X POST markdown`, 2026-11-23).
+    A comment that starts later in the text counts its bounds from its own `<!--`."""
+    text = before + text
+    opening = len(before)
+    close = assistant.comment_close(text, opening)
     search = assistant.Searches(text)
-    assert assistant.comment_runs_on(text, 0, close, search) is runs_on
+    assert assistant.comment_runs_on(text, opening, close, search) is runs_on
+
+
+@pytest.mark.parametrize(
+    ("text", "runs_on"),
+    [
+        # The first `--!>` ends the comment for the parser, and a tag follows it.
+        ("<!-- a --!> <b> c --!> d -->", True),
+        # A `--->` right after the `<!---` of the shortest comment that may hold one,
+        # and a tag up to the `-->` at which CommonMark ends it.
+        ('<!-----> <a title="-->', True),
+        # A `--!>` and a `--->` without a later `-->`: the tag between them stands
+        # before the `--->`, which is as far as the reading reaches.
+        ('<!-- a --!> <a title="---> b', True),
+    ],
+)
+@pytest.mark.parametrize("before", ["", "x"])
+def test_a_comment_runs_on_from_the_first_end_of_the_parser(before, text, runs_on):
+    """The parser ends a comment at its first `--!>` and CommonMark at its first
+    `-->` without a `-` before it, from the `<!---` on: a tag after the first of the
+    one and before the other may hide the rest, also after text before the `<!--`."""
+    text = before + text
+    opening = len(before)
+    close = assistant.comment_close(text, opening)
+    assert assistant.comment_runs_on(
+        text, opening, close, assistant.Searches(text)
+    ) is (runs_on)
+
+
+def comment_closes_of(text, *inside):
+    rows = assistant.HtmlRows(text)
+    fences = assistant.Fences(text, rows)
+    blocks = assistant.Blocks(text, rows, fences)
+    search = assistant.Searches(text)
+    start = text.index("<!--")
+    closed = search.comment_end(start)
+    return assistant.comment_closes(
+        text, start, closed, fences, blocks, search, *inside
+    )
+
+
+def test_a_comment_in_code_ends_where_the_code_ends_with_its_end():
+    """Fenced code that runs to the end of the text holds a `-->` at its very end
+    as well: the comment ends there, whatever tag it holds."""
+    assert comment_closes_of("```\n<!--\n<video>-->") is True
+
+
+def test_a_comment_ends_in_a_block_of_a_tag_that_ends_with_it():
+    """An HTML block of a tag that ends where the `-->` ends holds the comment to
+    its end; only one that ends before it may leave the `-->` as text."""
+    assert comment_closes_of("<div>\n<!--\nx -->") is True
+    assert comment_closes_of("<div>\n<!--\nx\n\n-->") is False
+
+
+def test_a_comment_is_read_outside_any_hidden_element_unless_told():
+    """The tags that the page shows, between a `<!--` that may be text and its
+    `-->`, start no hidden part, unless the reading is inside a hidden element."""
+    text = "x `<!--` <b>y</b> <id> <BR/> </a > --> z"
+    assert comment_closes_of(text) is True
+    assert comment_closes_of(text, True) is False
 
 
 def reads_what_github_shows(case):
@@ -9946,6 +10010,57 @@ def test_the_spans_of_a_text_without_others_keep_their_order():
         (2, 3),
         (7, 8),
     ]
+
+
+def test_between_leaves_no_empty_piece():
+    """A span up to the end of the part, or one that starts where it starts, leaves
+    no empty piece for `without` to join."""
+    assert assistant.between([(0, 2)], 0, 2) == []
+    assert assistant.between([(1, 3)], 0, 3) == [(0, 1)]
+    assert assistant.between([(0, 1), (3, 5)], 0, 5) == [(1, 3)]
+
+
+def test_a_span_that_takes_out_nothing_keeps_the_start_of_its_date():
+    """Only a span that takes out the content of a `relative-time` leaves a space in
+    the place of its `<`; one that takes out nothing leaves the text as it is."""
+    text = "a <relative-time>x</relative-time> b"
+    rows = assistant.HtmlRows(text)
+    spans, _, _ = assistant.html_parts(text, rows)
+    assert spans == [(2, 34)]
+    assert assistant.dated(text, [(2, 2)], rows) == (text, [(2, 2)])
+    assert assistant.dated(text, spans, rows) == (
+        "a  relative-time>x</relative-time> b",
+        [(3, 34)],
+    )
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        # In fenced code, an instruction, a declaration and CDATA stay as text.
+        ("```\n<?x?>\n```", "```\n<?x?>\n```"),
+        ("```\na <!X y> b\n```", "```\na <!X y> b\n```"),
+        ("~~~\n<![CDATA[x]]>\n~~~", "~~~\n<![CDATA[x]]>\n~~~"),
+        # In a text without fenced code, they go with the tags of their row.
+        ("a <?x?> b", "a  b"),
+        ("a <!X y> b <![CDATA[x]]> c", "a  b  c"),
+    ],
+)
+def test_the_spans_keep_the_markup_of_a_row_only_in_a_text_with_fences(text, shown):
+    """The markup of a row goes by a pattern only where no fenced code may hold it,
+    as shown_html reads it."""
+    spaced, kept, _ = assistant.shown_spans(text)
+    assert "".join(spaced[start:end] for start, end in kept) == shown
+    assert assistant.shown_html(text) == (shown, False)
+
+
+def test_the_spans_before_a_limit_are_read_and_one_span_stands_for_the_rest():
+    """Where another reading takes out all from a limit on, the tags after it are
+    not read: one span from the limit to the end stands for them."""
+    text = "a <b>x</b> c <i>y</i> d"
+    assert assistant.shown_spans(text, 8) == (text, [(0, 2), (5, 6), (8, 23)], False)
+    whole = [(0, 2), (5, 6), (10, 13), (16, 17), (21, 23)]
+    assert assistant.shown_spans(text) == (text, whole, False)
 
 
 # The engine's answer
