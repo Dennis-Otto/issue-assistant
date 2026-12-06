@@ -7244,7 +7244,7 @@ def test_where_an_html_block_ends(text, end):
     ],
 )
 def test_the_cells_beyond_the_header_of_a_table(text, start):
-    note = "(cells beyond the header of the table removed)"
+    note = assistant.TABLE_NOTE
     hidden = [] if start is None else [(start, start + 5, note)]
     assert assistant.structures_of(text).hidden() == hidden
 
