@@ -6965,11 +6965,660 @@ def test_each_row_of_a_table_is_read_by_itself():
         ("a \\| b", 0),
         ("a \\\\| b", 2),
         ("|", 1),
+        ("||", 1),
+        ("X | a |", 2),
         ("---|---", 2),
     ],
 )
 def test_the_cells_of_a_row_of_a_table(row, cells):
     assert assistant.cells(row) == cells
+
+
+# Rows whose count of Depth reaches DEPTH_LIMIT by one unit or one mark: 32 tabs
+# count 128 before the text, 31 tabs 124, and the text of a row adds 2, a `|` in the
+# text 5, each of the first three `[` 1, a `*` before more text 1, and each start tag
+# its weight. counted_shallow, the quick way out of `shallow`, must answer False for
+# each, or `shallow` takes its word and the note on the depth is lost.
+REACHING_THE_DEPTH = {
+    "32 tabs": "\t" * 32 + "a",
+    "a pipe": "\t" * 31 + "a|b",
+    "three brackets": "\t" * 31 + "[[[a",
+    "a tag in svg": "\t" * 31 + "a*<svg>",
+    "a tag": "\t" * 31 + "a*<b>",
+    "a tr of weight 2": "\t" * 31 + "a<tr>",
+}
+# Texts whose count stays just below DEPTH_LIMIT, where the bound of counted_shallow
+# is as tight as its units of 4 allow: one more mark or tag would reach its bound.
+# It must answer True for each, or every such text takes the slow count.
+JUST_SHALLOW = {
+    "31 tabs": "\t" * 31 + "a",
+    "a mark at the end": "\t" * 31 + "a*",
+    "a pipe": "\t" * 30 + "a|b",
+    "a bracket and marks": "\t" * 30 + "[**",
+    "closed pairs after a blank row": "\t" * 31 + "a*\n\n<b><i>x</i></b>",
+    "an end tag that closes nothing": "\t" * 31 + "a*</b>",
+    "a comment": "\t" * 31 + "a*<!-- c -->",
+    "an instruction": "\t" * 31 + "a*<?x?>",
+    "two tr": "\t" * 30 + "a<tr><tr>",
+    "125 marks and no unit": "a" + "*" * 125,
+    "tabs inside a row": "aX" + "\t" * 32 + "b",
+}
+
+
+@pytest.mark.parametrize("text", REACHING_THE_DEPTH.values(), ids=REACHING_THE_DEPTH)
+def test_the_quick_way_out_of_the_depth_never_passes_a_row_that_reaches_it(text):
+    assert assistant.Depth(text).cut() == 0
+    assert not assistant.counted_shallow(text)
+    assert not assistant.shallow(text)
+    assert assistant.deep_spans(text) == [(0, len(text), assistant.DEPTH_NOTE)]
+
+
+@pytest.mark.parametrize("text", JUST_SHALLOW.values(), ids=JUST_SHALLOW)
+def test_the_quick_way_out_of_the_depth_takes_a_text_just_below_its_bound(text):
+    assert assistant.Depth(text).cut() is None
+    assert assistant.counted_shallow(text)
+
+
+@pytest.mark.parametrize(
+    ("text", "position", "end"),
+    [
+        ("<a>", 2, 3),
+        ("<a b>", 2, 5),
+        ('<a b="x>y">z', 2, 11),
+        ("<a b='x>y'>z", 2, 11),
+        ('<a b = "x>y">', 2, 13),
+        ("<a b=\f'x>y'>", 2, 12),
+        # An unquoted value ends at `>`, and a blank ends it before the next
+        # attribute, whose value may be quoted again.
+        ("<a b=x>y>", 2, 7),
+        ('<a b=x c="y>z">', 2, 15),
+        ('<a b=x"y>z">', 2, 9),
+        ('<a b=xy="p>q">', 2, 11),
+        # A quote that no `=` starts is part of a name, and so is a `=` before any
+        # name or after a `/`.
+        ('<a b "x>y">', 2, 8),
+        ('<a ="x>y">', 2, 7),
+        ('<a / ="x>y">', 2, 9),
+        ('<a b/="x>y">', 2, 9),
+        # A quoted value closes at its own quote only.
+        ('<a b="x\'>y">', 2, 12),
+        # The reading starts at the position, past a `>` before it.
+        ("<b>a<a c>", 6, 9),
+        ("<a X>", 2, 5),
+        ("<a b=Xc>", 2, 8),
+        ('<a b=xy=="p>q">', 2, 12),
+        # Blanks after a name and before its `=` go together.
+        ('<a b  ="p>q">', 2, 13),
+        # No `>` on the row: the tag is none there.
+        ("<a b", 2, None),
+        ('<a b="x\n>">', 2, None),
+        ("<a b\r>", 2, None),
+    ],
+)
+def test_the_end_of_a_tag_on_its_row(text, position, end):
+    assert assistant.tag_end(text, position) == end
+
+
+# Six elements after an end tag, so that the row of the end tag counts deepest: one
+# more where the end tag closes nothing.
+SIX = "<i>" * 6
+
+
+@pytest.mark.parametrize(
+    ("text", "deepest"),
+    [
+        # The counts that Depth's docstring gives, each an upper bound of what
+        # GitHub nests: 2 for the text of a row, 5 more where the text holds a `|`.
+        ("a", 2),
+        ("a|b", 7),
+        # 2 for each 2 columns of blanks, rounded up, a tab as 4; 1 for each `>`,
+        # 2 for each list mark, 3 for a footnote label.
+        ("  a", 4),
+        ("\ta", 6),
+        ("> a", 5),
+        ("- a", 6),
+        ("[^1]: a", 7),
+        # 1 for each of the first three `[`, and the marks count again only after
+        # a blank row.
+        ("a [b [c [d [e", 5),
+        ("x\n\na", 2),
+        # A start tag of SCOPES keeps the paragraph around it open, with 2 for its
+        # text and 5 for a table, but one of BLOCK_SCOPES at the start of a row
+        # starts an HTML block, around which no paragraph is.
+        ("a <table>", 5),
+        ("a <table>|", 15),
+        ("<table>", 3),
+        ("<button>", 5),
+        ("<td>", 5),
+        # Inside two `<svg>`, after one closed, a void element still nests.
+        ("<svg><svg></svg><br><br><br>", 6),
+        # A fence row's info is code, and holds no tag.
+        ("```<b>\nx\n```", 2),
+    ],
+)
+def test_the_count_of_the_depth_of_a_row(text, deepest):
+    depth = assistant.Depth(text)
+    assert depth.cut() is None
+    assert depth.deepest == deepest
+
+
+@pytest.mark.parametrize(
+    ("text", "closes"),
+    [
+        # An end tag inside a comment that started before the element closes it.
+        ("<!-- <b></b> --><i>", True),
+        # A blank row ends the code span of a paragraph, but no fence.
+        ("<b>`x\n\n</b>" + SIX, True),
+        ("<b>\n- ```\n\n</b>" + SIX, False),
+        ("<b>\n- ````\n\n</b>" + SIX, False),
+        ("<b>\n- ```\n\n</b>" + SIX + "`", False),
+        ("<b>\n- a ```\n\n</b>" + SIX, True),
+        ("<b>\n- ```x`\n\n</b>" + SIX, True),
+        # Fenced code of a quote ends with a row out of the quote, but its fence
+        # still holds what follows, as a row with text after the fence does.
+        ("<b>\n\n> ```\n</b>" + SIX, False),
+        ("<b>\n> ```\n> ```x`\n</b>" + SIX, False),
+        ("<b>\n> ```\n> ```x`\n\n</b>" + SIX, False),
+        # Four blanks after the last `>` may make indented code, but not before.
+        ("<b>\n>    > </b>" + SIX, True),
+        # A run of `*` at the start of a row is no fence.
+        ("<b>\n**x\n</b>" + SIX, True),
+    ],
+)
+def test_where_an_end_tag_closes_an_element_for_the_depth(text, closes):
+    closed = text.replace("</b>", "").replace("<b>", "<!---->", 1)
+    depth, without = assistant.Depth(text), assistant.Depth(closed)
+    assert depth.cut() is None
+    assert without.cut() is None
+    assert depth.deepest == without.deepest + (not closes)
+
+
+def test_a_row_keeps_the_containers_of_the_row_above_it_up_to_a_blank_row():
+    """A row that goes on lazily may be in all the containers of the row above."""
+    assert assistant.deep_spans("\t" * 31 + "a\n[[[b") == [
+        (33, 37, assistant.DEPTH_NOTE)
+    ]
+    assert assistant.deep_spans("\t" * 31 + "a\n\n[[[b") == []
+
+
+def test_a_table_in_quotes_indented_between_them_reads_each_row_by_itself():
+    rows = ">    > **x |\n" * 140
+    assert assistant.deep_spans(f">    > a | b\n>    > -|-\n{rows}") == []
+    assert assistant.deep_spans(f">    > a | b\n{rows}")
+
+
+def test_a_footnote_goes_on_over_its_rows_up_to_one_after_a_blank_row():
+    text = "[^1]: a\nb\n\nc\n\n" + "\t" * 32 + "x"
+    assert assistant.deep_spans(text) == [
+        (0, 11, assistant.FOOTNOTE_NOTE),
+        (14, len(text), assistant.DEPTH_NOTE),
+    ]
+
+
+def test_shallow_takes_out_fenced_code_of_either_fence():
+    for fence in ("```", "~~~"):
+        text = f"{fence}\n" + "\t" * 32 + f"a\n{fence}"
+        assert not assistant.counted_shallow(text)
+        assert assistant.shallow(text), fence
+    # A fence of `~` may have a backtick in its info, one of backticks not.
+    assert assistant.shallow("~~~ a`b\n" + "\t" * 32 + "a\n~~~")
+    assert not assistant.shallow("``` a`b\n" + "\t" * 32 + "a\n```")
+
+
+@pytest.mark.parametrize(
+    ("text", "start", "end"),
+    [("<!-- a --> b c d e", 0, 10), ("<!-- a", 0, 6), ("a <? b ?> c", 2, 9)],
+)
+def test_where_markup_ends_for_the_depth(text, start, end):
+    assert assistant.Depth(text).markup_end(start) == end
+
+
+@pytest.mark.parametrize("comments", [True, False])
+@pytest.mark.parametrize("fenced", [True, False])
+@pytest.mark.parametrize("inner", assistant.CONTENT_KINDS)
+@pytest.mark.parametrize("foreign", [True, False])
+def test_where_the_reading_of_the_tags_takes_its_next_step(
+    comments, fenced, inner, foreign
+):
+    """What each search of the reading of the tags stops at, by the kind of each
+    stop: tags that end on their row are no stop, unless they may end or start
+    content; nor is markup that ends on its row in a text without fenced code."""
+    starts = assistant.tag_starts(comments, fenced, inner, foreign)
+    expected = {
+        "<!-- x": "comment" if comments else None,
+        "<!x>": "markup" if fenced else None,
+        "<?x?>": "markup" if fenced else None,
+        "<!x\ny>": "markup",
+        "</ b>": "markup",
+        "<b>": None,
+        "<b x": "tag",
+        "<svg>": "inner" if inner else "foreign",
+        "</svg>": "inner" if inner else "foreign" if foreign else None,
+        "<br>": "void" if foreign or inner == "void" else None,
+        "<video>": "inner" if inner == "hidden" else "hidden",
+        "</rp>": "inner" if inner == "hidden" else None,
+        "<div>": "inner" if inner == "hidden" else None,
+    }
+    for text, kind in expected.items():
+        found = starts.match(text)
+        assert (found and (found.lastgroup or "tag")) == kind, text
+
+
+@pytest.mark.parametrize(
+    ("text", "start", "end", "own"),
+    [
+        ("a\n\n<b>\nc", 3, 6, True),
+        ("a\n\n   <b>", 6, 9, True),
+        ("a\n\n<b> ", 3, 6, True),
+        ("\n\n<b>", 2, 5, True),
+        ("\n \n<b>", 3, 6, True),
+        ("\r\na\n\n<b>", 5, 8, True),
+        # No blank row above, or none at all, or text before or after the tag on
+        # its row, or four blanks before it, which make code.
+        ("a\n<b>", 2, 5, False),
+        ("a\r\n<b>\r\n", 3, 6, False),
+        ("a \n<b>", 3, 6, False),
+        ("aX\n<b>", 3, 6, False),
+        ("a\nX\n<b>", 4, 7, False),
+        ("\n<b>\n", 1, 4, False),
+        ("\n\nX<b>", 3, 6, False),
+        ("a\n\n<b> x", 3, 6, False),
+        ("a\n\n    <b>", 7, 10, False),
+    ],
+)
+def test_a_tag_on_a_row_of_its_own_after_a_blank_row(text, start, end, own):
+    assert assistant.own_row(text, start, end) is own
+
+
+@pytest.mark.parametrize(
+    ("text", "parts"),
+    [
+        ("`x`", [(0, 3)]),
+        # A `<` may start a tag or an autolink that holds the backtick, a `|` may
+        # cut the span into cells: no span is sure up to the next blank row.
+        ("<b `x`", []),
+        ("<b\n`x`", []),
+        ("a <b `x`\n`y`", []),
+        ("`a|b`\n`y`", []),
+        ("a <b\n\f\n`x`", []),
+        ("a <b\nX\n`x`", []),
+        ("a <b\n\n`x`", [(6, 9)]),
+        ("<b\n\n`x`", [(4, 7)]),
+        # Fenced code from its fence row to the closing fence, after which a span
+        # counts again, whatever the code held.
+        ("```\na\n```\n`x`", [(3, 9), (10, 13)]),
+        ("```\n<\n```\n`x`", [(3, 9), (10, 13)]),
+        ("```\n\na\n```", [(3, 10)]),
+        # A fence of a quote may open code whose language follows.
+        ("> ```\n`x`", []),
+    ],
+)
+def test_the_parts_that_github_surely_shows_as_code(text, parts):
+    assert assistant.code_parts(text) == parts
+
+
+@pytest.mark.parametrize(
+    ("row", "closes"),
+    [
+        ("```", True),
+        ("  ```", True),
+        ("   ```", True),
+        ("````", True),
+        ("```  ", True),
+        # Four blanks make it code, a tab too; and a fence closes with nothing
+        # but blanks after it.
+        ("    ```", False),
+        ("\t```", False),
+        ("X```", False),
+        ("``", False),
+        ("```x", False),
+        ("```X", False),
+        ("```\f", False),
+    ],
+)
+def test_the_fence_that_closes_fenced_code(row, closes):
+    text = f"```\na\n{row}"
+    assert assistant.code_parts(text) == ([(3, len(text))] if closes else [])
+    assert assistant.fenced(["```", "a", row, "b"]) == [True, True, True, not closes]
+    assert assistant.fenced(["a"]) == [False]
+
+
+@pytest.mark.parametrize(
+    ("mark", "blanks", "fit"),
+    [
+        # At the start of a row, four blanks make indented code.
+        ("", "", True),
+        ("", "   ", True),
+        ("", "    ", False),
+        # After a `>`, one of the blanks belongs to the mark.
+        (">", "", True),
+        (">", "    ", True),
+        (">", "     ", False),
+        # A list mark needs a blank, and five make the rest indented code.
+        ("-", "", False),
+        ("-", " ", True),
+        ("-", "    ", True),
+        ("-", "     ", False),
+    ],
+)
+def test_the_blanks_after_a_mark_that_leave_its_text_outside_code(mark, blanks, fit):
+    assert assistant.blanks_fit(mark, blanks) is fit
+
+
+@pytest.mark.parametrize(
+    ("text", "listed", "found"),
+    [
+        ("```\na\n```\nb", False, (9, True)),
+        ("```\na\n   ```\nb", False, (12, True)),
+        # A shorter fence, one of the other character and one indented as code
+        # close nothing, and fenced code that no fence closes ends with the text.
+        ("```\n``\n```\nb", False, (10, True)),
+        ("~~~\na\n```\n~~~~\nb", False, (14, True)),
+        ("```\na\n    ```\nb", False, (15, True)),
+        ("```\na", False, (5, True)),
+        # A fence after blanks in a list item, or after a tab, may close it or
+        # not: the code surely ends before it.
+        ("```\na\n  ```\nb", True, (6, False)),
+        ("```\na\n\t```\nb", False, (6, False)),
+    ],
+)
+def test_the_row_of_a_fence_that_closes_code_of_no_marks(text, listed, found):
+    assert assistant.closing_row(text, 3, text[:3], listed) == found
+
+
+@pytest.mark.parametrize(
+    ("text", "state", "taken"),
+    [
+        # In markup read as a comment, only a `>` ends it, the first one too.
+        ("x>y", "!", (2, ">")),
+        (">y", "!", (1, ">")),
+        ("xy", "!", (2, "!")),
+        # A quoted value ends at its own quote, the first one, and the tag goes on
+        # between attributes, or ends at its `>`.
+        ('"y', '"', (2, "")),
+        ('x"y', '"', (3, "")),
+        ('x"a="y', '"', (6, '"')),
+        ('x" b>', '"', (5, ">")),
+        ("x' b>", "'", (5, ">")),
+        # A value after a `=` on the row before, quoted or not.
+        ("x y", "=", (3, "")),
+        ('"x>" b>', "=", (7, ">")),
+        ("x>", "=", (2, ">")),
+        # A row that ends after a `=` leaves the value to the next.
+        ("a=", "", (2, "=")),
+        ("a= ", "", (3, "=")),
+        ("a b", "", (3, "")),
+        ('a="x>" b>', "", (9, ">")),
+        ("a=x b>", "", (6, ">")),
+    ],
+)
+def test_how_far_a_row_takes_a_tag(text, state, taken):
+    assert assistant.tag_row(text, 0, len(text), state) == taken
+
+
+def test_a_value_of_a_tag_ends_with_its_row():
+    assert assistant.tag_row("x yz", 0, 1, "=") == (1, "")
+
+
+@pytest.mark.parametrize(
+    ("text", "closed"),
+    [
+        (">a", 0),
+        ("a>", 1),
+        ("a", -1),
+        # The mark of a quote at the start of a later row is no end of a tag.
+        ("a\n> b>", 5),
+        ("\n> a>", 4),
+        ("a\nb\n> c>", 7),
+        ("a\rb\r> c>", 7),
+    ],
+)
+def test_the_first_close_of_a_tag(text, closed):
+    assert assistant.first_close(text, 0) == closed
+
+
+@pytest.mark.parametrize("dollar", ["$", "&#36;", "&dollar;"])
+def test_math_is_found_between_dollar_signs_written_as_entities(dollar):
+    """GitHub reads the entities of a dollar sign as one, so the quick look for
+    math must not pass over a text that holds no `$`."""
+    text = rf"{dollar}\sqrt{{x}}{dollar} a"
+    math = [(0, len(text) - 2, assistant.MATH_NOTE)]
+    assert assistant.structures_of(text).hidden() == math
+    assert assistant.math_between(text, [(0, len(text))]) == math
+
+
+def test_the_math_of_parts_of_a_text_is_found_where_each_part_stands():
+    text = r"a  $\sqrt{x}$ c"
+    spans = [(0, 1), (1, 2), (2, len(text))]
+    assert assistant.math_between(text, spans) == [(3, 13, assistant.MATH_NOTE)]
+    # All three kinds of dollar signs in one text.
+    text = r"$\sqrt{x}$ &#36; &dollar;"
+    assert assistant.math_between(text, [(0, len(text))]) == [
+        (0, 10, assistant.MATH_NOTE)
+    ]
+
+
+@pytest.mark.parametrize(
+    ("text", "before", "after", "pieces"),
+    [
+        ("a $x$ b", " ", " ", ["a ", "$", "x", "$", " b"]),
+        # A dollar sign after a letter closes math only where one opened it, or
+        # where code before the text may hold the start of the math.
+        ("a$ b", " ", " ", ["a$ b"]),
+        ("a$ b", "`", " ", ["a", "$", " b"]),
+        # One before a letter opens math that code after the text may close, but
+        # only on the last row.
+        ("$x", " ", "`", ["", "$", "x"]),
+        ("a\n$x\nb", " ", "`", ["a\n$x\nb"]),
+    ],
+)
+def test_the_dollar_signs_that_could_open_or_close_math(text, before, after, pieces):
+    assert assistant.math_signs(text, before, after) == pieces
+
+
+@pytest.mark.parametrize(
+    ("row", "pipes"),
+    [
+        ("a||b", [1, 2]),
+        ("|a|b|", [2]),
+        # A pipe after a backslash splits nothing, and the reading goes on.
+        ("a\\|b|c", [4]),
+    ],
+)
+def test_the_pipes_that_split_a_row_into_cells(row, pipes):
+    assert assistant.splits(row, 0, len(row)) == pipes
+
+
+@pytest.mark.parametrize(
+    ("marks", "columns"),
+    [("> >  ", 1), (">", 0), (">   ", 2), ("  ", 2), (">\t", 2)],
+)
+def test_the_columns_of_the_blanks_after_the_last_quote_mark(marks, columns):
+    assert assistant.indent(marks) == columns
+
+
+@pytest.mark.parametrize(
+    ("tag", "closes"),
+    [
+        ("<a/>", True),
+        ('<a x="y"/>', True),
+        ("<a x=y />", True),
+        # A `/` at the end of an unquoted value, or right after a `=`, is part of
+        # the value.
+        ("<a x=y/>", False),
+        ("<a x=/>", False),
+        ("<a x= />", False),
+        ("<a>", False),
+    ],
+)
+def test_a_start_tag_that_closes_itself(tag, closes):
+    assert assistant.closes_itself(tag) is closes
+
+
+def test_the_content_of_a_hidden_element_takes_in_the_spans_that_start_in_it():
+    rows = assistant.HtmlRows("")
+    spans = [(0, 2), (5, 9), (7, 8)]
+    assistant.tags.close(spans, 5, 6, rows)
+    assert spans == [(0, 2), (5, 9)]
+    assert rows.hidden == {5}
+
+
+@pytest.mark.parametrize(
+    ("reference", "rest"),
+    [
+        ("&shy;", ""),
+        ("&#xAD;", ""),
+        ("&#173;", ""),
+        # HTML reads `&shy` of a name that it doesn't know, and the rest stays.
+        ("&shyx;", "x;"),
+        ("&amp;", None),
+        ("&#x10FFFF;", None),
+        ("&#x110000;", None),
+    ],
+)
+def test_what_stays_of_a_reference_of_an_invisible_character(reference, rest):
+    assert assistant.hidden_rest(assistant.REFERENCE.search(reference)) == rest
+
+
+@pytest.mark.parametrize(
+    ("reference", "characters"),
+    [
+        ("&#x41;", "A"),
+        ("&#00000065;", "A"),
+        ("&#000000065;", None),
+        # Tabs and line breaks, the latter as spaces; no other control character.
+        ("&#9;", "\t"),
+        ("&#10;", " "),
+        ("&#13;", " "),
+        ("&#x7F;", None),
+        ("&#x9F;", None),
+        ("&#xA0;", "\xa0"),
+        # The last character, and no surrogate.
+        ("&#x10FFFF;", "\U0010ffff"),
+        ("&#xD7FF;", "퟿"),
+        ("&#xDFFF;", None),
+    ],
+)
+def test_the_characters_of_a_reference_in_markdown(reference, characters):
+    found = assistant.REFERENCE.search(reference)
+    assert assistant.markdown_characters(found) == characters
+
+
+def test_the_references_of_invisible_characters_go_and_are_counted():
+    for decode in (False, True):
+        assert assistant.without_references("a&#x200B;b&#x200B;c", decode) == ("abc", 2)
+    # Each way of writing a reference is read for itself.
+    assert assistant.without_references("&#x200B;&#x41;", True) == ("A", 1)
+    # A character that could make a block of a row stays as it is written at the
+    # start of a row, also after a carriage return.
+    assert assistant.without_references("x\r&#35;# T", True) == ("x\r&#35;# T", 0)
+    assert assistant.without_references("a &#35;# T", True) == ("a ## T", 0)
+
+
+@pytest.mark.parametrize(
+    ("text", "end"),
+    [
+        ("<!-- a\nb -->c\nd", 13),
+        ("<!-- a", 6),
+        ("<?a\nb?>c\nd", 8),
+        ("<!x\ny>\nz", 6),
+        ("<div>\na\n\nb", 8),
+        # A block of a tag in quotes ends at a row of no more quotes and nothing
+        # else, read for three quotes at most.
+        ("> <div>\n> a\n>\nb", 12),
+        ("> <div>\n> >\nb", 13),
+        ("> > > <div>\n> > >\nb", 12),
+        ("> > > > <div>\n> > >\nb", 14),
+        ("> > > > <div>\n> > > >\nb", 23),
+    ],
+)
+def test_where_an_html_block_ends(text, end):
+    row = assistant.HTML_ROW.match(text)
+    assert assistant.block_end(text, row, assistant.Searches(text)) == end
+
+
+@pytest.mark.parametrize(
+    ("text", "start"),
+    [
+        ("| a |\n|---|\n| b | c |", 16),
+        ("   | a |\n   |---|\n   | b | c |", 25),
+        ("> | a |\n> |---|\n> | b | c |", 22),
+        ("a\n| a |\n|---|\n| b | c |", 18),
+        # In a list item, its rows are indented as its content.
+        ("- x\n\n    | a |\n    |---|\n    | b | c |", 33),
+        # Four columns make indented code, after a quote too; a heading is no
+        # header, and each row of its own list item is no table.
+        ("    | a |\n    |---|\n    | b | c |", None),
+        (">     | a |\n>     |---|\n>     | b | c |", None),
+        ("# a\n|---|\n| b | c |", None),
+        ("- | a |\n- |---|\n- | b | c |", None),
+    ],
+)
+def test_the_cells_beyond_the_header_of_a_table(text, start):
+    note = assistant.TABLE_NOTE
+    hidden = [] if start is None else [(start, start + 5, note)]
+    assert assistant.structures_of(text).hidden() == hidden
+
+
+@pytest.mark.parametrize("name", ["rt", "rb", "rtc"])
+def test_a_tag_of_ruby_ends_the_hidden_brackets_before_it(name):
+    """HTML's parser closes an open `<rp>` at the start tag of another part of the
+    ruby, so the page shows what follows; another `<rp>` hides its own content."""
+    text = f"<ruby>a<rp>(<{name}>b</{name}></ruby> c"
+    assert assistant.shown_html(text) == ("ab c", False)
+    assert assistant.shown_html("<ruby>a<rp>(<rp>x</ruby> c") == ("a c", False)
+
+
+@pytest.mark.parametrize(
+    ("text", "math"),
+    [
+        ("$x$", [((0, 3), (1, 2))]),
+        ("$$x$$", [((0, 5), (2, 3))]),
+        ("$x$ $y$", [((0, 3), (1, 2)), ((4, 7), (5, 6))]),
+        ("$$x$$ $$y$$", [((0, 5), (2, 3)), ((6, 11), (8, 9))]),
+        ("$$x$ $y$$", [((0, 9), (2, 7))]),
+        ("$xX$", [((0, 4), (1, 3))]),
+        ("$Xx$", [((0, 4), (1, 3))]),
+        # A code span may stand between the signs, and a sign in it is none.
+        ("$`x`$", [((0, 5), (1, 4))]),
+        ("$x `$` y$", [((0, 9), (1, 8))]),
+        # A sign before a blank opens nothing, one after a blank closes nothing,
+        # and neither does one next to a letter outside the math; nor one of the
+        # other kind.
+        ("$ x$", []),
+        ("$x $", []),
+        ("a$x$", []),
+        ("$x$a", []),
+        ("$x$$y$$", []),
+    ],
+)
+def test_the_math_of_a_row(text, math):
+    assert assistant.inline_math(text, 0, len(text)) == math
+
+
+def test_the_math_of_a_row_that_starts_inside_a_text():
+    assert assistant.inline_math("b $x$", 2, 5) == [((2, 5), (3, 4))]
+
+
+@pytest.mark.parametrize(
+    ("text", "spans"),
+    [
+        ("`x`", [(0, 3)]),
+        ("``x`` `y`", [(0, 5), (6, 9)]),
+        ("`a``b`", [(0, 6)]),
+        ("``a` b``", [(0, 8)]),
+        # A backslash before a backtick escapes it, so the span starts later.
+        ("\\`x` `y`", [(3, 6)]),
+    ],
+)
+def test_the_code_spans_of_a_row(text, spans):
+    assert assistant.code_spans(text, 0, len(text)) == spans
+
+
+def test_a_row_goes_on_with_fenced_code_by_its_containers():
+    assert assistant.code_row(" >  ", " > ") == (True, True)
+    assert assistant.code_row(" >      ", " > ") == (True, False)
+    assert assistant.code_row("", "> ") == (False, False)
 
 
 def test_every_footnote_goes_with_the_rest():
