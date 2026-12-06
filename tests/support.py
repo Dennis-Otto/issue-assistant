@@ -78,6 +78,17 @@ Live card
 
 _No response_
 """
+# GitHub's rendering of BUG_BODY, from which the event job takes the area of its form
+# on the reading rendered.
+BUG_HTML = next(
+    text["html"]
+    for text in json.loads(
+        (Path(__file__).with_name("fixtures") / "rendered-decisions.json").read_text(
+            "utf-8"
+        )
+    )["texts"]
+    if text["text"] == BUG_BODY
+)
 # The text of an issue with the box of [forms] opt_out_field, as GitHub writes it.
 BOX = "\n### Automated analysis\n\n- [{}] Don't let the AI assistant read this issue.\n"
 BOX_TICKED = BUG_BODY + BOX.format("X")
@@ -1378,6 +1389,9 @@ class FakeGitHub(assistant.GitHub):
             fake.discussions[(repository, item["number"])] = held(item)
             if item.get("answer"):
                 fake.answers[(repository, item["number"])] = held(item["answer"])
+        for item in self.pull_store:
+            if item["repository"]["nameWithOwner"] == repository:
+                fake.pulls[(repository, item["number"])] = held(item)
 
     def sibling(self, repository):
         """The fake of a related repository, which GitHub.sibling reads once it is
@@ -1646,6 +1660,7 @@ def fake_gh(monkeypatch, folder, *answers):
 ISSUE_ALIAS = re.compile(r"(\w+): issue\(number: (\d+)\) \{ body bodyHTML \}")
 DISCUSSION_ALIAS = re.compile(r"(\w+): discussion\(number: (\d+)\) \{ body bodyHTML \}")
 ANSWER_ALIAS = re.compile(r"(\w+): discussion\(number: (\d+)\) \{ answer \{")
+PULL_ALIAS = re.compile(r"(\w+): pullRequest\(number: (\d+)\) \{ body bodyHTML \}")
 WINDOW_ALIAS = re.compile(r"(w\d+): comments\(first: (\d+)(?:, after: \$(w\d+))?\)")
 # The issue of the comments, or one of its windows, in the order of the document.
 COMMENTS_PART = re.compile(r"(c\d+): issue\(number: (\d+)\)|" + WINDOW_ALIAS.pattern)
@@ -1705,6 +1720,7 @@ class GitHubOfRenderings:
         self.issues: dict[tuple[str, int], str] = {}
         self.discussions: dict[tuple[str, int], str] = {}
         self.answers: dict[tuple[str, int], str] = {}
+        self.pulls: dict[tuple[str, int], str] = {}
         self.comments: dict[tuple[str, int], list[tuple[str, str]]] = {}
         self.html: dict[str, str] = {}
         # The issues deleted since the first step, whose comments are gone too.
@@ -1734,7 +1750,9 @@ class GitHubOfRenderings:
             raise subprocess.TimeoutExpired(["gh"], timeout)
         self.now += seconds
         aliases = set(
-            re.findall(r"(\w+): (?:issue|discussion|comments)\(", request["query"])
+            re.findall(
+                r"(\w+): (?:issue|discussion|comments|pullRequest)\(", request["query"]
+            )
         )
         failure = self.failing(aliases, request)
         if failure is not None:
@@ -1801,6 +1819,11 @@ class GitHubOfRenderings:
         for alias, number in ANSWER_ALIAS.findall(query):
             body = self.answers.get((repository, int(number)))
             found[alias] = {"answer": None if body is None else self.entry(body)}
+        for alias, number in PULL_ALIAS.findall(query):
+            body = self.pulls.get((repository, int(number)))
+            found[alias] = None if body is None else self.entry(body)
+            if body is None:
+                absent(["repository", alias], int(number))
         # Each window belongs to the issue whose alias came last before it.
         holder: dict[str, Any] | None = None
         comments: list[tuple[str, str]] = []

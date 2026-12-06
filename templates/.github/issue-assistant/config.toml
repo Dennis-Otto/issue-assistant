@@ -39,10 +39,11 @@ backlog_per_run = 20
 max_issues = 1000
 max_discussions = 1000
 max_analyzed = 30
-# How the AI reads the texts of the issues: cleaned, from their sources as written,
-# or rendered, from GitHub's renderings, each text without one left out with a note
-# in its place. Without it, rendered, the default; set cleaned to go back to the
-# sources as written. The discussion assistant reads cleaned.
+# How the AI reads the texts of the issues, and the assistant for what it decides by
+# itself, such as the language of its comments: cleaned, from their sources as
+# written, or rendered, from GitHub's renderings, each text without one left out
+# with a note in its place. Without it, rendered, the default; set cleaned to go
+# back to the sources as written. The discussion assistant reads cleaned.
 # reading = "cleaned"
 
 [attachments]

@@ -754,7 +754,6 @@ def write_issue_files(
         others = related_issues(github, issue, mode, config, reader)
         discussions = discussions_of(github, issue, config)
         if mode == "triage":
-            learned = render_learned(github, config, issue, comments, others)
             found = sibling_issues(github, issue, config, reader)
         reader.read(
             github,
@@ -766,6 +765,10 @@ def write_issue_files(
                 for text in other_texts(repository, [item])
             ],
         )
+        if mode == "triage":
+            # After the renderings of the issue and its window, whose forms the
+            # corrections read without a request of their own.
+            learned = render_learned(github, config, issue, comments, others, reader)
     reader.notice()
     (folder / "issue.md").write_text(
         render_issue(issue, comments, own, reader), encoding="utf-8"

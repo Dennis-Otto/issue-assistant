@@ -53,6 +53,7 @@ from .learning import (
     plural,
     reacted_to,
 )
+from .reading import CLEANED_READER, TextReader
 from .settings import Config, Lifecycle, answers_category, days, label_names
 from .values import command, created, day_of, days_between, login
 
@@ -672,8 +673,14 @@ def discussion_outcomes(github: GitHub, activity: Activity) -> str:
     return f"{plural(answers, 'answer')}: marked {marked}, 👍 {up}, 👎 {down}"
 
 
-def quality(github: GitHub, config: Config, activity: Activity) -> str:
-    """How the assistant did since the activity's moment, as a table of numbers."""
+def quality(
+    github: GitHub,
+    config: Config,
+    activity: Activity,
+    reader: TextReader = CLEANED_READER,
+) -> str:
+    """How the assistant did since the activity's moment, as a table of numbers;
+    `reader` reads the forms of the corrections."""
     first = activity.analyzed()
     analyses = sum(1 for _ in activity.posted("analysis"))
     waits = [
@@ -681,7 +688,7 @@ def quality(github: GitHub, config: Config, activity: Activity) -> str:
         for number, issue in activity.issues.items()
         if number in first and created(issue) >= activity.since
     ]
-    found = corrections(github, config, activity)
+    found = corrections(github, config, activity, reader)
     kept = found.labeled - len(found.removed)
     share = f" ({round(100 * kept / found.labeled)} %)" if found.labeled else ""
     of = (
@@ -828,13 +835,18 @@ def keep_digest_issue(
 
 
 def report(
-    github: GitHub, config: Config, now: datetime, event: str
+    github: GitHub,
+    config: Config,
+    now: datetime,
+    event: str,
+    reader: TextReader = CLEANED_READER,
 ) -> tuple[list[str], str]:
     """The line of the feedback and the sections of the summary of the sweep: the
     maintainer digest, and the quality numbers once a month. Numbers and links
     alone, no text of an issue: the summary is for the maintainers, but anyone who
     can read the repository can open it. So can they the issue of the digest, where
-    [digest] issue asks for one.
+    [digest] issue asks for one. `reader` is the digest's own, so that a sweep that
+    used up the limits of its renderings leaves the corrections their own.
     """
     if event not in FEEDBACK_EVENTS:
         return [], ""
@@ -854,7 +866,7 @@ def report(
         parts.append(
             part(
                 f"Assistant quality (last {period} days)",
-                partial(quality, github, config, activity),
+                partial(quality, github, config, activity, reader),
             )
         )
     lines = [feedback(activity)]

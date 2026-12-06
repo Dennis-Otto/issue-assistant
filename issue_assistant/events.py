@@ -36,7 +36,6 @@ from .issues import (
     box_ticked,
     command_of,
     follow_up_due,
-    form_labels,
     is_bot,
     is_digest,
     is_maintainer,
@@ -45,6 +44,7 @@ from .issues import (
     text_of,
     without_box,
 )
+from .reading import CLEANED_READER, TextReader
 from .settings import Config, answers_category, backlog_size, label_names
 from .values import command, created, login, moment
 
@@ -69,10 +69,13 @@ def handle_event(
     config: Config,
     actor: str | None = None,
     backlog_issue: int = 0,
+    reader: TextReader = CLEANED_READER,
 ) -> Plan:
     """What the event starts. `actor` is the person who started the run, or who
     ran it again; without one, the sender of the event. `backlog_issue` is the
-    issue of the backlog that a call of the reusable workflow analyzes."""
+    issue of the backlog that a call of the reusable workflow analyzes. `reader`
+    reads the texts of what the assistant decides by itself, the area of a form and
+    the language of its comments: on `rendered`, GitHub's renderings, each once."""
     if name == "workflow_dispatch":
         inputs = payload.get("inputs") or {}
         if "discussion" in inputs:
@@ -80,13 +83,13 @@ def handle_event(
         if actor is None:
             actor = login(payload.get("sender"))
         if inputs.get("mode") == BACKLOG:
-            return backlog_by_hand(github, inputs, actor, config, backlog_issue)
+            return backlog_by_hand(github, inputs, actor, config, backlog_issue, reader)
         if backlog_issue:
             raise AssistantError(
                 f"The call names #{backlog_issue} of the backlog, but the run has "
                 f"the task {inputs.get('mode') or 'triage'}, not {BACKLOG}."
             )
-        return issue_by_hand(github, inputs, actor, config)
+        return issue_by_hand(github, inputs, actor, config, reader)
     if name == "discussion":
         return handle_discussion(github, payload, config)
     issue = payload["issue"]
@@ -99,11 +102,10 @@ def handle_event(
     current = label_names(issue)
     author = login(issue.get("user"))
     if name == "issues" and action == "opened":
-        add_form_labels(github, issue, config)
         # The owners of the areas of the form, by its labels or its area field,
         # without the AI; the first analysis assigns those of the areas that it adds
         # to an issue still without.
-        areas = label_names(issue).union(form_labels(issue, config))
+        areas = label_names(issue).union(add_form_labels(github, issue, config, reader))
         assign_owners(github, issue, areas, config)
         if NEEDS_TRIAGE not in current:
             github.add_labels(number, [NEEDS_TRIAGE])
@@ -135,7 +137,9 @@ def handle_event(
             # The questions offer an answer by an edit, and the closing comment
             # promises that an answer reopens the issue.
             at = moment(issue["updated_at"])
-            reopened = reopen_if_answered(github, issue, at, config, edited=True)
+            reopened = reopen_if_answered(
+                github, issue, at, config, edited=True, reader=reader
+            )
             reopened.notes[:0] = plan.notes
             return limited(github, reopened, issue, at, config)
         if issue["state"] == "open" and by_reporter and current & {NEEDS_INFO, STALE}:
@@ -148,14 +152,14 @@ def handle_event(
         comment = payload["comment"]
         given = command_of(issue, comment)
         if given is None:
-            return handle_comment(github, issue, comment, config)
+            return handle_comment(github, issue, comment, config, reader)
         refused = refusal(comment, given)
         if not refused:
-            return handle_command(github, issue, comment, given, config)
+            return handle_command(github, issue, comment, given, config, reader)
         # A line that is no command the author may give is an ordinary comment,
         # such as an objection or an answer with a typo in its first line.
         github.react(comment["id"], REFUSED)
-        plan = handle_comment(github, issue, comment, config)
+        plan = handle_comment(github, issue, comment, config, reader)
         plan.notes.insert(0, refused)
         return plan
     return Plan(number, notes=[f"Event {name}.{action} is not handled."])
@@ -176,7 +180,11 @@ def keep_out_the_ai(github: GitHub, number: int, config: Config) -> Plan:
 
 
 def issue_by_hand(
-    github: GitHub, inputs: dict[str, Any], actor: str, config: Config
+    github: GitHub,
+    inputs: dict[str, Any],
+    actor: str,
+    config: Config,
+    reader: TextReader = CLEANED_READER,
 ) -> Plan:
     """A run by hand of issue-assistant.yml on one issue, with its task, an optional
     instruction of the person who starts it, and the override of the one-comment rule.
@@ -222,7 +230,7 @@ def issue_by_hand(
             "run. A dry run shows what it would do."
         )
         return Plan(number, notes=notes)
-    add_form_labels(github, issue, config)
+    add_form_labels(github, issue, config, reader)
     if override:
         overridden = (
             f"Override of the one-comment rule by @{actor}: the assistant may "
@@ -246,6 +254,7 @@ def backlog_by_hand(
     actor: str,
     config: Config,
     number: int,
+    reader: TextReader = CLEANED_READER,
 ) -> Plan:
     """A run by hand with the task backlog, which a maintainer starts on the issues
     that were open before the assistant came: the first call of the reusable
@@ -277,7 +286,7 @@ def backlog_by_hand(
         )
     after = int(given)
     if number:
-        return backlog_issue(github, number, after, actor, config)
+        return backlog_issue(github, number, after, actor, config, reader)
     return choose_backlog(github, after, actor, config)
 
 
@@ -354,7 +363,12 @@ def left_out_of_backlog(github: GitHub, issue: dict[str, Any], config: Config) -
 
 
 def backlog_issue(
-    github: GitHub, number: int, after: int, actor: str, config: Config
+    github: GitHub,
+    number: int,
+    after: int,
+    actor: str,
+    config: Config,
+    reader: TextReader = CLEANED_READER,
 ) -> Plan:
     """The call of the reusable workflow for one issue of the backlog: a run by hand
     of its first analysis, as `issue_by_hand` starts one, while the issue is still
@@ -373,7 +387,9 @@ def backlog_issue(
         return Plan(
             number, notes=[f"The {BACKLOG} leaves #{number} out now: {reason}."]
         )
-    plan = issue_by_hand(github, {"issue": number, "mode": "triage"}, actor, config)
+    plan = issue_by_hand(
+        github, {"issue": number, "mode": "triage"}, actor, config, reader
+    )
     plan.notes.insert(0, f"#{number} of the {BACKLOG} after #{after}.")
     return plan
 
@@ -506,7 +522,11 @@ def handle_discussion(github: GitHub, payload: dict[str, Any], config: Config) -
 
 
 def handle_comment(
-    github: GitHub, issue: dict[str, Any], comment: dict[str, Any], config: Config
+    github: GitHub,
+    issue: dict[str, Any],
+    comment: dict[str, Any],
+    config: Config,
+    reader: TextReader = CLEANED_READER,
 ) -> Plan:
     """A new comment that gives no command: an answer, an objection, a maintainer's
     reply or a reason to reopen."""
@@ -516,7 +536,9 @@ def handle_comment(
     if issue["state"] != "open":
         if login(comment.get("user")) != author:
             return Plan(number, notes=["Comment on a closed issue."])
-        plan = reopen_if_answered(github, issue, created(comment), config)
+        plan = reopen_if_answered(
+            github, issue, created(comment), config, reader=reader
+        )
         return limited(github, plan, comment, created(comment), config)
     plan = Plan(number)
     if POSSIBLE_DUPLICATE in current:

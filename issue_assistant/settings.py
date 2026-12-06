@@ -333,9 +333,9 @@ class Config:
     max_issues: int = MAX_ISSUES
     max_discussions: int = MAX_DISCUSSIONS
     max_analyzed: int = MAX_ANALYZED
-    # How attachments, context and evaluate read the texts for the AI, cleaned or
-    # rendered, where the input reading of the run names none; empty for the
-    # default. See reading_of.
+    # How attachments, context, evaluate, event and sweep read the texts, for the AI
+    # and for what the assistant decides by itself, cleaned or rendered, where the
+    # input reading of the run names none; empty for the default. See reading_of.
     reading: str = ""
     # Whether an engine that opens images sees those that a reporter attaches; false
     # keeps every image from the AI, whatever the engine can do. See opens_images.

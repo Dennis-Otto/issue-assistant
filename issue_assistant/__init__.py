@@ -43,6 +43,7 @@ from .converter import *
 from .cleaning import *
 from .issues import *
 from .reading import *
+from .decisions import *
 from .answer import *
 from .comments import *
 from .applying import *
