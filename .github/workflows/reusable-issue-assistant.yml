@@ -562,7 +562,7 @@ jobs:
         name: Analyze with Claude
         id: claude
         if: steps.engine.outputs.ready == 'true' && steps.engine.outputs.engine == 'claude' && steps.context.outputs.task != ''
-        uses: anthropics/claude-code-action@acfe7992852970efb4fee683d63d628e3e52df67 # v1.0.286
+        uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1.0.290
         env:
           DISABLE_TELEMETRY: "1"
           DISABLE_ERROR_REPORTING: "1"
@@ -610,7 +610,7 @@ jobs:
         with:
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
           # renovate: datasource=npm depName=@openai/codex
-          codex-version: "0.171.0"
+          codex-version: "0.172.0"
           # Issues come from people without write access. The sandbox of the
           # profile :read-only lets Codex read files but neither write them nor
           # reach the network, and drop-sudo leaves the API key to the proxy of the
