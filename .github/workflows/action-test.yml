@@ -91,7 +91,7 @@ jobs:
       - name: Check the security of the templates
         id: template-security
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && matrix.runner == 'ubuntu-24.04' }}
-        uses: zizmorcore/zizmor-action@a818f16177a5395fc11d3c73577caabaa7119391 # v0.9.1
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
         with:
           inputs: templates
           config: .github/zizmor.yml
