@@ -21,6 +21,9 @@ Coding agents find these rules in short in [AGENTS.md](AGENTS.md), with the file
 - The prompts in `prompts/` and the comment texts in the catalogs of `locales/` name no AI vendor; only `ENGINES` does. A test checks this. A new text goes into every catalog, with the same placeholders; the tests check that too.
 - A change of a template is a change for every repository that uses the action: say in the pull request what repositories must do, such as run `install` again.
 
+<!-- The text of this project about its requirements for changes starts below this line, and every update of the blueprint keeps it. -->
+<!-- The text of this project about its requirements for changes ends above this line. -->
+
 ## Tests
 
 New functionality comes with tests in the automated test suite, in the same pull request, and so does every change of behavior. A bug fix comes with a test that fails without the fix, so that the bug can't return unnoticed. `scripts/check.sh` fails when a line or a branch of the code runs in no test, by `branch = true` and `fail_under = 100` in the `[tool.coverage]` tables of `pyproject.toml`. It runs the tests on every logical core with pytest-xdist where it is installed, in at most eight processes unless `PYTEST_XDIST_AUTO_NUM_WORKERS` sets another number, so each test stands on its own, without the state or the order of another one.
@@ -179,6 +182,9 @@ node .github/a11y/check.mjs site
 ```
 
 One page the website writes by itself: *Automation*, which the hooks of the blueprint make from `.github/workflows/` at every build, in English and, on a website in German, in German too. It shows every workflow with the comment at its top and what starts it, each schedule in words, the checks that `main` requires and the environments and secrets that each one uses, so a new workflow says there what it does once its comment does. A page `docs/automation.md` of your own takes its place.
+
+<!-- The text of this project about its website starts below this line, and every update of the blueprint keeps it. -->
+<!-- The text of this project about its website ends above this line. -->
 
 ## Pages in one column
 
