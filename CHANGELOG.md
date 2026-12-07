@@ -4,6 +4,16 @@ All notable changes of the issue assistant. The complete notes of every version,
 
 ## Unreleased
 
+## [1.19.4](https://github.com/Dennis-Otto/issue-assistant/compare/v1.19.3...v1.19.4) (2026-12-07)
+
+
+### Bug fixes
+
+* **deps:** update the Copilot CLI to 1.0.117 (was 1.0.114) ([#656](https://github.com/Dennis-Otto/issue-assistant/issues/656)) ([6ee0b20](https://github.com/Dennis-Otto/issue-assistant/commit/6ee0b20a2be2be325abb1ee65eea5691d5012572))
+* **deps:** update the Gemini CLI to 0.71.1 (was 0.70.0) ([#659](https://github.com/Dennis-Otto/issue-assistant/issues/659)) ([eebb103](https://github.com/Dennis-Otto/issue-assistant/commit/eebb1032da1bdc8894f0431e109999c77175d88f))
+* the AI names a step in another program only as the docs show it ([#651](https://github.com/Dennis-Otto/issue-assistant/issues/651)) ([085ce50](https://github.com/Dennis-Otto/issue-assistant/commit/085ce50079564044265fd3c3383f36c89f58697f))
+* the box of the opt-out follows what GitHub shows, as the answer does ([#648](https://github.com/Dennis-Otto/issue-assistant/issues/648)) ([edfea72](https://github.com/Dennis-Otto/issue-assistant/commit/edfea72f1485f638b4042c584f5da0d7121dd6c1))
+
 ## [1.19.3](https://github.com/Dennis-Otto/issue-assistant/compare/v1.19.2...v1.19.3) (2026-12-06)
 
 ### Bug fixes
