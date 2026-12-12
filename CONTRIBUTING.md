@@ -15,13 +15,13 @@ Coding agents find these rules in short in [AGENTS.md](AGENTS.md), with the file
 - Every commit also has a signature that GitHub verifies, as the rules of `main` require; without one, GitHub blocks the merge, and the check *signed commits* and the PR coach name the commit and how to sign it again. `git commit -S` signs, while `git commit -s` only adds the sign-off, so a commit needs both. To sign every commit with an SSH key, run `git config gpg.format ssh`, `git config user.signingkey ~/.ssh/id_ed25519.pub` and `git config commit.gpgsign true`. The same key goes on your account on GitHub as a *signing key*, and the email of the commit must be verified on your account, as [GitHub's guide](https://docs.github.com/en/authentication/managing-commit-signature-verification) explains.
 - Keep *Allow edits by maintainers* on for a pull request from a fork. Without it the branch bot can't bring the pull request up to date, and a person has to.
 - Name the issue that a pull request fixes with `Fixes #123` in its description. The issue stays open until a release ships the fix and then closes with a link to the release; a fix whose type makes no release, such as `docs`, `ci` or `chore`, closes it at once with a line that says so.
+
+<!-- The text of this project about its requirements for changes starts below this line, and every update of the blueprint keeps it. -->
 - The package `issue_assistant/` and the hooks of the website in `scripts/mkdocs_hooks.py` keep 100 % line and branch coverage; `tests/test_templates.py` pins the security rules of the templates, and every rule that keeps the AI read-only or checks its answer has a test.
 - The action runs on the Python 3.12 of GitHub's runners with the standard library alone. Use no third-party packages in `issue_assistant/`.
 - The code is the package `issue_assistant/`, and [the map of its modules](docs/architecture/modules.md) says where a change goes. A module imports only from those before it in `issue_assistant/__init__.py`, and a test that replaces a name does so in the module that looks it up.
 - The prompts in `prompts/` and the comment texts in the catalogs of `locales/` name no AI vendor; only `ENGINES` does. A test checks this. A new text goes into every catalog, with the same placeholders; the tests check that too.
 - A change of a template is a change for every repository that uses the action: say in the pull request what repositories must do, such as run `install` again.
-
-<!-- The text of this project about its requirements for changes starts below this line, and every update of the blueprint keeps it. -->
 <!-- The text of this project about its requirements for changes ends above this line. -->
 
 ## Tests
@@ -101,10 +101,6 @@ git config core.hooksPath .githooks
 Git runs the hook only when its file is executable. Windows has no such mode and adds the file as a plain one, which `scripts/check.sh` reports; `git update-index --chmod=+x .githooks/pre-push` and a commit make it executable.
 
 <!-- The text of this project about its checks starts below this line, and every update of the blueprint keeps it. -->
-<!-- The text of this project about its checks ends above this line. -->
-
-The dev container in `.devcontainer/` has all of this set up, ShellCheck for the step *Shell scripts* as well, for VS Code and for GitHub Codespaces: open the repository in it, and `bash scripts/check.sh` runs.
-
 Update `requirements-dev.txt` with `pip-compile --generate-hashes --allow-unsafe requirements-dev.in`.
 
 The cleaning of the AI's text has two more guards, which judge the result with an oracle of their own, `tests/oracle.py`: a CommonMark parser with a model of what GitHub adds, its tables, autolinks, mentions and references, which shares no code with the cleaning and which `tests/test_oracle.py` holds to what GitHub's renderer does. Property tests with Hypothesis in `tests/test_properties.py`, part of the test suite, judge cleaned text and whole comments, built from the schema of the answer; for a longer search, run them with the profile `nightly`, which tries fifty times as many examples. Coverage-guided fuzzing with Atheris, which the Fuzzing workflow runs for a minute on every change and for a quarter of an hour every week, fuzzes the cleaning and whole comments, each with its dictionary `fuzz/<target>.dict` and its seeds in `fuzz/corpus/<target>/`:
@@ -117,6 +113,9 @@ The cleaning of the AI's text has two more guards, which judge the result with a
 ```
 
 A finding of either becomes an example in `test_tricky_text_is_cleaned_safely` in `tests/test_assistant.py` with its fix, and a seed of the fuzzers: the text after three bytes for `fuzz_sanitize`, such as `printf '\0\0\377%s' "$text"`, and after two for `fuzz_render`, `printf '\0\0%s' "$text"`. A text that GitHub renders differently from the oracle becomes an example in `tests/test_oracle.py`, with what `gh api markdown -f mode=gfm -f text=...` made of it.
+<!-- The text of this project about its checks ends above this line. -->
+
+The dev container in `.devcontainer/` has all of this set up, ShellCheck for the step *Shell scripts* as well, for VS Code and for GitHub Codespaces: open the repository in it, and `bash scripts/check.sh` runs.
 
 ## When a check fails
 
@@ -184,20 +183,6 @@ node .github/a11y/check.mjs site
 One page the website writes by itself: *Automation*, which the hooks of the blueprint make from `.github/workflows/` at every build, in English and, on a website in German, in German too. It shows every workflow with the comment at its top and what starts it, each schedule in words, the checks that `main` requires and the environments and secrets that each one uses, so a new workflow says there what it does once its comment does. A page `docs/automation.md` of your own takes its place.
 
 <!-- The text of this project about its website starts below this line, and every update of the blueprint keeps it. -->
-<!-- The text of this project about its website ends above this line. -->
-
-## Pages in one column
-
-The READMEs, this guide and the pages of `docs/` have one column, so that they read well in the GitHub app and on a phone, which keep columns side by side and squeeze them until the text is a few words wide and the pictures tiny:
-
-- A table holds tabular data, never a layout: no `<table>` that sets a picture beside text, and no `<td width="…">`.
-- A picture or a GIF comes at full width below the text that it illustrates.
-- A long list, such as every option or every entity, goes into `<details>` with a `<summary>` that names it, so that the page stays short.
-- A cell of a Markdown table holds a value, a name or a short sentence: one of more than 30 words is a paragraph, which goes into a list, or onto a page of its own that the table links.
-- A paragraph or an item of a list stays below 150 words: a longer one is several screens of a phone without a break, so it gets a short lead sentence with a list or headings below it.
-
-`scripts/check.sh` fails on a `<table>` with a picture and on a cell with a width in a README, a CONTRIBUTING file or a page of `docs/`, with its file and line, and warns of a cell of a Markdown table with more than 30 words and of a paragraph or an item of a list with more than 150, outside the records of `docs/decisions/`, which fail nothing. `python3 .github/blueprint.py pages --fix` puts the cells of such a table one below the other, the text before its picture, and leaves out the widths; a table inside a table it leaves to you.
-
 Each page of the website has one topic, and its Markdown file in `docs/` reads the same on GitHub: the pages hold the details, and [the README links them](docs/decisions/0022-the-pages-hold-the-details.md).
 
 - **The README stays short,** at most 25 KB: the pitch, the quick start, a line and a link for each feature, five points of the security, the comparison and the links.
@@ -228,7 +213,20 @@ The pictures in `docs/images` show a demo project, never real issues or people. 
   <img src="docs/images/diagrams/which-picture-of-the-animation-a-reader-sees.svg" alt="Which picture of the animation a reader sees: A reader who asked for less motion sees a still picture, upright on a screen up to 600 pixels wide and wide otherwise. Every other reader sees the animation, upright on such a screen and wide otherwise. Each picture comes light or dark, after the theme of the reader.">
 </picture>
 
-Each of them ends in `-light` or `-dark`, after the theme of the reader. The README shows the pictures with their address on `main`, and `scripts/mkdocs_hooks.py` gives the website its own copies: one for each theme, so that the switch in the header chooses, each loaded only while it is shown and with its size, so that the page doesn't jump when it arrives. Diagrams are pictures of their sources in `docs/diagrams/`, as the next section says: `scripts/mkdocs_hooks.py` leaves them to the hook of the blueprint, which draws each source live on the website, and on a phone, the website lets them scroll sideways. Each one runs from top to bottom, as `flowchart TB` or a `sequenceDiagram`, so that its text keeps its size; tells screen readers what it shows with `accTitle` and `accDescr`; draws its boxes with a border of 2 pixels, as the diagrams of the blueprint do; and is written once: a page of the website shows a diagram of the README by including the part of the README around it, such as `workflows-diagram`. `tests/test_docs.py` checks all four.
+Each of them ends in `-light` or `-dark`, after the theme of the reader. The README shows the pictures with their address on `main`, and `scripts/mkdocs_hooks.py` gives the website its own copies: one for each theme, so that the switch in the header chooses, each loaded only while it is shown and with its size, so that the page doesn't jump when it arrives. Diagrams are pictures of their sources in `docs/diagrams/`, as the section *Diagrams* says: `scripts/mkdocs_hooks.py` leaves them to the hook of the blueprint, which draws each source live on the website, and on a phone, the website lets them scroll sideways. Each one runs from top to bottom, as `flowchart TB` or a `sequenceDiagram`, so that its text keeps its size; tells screen readers what it shows with `accTitle` and `accDescr`; draws its boxes with a border of 2 pixels, as the diagrams of the blueprint do; and is written once: a page of the website shows a diagram of the README by including the part of the README around it, such as `workflows-diagram`. `tests/test_docs.py` checks all four.
+<!-- The text of this project about its website ends above this line. -->
+
+## Pages in one column
+
+The READMEs, this guide and the pages of `docs/` have one column, so that they read well in the GitHub app and on a phone, which keep columns side by side and squeeze them until the text is a few words wide and the pictures tiny:
+
+- A table holds tabular data, never a layout: no `<table>` that sets a picture beside text, and no `<td width="…">`.
+- A picture or a GIF comes at full width below the text that it illustrates.
+- A long list, such as every option or every entity, goes into `<details>` with a `<summary>` that names it, so that the page stays short.
+- A cell of a Markdown table holds a value, a name or a short sentence: one of more than 30 words is a paragraph, which goes into a list, or onto a page of its own that the table links.
+- A paragraph or an item of a list stays below 150 words: a longer one is several screens of a phone without a break, so it gets a short lead sentence with a list or headings below it.
+
+`scripts/check.sh` fails on a `<table>` with a picture and on a cell with a width in a README, a CONTRIBUTING file or a page of `docs/`, with its file and line, and warns of a cell of a Markdown table with more than 30 words and of a paragraph or an item of a list with more than 150, outside the records of `docs/decisions/`, which fail nothing. `python3 .github/blueprint.py pages --fix` puts the cells of such a table one below the other, the text before its picture, and leaves out the widths; a table inside a table it leaves to you.
 
 ## Diagrams
 
