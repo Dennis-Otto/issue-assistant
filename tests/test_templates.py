@@ -1348,9 +1348,16 @@ def test_the_step_that_makes_sure_that_harden_runner_blocks_is_the_blueprint_s()
     """The jobs of this project run the very script of the blueprint's workflows, whose
     tests run it in every case, so that a fix of the blueprint reaches them: an update
     of the blueprint that changes it fails here until the copies follow."""
+    # The blueprint's copies of this project's templates, such as the caller of
+    # issue-assistant.yml, come from the release of this project that the blueprint
+    # pins, so they take a new script one release later (decision 1279 of the
+    # blueprint): the script of the blueprint is that of its own workflows.
+    copies = {OWN / name for name in NAMES}
+    assert OWN / "issue-assistant.yml" in copies & set(BLUEPRINT_WORKFLOWS)
     blueprint = {
         step["run"]
         for path in BLUEPRINT_WORKFLOWS
+        if path not in copies
         for job in load(path)["jobs"].values()
         for step in job.get("steps", [])
         if step.get("name") == MAKE_SURE
