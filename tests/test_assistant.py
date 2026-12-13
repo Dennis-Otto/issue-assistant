@@ -10567,6 +10567,260 @@ def test_the_spans_before_a_limit_are_read_and_one_span_stands_for_the_rest():
     assert assistant.shown_spans(text) == (text, whole, False)
 
 
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        # A `<?>` or `<![CDATA[>` that starts an HTML block ends at its own `>`, so
+        # the `<!--` right after it starts a comment that never ends.
+        ("<?><!--\n\nz", ("", True)),
+        ("<![CDATA[><!--\n\nz", ("", True)),
+        # A `-->` in an instruction or in CDATA ends no comment.
+        ("<?--><?", ("", False)),
+        ("<![CDATA[--><?", ("", False)),
+        # A paragraph hands an instruction, a declaration or CDATA on as HTML up to
+        # its end on a later row, after a carriage return as after a line feed.
+        ("p<!A\r?>", ("p", False)),
+        (".<!T\n]>", (".", False)),
+        ("-<![CDATA[\r]]>", ("-", False)),
+        (".<![CDATA[\n]]>", (".", False)),
+        ("t<?\n?>", ("t", False)),
+        ("p<!X\n->", ("p", False)),
+        # The HTML that a paragraph hands on reads the rest of an instruction or of
+        # CDATA, with its tags, up to the end of it.
+        ("x<?><b<><?>", ("x", False)),
+        ("`<![CDATA[><a<><?]]>", ("`", False)),
+        # A quoted value that runs on in that rest ends not before the end of the
+        # text.
+        ('e<?><a e="\n?>\n\nz', ("e", True)),
+        ("r<![CDATA[><a e='\n]]>\n\nz", ("r", True)),
+        # A declaration that starts an HTML block holds the tag after it, whose
+        # value never ends.
+        ('<!X><g c="\n\nz', ("", True)),
+    ],
+)
+def test_what_github_shows_around_instructions_declarations_and_cdata(text, shown):
+    """Where GitHub ends an instruction, a declaration or a section of CDATA, and
+    what the HTML that follows it holds, as `gh api markdown` shows each text."""
+    assert assistant.shown_html(text) == shown
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        # A tag after the marks of quotes, three deep and four, starts an HTML block
+        # that holds only its row.
+        ("> > > <div\n\nz", ("> > > \nz", False)),
+        (">>>><div\n\nz", (">>>>\nz", False)),
+        # A tab after the marks makes the row one of code, which shows its tag.
+        ("> > \t<table", ("> > \t<table", False)),
+        # A blank row ends the block of a tag that never ends, and the paragraph
+        # below it shows, up to a tag at the start of a later row.
+        ("<div\n\nx\n<?", ("\nx\n", False)),
+        ("<td\n\nv\n</p", ("\nv\n", False)),
+        ("<div\n\n[\n<relative-time>u", ("\n[\n", True)),
+        # A comment in a quote ends at a `-->` of a later row of the quote.
+        ("> <!--\n>-->\n\nz", ("> \n\nz", False)),
+        ("> <p><!--\n>-->\nz", ("> \nz", False)),
+        # Between two quotes, a row without their mark is a paragraph of its own:
+        # what the quote after it holds shows.
+        (">\r<rp>>\n>e", (">\r\n>e", False)),
+        (">\nx<rp>\n><", (">\nx\n><", False)),
+    ],
+)
+def test_what_github_shows_of_html_blocks_and_paragraphs_in_quotes(text, shown):
+    """Where GitHub starts and ends the HTML blocks and the paragraphs of quotes,
+    as `gh api markdown` shows each text."""
+    assert assistant.shown_html(text) == shown
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        # What a `<video>`, a `<relative-time>` or an `<rp>` holds ends with its
+        # paragraph; the line break of its row stays as it is written.
+        ("<video>>\r\n\nz", ("\r\n\nz", False)),
+        ("<relative-time>>\r\r", (" \r\r", False)),
+        ('<rp>\n<a e="\n\nz', ("", True)),
+        # A heading after a list item or a footnote ends what a `<relative-time>`
+        # in it holds, and the paragraph below shows.
+        ("\n1.\r# <relative-time>\nz", ("\n1.\r#  \nz", False)),
+        ("[^1]:\r\n# <relative-time>\nz", ("[^1]:\r\n#  \nz", False)),
+        # The text after an `<rp>` that a `<p>` ends, and after a `<video>` whose
+        # end tag follows an `<svg>`, shows.
+        ("<y><rp><p></rp>z", ("z", False)),
+        ("<v><video><svg></video>z", ("z", False)),
+        # An `<svg>` before or in a `<video>` that never ends, with a `<br>` or a
+        # `<source>` after it: the `<video>` holds the rest.
+        ("<video>><svg><br>", ("", True)),
+        ("<svg><video>><source>", ("", True)),
+        # A paragraph of an `<svg>` and a `<br>` ends at its blank row, and its line
+        # break stays as it is written.
+        ("<svg><br>\r\n\nz", ("\r\n\nz", False)),
+        # An `<svg>` that a `<div>` follows on the next row ends with its paragraph.
+        ("<svg>b\n<div></p><svg></svg><br\n\nz", ("b\n\nz", False)),
+    ],
+)
+def test_what_github_shows_around_elements_whose_content_the_page_doesn_t_show(
+    text, shown
+):
+    """Where GitHub ends the elements whose content no browser shows, and the
+    `<svg>` and `<math>` around them, as `gh api markdown` shows each text."""
+    assert assistant.shown_html(text) == shown
+
+
+@pytest.mark.parametrize(
+    ("marks", "continued"),
+    [
+        # A later row of a quote needs only its `>`, with no blank or tab after it.
+        ("> ", ">"),
+        (">\t", ">"),
+        ("> > ", "> >"),
+        # A list item needs blanks as wide as its mark, also inside a quote, and the
+        # quote in a list item its `>` after them.
+        ("- ", "  "),
+        ("> - ", ">   "),
+        ("- > ", "  >"),
+        ("> - > ", ">   >"),
+    ],
+)
+def test_a_later_row_of_a_block_starts_with_the_marks_that_hold_it(marks, continued):
+    assert assistant.markup.continuation(marks) == continued
+
+
+@pytest.mark.parametrize(
+    ("text", "position", "closed"),
+    [
+        # A `>` on a later row counts once the marks of the quotes of that row end,
+        # after a line feed, a carriage return or both.
+        ("<!x\ny>", 0, 5),
+        ("<!x\r\ny>", 0, 6),
+        ("<!x\n> y>", 0, 7),
+        ("<!x\r> y>", 0, 7),
+        ("<!x\n>> >", 0, -1),
+        # A line break after the `>` changes nothing, and neither does one before
+        # the position: the marks of that row stand before it.
+        ("a>\r\n", 0, 1),
+        ("<![CDATA[</ b>\r\n", 0, 13),
+        ("\n>>", 2, 2),
+    ],
+)
+def test_the_first_close_skips_only_the_marks_of_the_quotes_of_later_rows(
+    text, position, closed
+):
+    assert assistant.markup.first_close(text, position) == closed
+
+
+@pytest.mark.parametrize(
+    ("text", "start", "position", "end"),
+    [
+        # The last row that ends before the position ends before its line break,
+        # a carriage return and a line feed as one.
+        ("a\r\nb", 0, 3, 1),
+        ("a\r\nb\r\nc", 0, 6, 4),
+        ("a\rb\rc", 0, 5, 3),
+        ("a\nb", 1, 3, 1),
+        ("a\r\nb\nc", 1, 6, 4),
+        # No row ends between them: the start.
+        ("ab", 1, 2, 1),
+        ("\r\nb", 0, 3, 0),
+    ],
+)
+def test_where_the_last_row_before_a_position_ends(text, start, position, end):
+    assert assistant.markup.row_before(text, start, position) == end
+
+
+@pytest.mark.parametrize(
+    ("text", "position", "start"),
+    [
+        # What starts the text of a row after the marks of its quotes and list items.
+        ("a\n<!--", 2, 2),
+        ("a\n> <!--", 4, 2),
+        ("a\r> <!--", 4, 2),
+        ("> - <!--", 4, 0),
+        # Characters of such marks that are none, and a letter before it.
+        ("--><!--", 3, None),
+        ("a-<!--", 2, None),
+        ("X<!--", 1, None),
+    ],
+)
+def test_where_the_row_starts_of_what_starts_its_text(text, position, start):
+    assert assistant.markup.row_start(text, position) == start
+
+
+@pytest.mark.parametrize(
+    ("text", "position", "found"),
+    [
+        # A shorter fence of the same character leaves the code open.
+        ("````\na\n```\n````\nb", 4, (15, True)),
+        ("~~~\na\n~~~\nb", 3, (9, True)),
+        # No closing fence: the code runs to the end of the text.
+        ("```\na", 3, (5, True)),
+    ],
+)
+def test_where_fenced_code_ends_whose_rows_start_with_nothing(text, position, found):
+    fence = text[:position]
+    assert assistant.markup.closing_row(text, position, fence, False) == found
+
+
+@pytest.mark.parametrize(
+    ("reading", "reached"),
+    [
+        # A quoted value goes on, and so does a tag without its `>`; one that its
+        # `>` ends goes no further.
+        ((8, '"'), (True, True, 8)),
+        ((8, "'"), (True, True, 8)),
+        ((8, ">"), (False, False, 8)),
+        ((8, "x"), (False, True, 8)),
+    ],
+)
+def test_how_far_the_reading_of_a_row_takes_a_tag(reading, reached):
+    assert assistant.markup.reach(reading) == reached
+
+
+@pytest.mark.parametrize(
+    ("text", "position", "row"),
+    [
+        # Whether the row is blank, how many quotes hold it, and where the next one
+        # starts: after the end of the text where it is the last.
+        ("x <rp>", 0, (False, 0, 7)),
+        ("x\n> y", 2, (False, 1, 6)),
+        ("> \t", 0, (True, 1, 4)),
+        ("> X", 0, (False, 1, 4)),
+        # A form feed is no blank: GitHub goes on with the paragraph after it.
+        (">\f", 0, (False, 1, 3)),
+        ("x \t\ny", 0, (False, 0, 4)),
+    ],
+)
+def test_what_a_row_of_a_paragraph_holds(text, position, row):
+    assert assistant.markup.Paragraphs(text).row(position) == row
+
+
+@pytest.mark.parametrize(
+    ("text", "position", "end"),
+    [
+        # With a `<!--` after the position on the row of the tag, the reading goes
+        # on after the tag, up to the end of the row, so that a `<!--` in its
+        # values starts no comment.
+        ('<a t="<!--">', 2, 12),
+        ('<a t="<!--">\nb', 2, 12),
+        ('<a t="<!--"> b', 2, 12),
+        ('<a t="b"> <!--', 2, 9),
+        # Without a `<!--` on the row, the reading goes on where it is.
+        ('<a t="b">\n<!--', 2, 2),
+    ],
+)
+def test_where_the_reading_goes_on_after_a_tag_of_a_paragraph(text, position, end):
+    search = assistant.markup.Searches(text)
+    assert assistant.tags.row_tag_end(text, 0, position, search) == end
+
+
+def test_the_comments_end_at_a_closing_at_the_very_start_of_the_text():
+    """A `-->` at the start of the text is the last one: the `<!--` after it stays
+    text, as in a paragraph after any other last `-->`."""
+    assert assistant.html_parts("-->") == ([], 3, 3)
+    assert assistant.html_parts("--> a <!-- b") == ([], 3, 12)
+
+
 # The engine's answer
 
 
