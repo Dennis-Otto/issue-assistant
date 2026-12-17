@@ -191,6 +191,11 @@
     "query": {}
    }
   },
+  "/agents/repos/{owner}/{repo}/automations/configuration": {
+   "get": {
+    "query": {}
+   }
+  },
   "/agents/repos/{owner}/{repo}/automations/{automation_id}": {
    "delete": {
     "query": {}
@@ -743,6 +748,19 @@
    }
   },
   "/enterprises/{enterprise}/copilot/policies/coding_agent/organizations": {
+   "delete": {
+    "query": {}
+   },
+   "post": {
+    "query": {}
+   }
+  },
+  "/enterprises/{enterprise}/copilot/policies/copilot_in_the_cloud": {
+   "put": {
+    "query": {}
+   }
+  },
+  "/enterprises/{enterprise}/copilot/policies/copilot_in_the_cloud/organizations": {
    "delete": {
     "query": {}
    },
@@ -5981,6 +5999,11 @@
     "query": {}
    }
   },
+  "/repos/{owner}/{repo}/code-scanning/agentic-autofixes": {
+   "post": {
+    "query": {}
+   }
+  },
   "/repos/{owner}/{repo}/code-scanning/ai-scan": {
    "get": {
     "query": {}
@@ -6785,6 +6808,24 @@
    },
    "put": {
     "query": {}
+   }
+  },
+  "/repos/{owner}/{repo}/dependabot/updates": {
+   "post": {
+    "query": {}
+   }
+  },
+  "/repos/{owner}/{repo}/dependabot/updates/multi-ecosystem-groups/{group_name}": {
+   "post": {
+    "query": {}
+   }
+  },
+  "/repos/{owner}/{repo}/dependabot/updates/{update_job_id}": {
+   "get": {
+    "query": {}
+   },
+   "placeholders": {
+    "update_job_id": "integer"
    }
   },
   "/repos/{owner}/{repo}/dependency-graph/compare/{basehead}": {
@@ -8350,6 +8391,48 @@
    },
    "placeholders": {
     "pull_number": "integer"
+   }
+  },
+  "/repos/{owner}/{repo}/pulls/{pull_number}/artifacts": {
+   "get": {
+    "query": {
+     "commit_oid": {
+      "type": "string"
+     },
+     "page": {
+      "type": "integer"
+     },
+     "per_page": {
+      "type": "integer"
+     }
+    }
+   },
+   "placeholders": {
+    "pull_number": "integer"
+   }
+  },
+  "/repos/{owner}/{repo}/pulls/{pull_number}/artifacts/{identifier}": {
+   "delete": {
+    "query": {}
+   },
+   "get": {
+    "query": {
+     "page": {
+      "type": "integer"
+     },
+     "per_page": {
+      "type": "integer"
+     }
+    }
+   },
+   "patch": {
+    "query": {}
+   },
+   "placeholders": {
+    "pull_number": "integer"
+   },
+   "put": {
+    "query": {}
    }
   },
   "/repos/{owner}/{repo}/pulls/{pull_number}/codespaces": {
