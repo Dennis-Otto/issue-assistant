@@ -140,6 +140,21 @@ def test_the_check_finds_broken_acceptances(config, root, text, problem):
     assert len(problems) == 1 and problem in problems[0]
 
 
+def test_the_check_names_the_unknown_keys_of_every_acceptance(config, root):
+    acceptance = '[[accept]]\ntool = "A"\nrule = "{}"\nreason = "won\'t fix"\n'
+    write_findings(
+        root,
+        acceptance.format("B")
+        + 'comment = "y"\npaths = "a"\n\n'
+        + acceptance.format("C")
+        + 'comment = "y"\nrules = "b"\n',
+    )
+    assert assistant.check_accepted_findings(config) == [
+        ".github/findings.toml: A B: unknown key paths; did you mean path?",
+        ".github/findings.toml: A C: unknown key rules; did you mean rule?",
+    ]
+
+
 def test_a_path_covers_its_file_or_folder_and_no_name_that_starts_alike():
     accepted = assistant.Acceptance(
         "CodeQL", "py/x", "used in tests", "Tests.", "tests"
