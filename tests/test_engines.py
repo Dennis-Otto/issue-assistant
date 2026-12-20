@@ -135,6 +135,9 @@ def test_an_engine_that_can_t_enforce_the_schema_is_asked_for_it(config, root, e
         task[-200:]
     )
     assert f"`{assistant.CONTEXT}/schema.json`" in task
+    # After one blank row below the task.
+    assert "\n\n\n## Your answer\n" not in task
+    assert "\n\n## Your answer\n" in task
     assert (root / assistant.CONTEXT / "prompt.md").read_text("utf-8") == task
     assert json.loads(written["schema"]) == assistant.answer_schema("follow-up", chosen)
     assert written["engine-args"] == ""
@@ -542,7 +545,7 @@ def test_root_runs_a_command_with_sudo_unless_the_job_is_root(
 
     def run(arguments, **options):
         calls.append(arguments)
-        assert options["capture_output"] and not options["check"]
+        assert options["capture_output"] and options["text"] and not options["check"]
         return subprocess.CompletedProcess(arguments, 0, "", "")
 
     monkeypatch.setattr(assistant.subprocess, "run", run)
@@ -910,5 +913,15 @@ def test_copilot_s_answer_is_its_text_as_it_is(config):
     printed = copilot_output(
         copilot_event("assistant.message", content="First."),
         copilot_event("assistant.message", content=answer),
+    )
+    assert assistant.event_answer(cli, printed) == (answer, None)
+    # Neither a subagent's message after it nor an event of another kind with a
+    # text is the answer.
+    printed = copilot_output(
+        copilot_event("assistant.message", content=answer),
+        json.dumps(
+            {"type": "assistant.message", "agentId": "x", "data": {"content": "no"}}
+        ),
+        copilot_event("user.message", content="Thanks."),
     )
     assert assistant.event_answer(cli, printed) == (answer, None)

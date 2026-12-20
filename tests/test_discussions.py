@@ -322,12 +322,22 @@ def test_a_long_discussion_shows_its_first_comments_and_says_so():
     assert {len(comment["replies"]) for comment in found["comments"]} == {20}
     text = assistant.render_discussion(found)
     assert text.endswith("\n(10 later comments not shown.)\n")
+    # Below the discussion and its comments.
+    assert text.startswith("# Discussion #5: ") and "## Comment 50 by " in text
     one_more = make_discussion(comments=[*comments[:50], comments[0]])
     found = assistant.discussion_as_rest(one_more)
     found["comments"] = found["comments"][:50]
     assert assistant.render_discussion(found).endswith(
         "\n(1 later comment not shown.)\n"
     )
+
+
+def test_an_answered_discussion_says_so():
+    answer = {"body": "In the settings.", "createdAt": at(1), "isMinimized": False}
+    found = assistant.discussion_as_rest(
+        make_discussion(answer=answer, isAnswered=True)
+    )
+    assert "\n- State: open, answered\n" in assistant.render_discussion(found)
 
 
 def assistant_config():

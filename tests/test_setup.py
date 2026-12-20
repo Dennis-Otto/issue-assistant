@@ -1327,6 +1327,15 @@ ACTIONLINT_EDITS = [
         "self-hosted-runner:\nlabels:\n- a\n",
         "self-hosted-runner:\n  labels:\n    - ubuntu-24.04-firewall\nlabels:\n- a\n",
     ),
+    # A comment of another indentation is no key, and a blank line ends no block.
+    (
+        "  # A note.\nself-hosted-runner:\n  labels: []\n",
+        "  # A note.\nself-hosted-runner:\n  labels: [ubuntu-24.04-firewall]\n",
+    ),
+    (
+        "self-hosted-runner:\n\n  labels:\n    - a\n",
+        "self-hosted-runner:\n\n  labels:\n    - ubuntu-24.04-firewall\n    - a\n",
+    ),
 ]
 
 

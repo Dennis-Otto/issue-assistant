@@ -274,7 +274,10 @@ def test_the_samples_are_the_newest_closed_issues_that_people_decided(config, gi
     assert bug.moment == assistant.moment(at(30)) + timedelta(minutes=1)
     # As it was a minute after it was opened: open, with the label of its form.
     assert bug.then["state"] == "open" and bug.then["closed_at"] is None
+    assert bug.then["state_reason"] is None
     assert bug.then["labels"] == [{"name": "bug"}]
+    # Nor was it a duplicate then.
+    assert duplicate.then["duplicate_of"] is None
     assert bug.issue["state"] == "closed"
     # The maintainer's first comment asked a question.
     assert bug.asked and not duplicate.asked
@@ -557,10 +560,18 @@ def test_github_then_shows_only_what_existed_at_the_moment(config, github):
     ]
     assert then.issue(20) == bug.then
     # Another issue, closed since, was open then; one closed before was closed.
-    github.store[19] = closed(19, 40) | {"closed_at": at(29.5)}
+    github.store[19] = closed(19, 40) | {
+        "closed_at": at(29.5),
+        "closed_by": {"login": "owner", "type": "User"},
+    }
     github.store[18] = closed(18, 40)
+    # One closed at the very moment of the replay was closed then.
+    github.store[17] = closed(17, 40) | {"closed_at": assistant.stamp(bug.moment)}
     assert then.issue(18)["state"] == "closed"
+    assert then.issue(17)["state"] == "closed"
     assert then.issue(19)["state"] == "open" and then.issue(19)["closed_at"] is None
+    assert then.issue(19)["state_reason"] is None
+    assert then.issue(19)["closed_by"] is None
     assert [comment["id"] for comment in then.comments(20)] == []
     github.comment_store[20].insert(0, make_comment(9, "reporter", "Early", 30))
     assert [comment["id"] for comment in then.comments(20)] == [9]
@@ -574,7 +585,7 @@ def test_github_then_shows_only_what_existed_at_the_moment(config, github):
     # The window of the issues and the discussions is read once for every replay.
     pages = dict(github.issue_pages)
     found = {item["number"]: item["state"] for item in then.recent_issues(100)}
-    assert found == {7: "open", 18: "closed", 19: "open", 20: "open"}
+    assert found == {7: "open", 17: "closed", 18: "closed", 19: "open", 20: "open"}
     assistant.Then(github, bug, memo).recent_issues(100)
     assert github.issue_pages["OPEN"] == pages.get("OPEN", 0) + 1
     assert github.discussion_pages == 1
@@ -1878,6 +1889,14 @@ def test_claude_runs_as_in_the_workflow_with_the_task_on_its_input(
     ]
     assert options["input"] == "The task." and options["cwd"] == root
     assert options["timeout"] == assistant.ENGINE_MINUTES * 60
+    assert options["capture_output"] and options["text"] and not options["check"]
+    # Without an effort, none is named.
+    run = FakeRun((0, claude_output(structured_output=answer), ""))
+    monkeypatch.setattr(assistant.subprocess, "run", run)
+    calm = dataclasses.replace(config, effort="")
+    assistant.local_engine(calm, tmp_path)()
+    ((command, _),) = run.calls
+    assert "--effort" not in command
 
 
 @pytest.mark.parametrize(
@@ -1907,6 +1926,8 @@ def test_claude_runs_as_in_the_workflow_with_the_task_on_its_input(
         ((0, claude_output(result="Done."), ""), "Claude failed: Done.", "engine"),
         ((1, "", "command not found"), "Claude failed: command not found", "engine"),
         ((1, "[]", ""), "Claude failed: no answer", "engine"),
+        # The end of a long message, where it says what failed.
+        ((1, "", "x" * 400), "Claude failed: " + "x" * 300, "engine"),
         (
             subprocess.TimeoutExpired("claude", 900),
             "Claude gave no answer within 15 minutes.",
@@ -1991,6 +2012,8 @@ def test_gemini_runs_logged_in_as_you_with_the_settings_that_keep_it_to_reading(
         cli, run_of_task
     )
     assert options["cwd"] == root
+    assert options["timeout"] == assistant.ENGINE_MINUTES * 60
+    assert options["capture_output"] and options["text"] and not options["check"]
 
 
 def test_copilot_takes_no_settings_file(monkeypatch, tmp_path, config, context):
@@ -2388,6 +2411,24 @@ def test_evaluate_reads_each_rendering_once(root, config, github, capsys):
     out = capsys.readouterr().out
     assert "::notice::Renderings of GitHub: 7 read; requests: 2," in out
     assert ": 1 read, 6 held from an earlier replay; requests: 1," in out
+
+
+def test_the_first_read_holds_what_each_replay_reads_but_no_digest(
+    root, config, github
+):
+    """An issue and a discussion that only the newer samples saw are read first
+    too; the issue of the digest, which no replay reads, is not."""
+    github.store[8] = make_issue(8, days_ago=15, labels=("bug",))
+    github.store[9] = make_issue(
+        9, days_ago=40, labels=(), author="bot", body=assistant.render_marker("digest")
+    )
+    github.discussion_store = [make_discussion(6, days_ago=15)]
+    samples, _ = assistant.choose_samples(github, config, 3)
+    engine = FakeEngine(root, {22: make_answer(), 21: make_answer(), 20: make_answer()})
+    assistant.replay(github, config, samples, engine, assistant.READING_RENDERED)
+    asked = aliases_asked(github.rendering)
+    assert asked[:2] == [["i22", "i21", "i20"], ["i8", "i7", "d6"]]
+    assert "i9" not in sum(asked, [])
 
 
 def test_evaluate_leaves_the_renderings_to_the_replays_when_a_source_fails(
