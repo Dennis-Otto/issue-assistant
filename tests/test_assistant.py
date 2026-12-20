@@ -4918,6 +4918,20 @@ def test_the_words_of_the_box_are_read_as_whole_words_of_the_page():
     assert assistant.Runs(("🤖", "")).letters == []
 
 
+def test_a_run_goes_on_over_the_hidden_parts_and_the_typed_ones_of_the_rows_before():
+    name = ("Automated analysis",)
+    # A row with only the `]` of a link takes out its destination as well.
+    assert rows_read(name, "[Auto\n](x)mated analysis") == [False, True]
+    # A note that the page may show as typed goes on into a row without one.
+    assert rows_read(name, "[^Automated]\nanalysis") == [False, True]
+    # The tail keeps all whole pieces with fewer letters than the words, not only
+    # the last.
+    assert rows_read(name, "xxxxxxxxxxxxxxxxxxxx Auto mated\nanalysis") == [False, True]
+    # Words without a letter are never written in a row.
+    runs = assistant.Runs(("?!",))
+    assert not runs.read("?!") and not runs.read("") and not runs.read(" ")
+
+
 # The settings of a short name of the field, or a short word of its box, and a text
 # of an author who did not opt out, whose letters hold that name only inside longer
 # words or over the end of a word.
@@ -5341,6 +5355,114 @@ def test_the_converter_records_the_boxes_and_blocks_of_the_page():
     assert page_record(
         f"<ul><li>text {BOX_HTML}</li><li><p>x</p>{BOX_HTML}</li></ul>"
     ) == [("block", "p", None, "x")]
+
+
+def element(tag, *children, **attributes):
+    """An ended element of GitHub's HTML with its children, as the converter's tree
+    holds it; `class_` stands for the attribute `class`."""
+    if "class_" in attributes:
+        attributes["class"] = attributes.pop("class_")
+    found = assistant.HtmlElement(tag, attributes, ended=True)
+    found.children.extend(children)
+    return found
+
+
+@pytest.mark.parametrize(
+    ("shown", "hidden"),
+    [
+        # A back link of a footnote, by its attribute or by its class alone.
+        (element("a"), element("a", **{"data-footnote-backref": ""})),
+        (element("a", class_="x"), element("a", class_="x data-footnote-backref")),
+        # What only a screen reader reads.
+        (element("span", class_="only"), element("span", class_="sr-only")),
+        # A chip of a color is a `span` of exactly these classes.
+        (
+            element("div", class_=" ".join(assistant.converter.CHIP)),
+            element("span", class_=" ".join(assistant.converter.CHIP)),
+        ),
+        (
+            element("span", class_=" ".join(assistant.converter.CHIP) + " x"),
+            element("span", class_=" ".join(sorted(assistant.converter.CHIP))),
+        ),
+        # The title of an alert.
+        (
+            element("p", class_="markdown-alert"),
+            element("p", class_="markdown-alert-title"),
+        ),
+        # The mark of a footnote is a `sup` with GitHub's link to it.
+        (element("b", element("a", **{"data-footnote-ref": ""})), None),
+        (element("sup", element("a"), "1"), None),
+        (None, element("sup", "x", element("a", **{"data-footnote-ref": ""}))),
+    ],
+)
+def test_the_page_shows_no_words_of_footnote_marks_back_links_chips_and_titles(
+    shown, hidden
+):
+    """Each part that GitHub writes besides the words of the text gives none, each
+    told by itself; an element like it gives its words."""
+    if shown is not None:
+        assert not assistant.page.no_words(shown)
+        assert not assistant.page.footnote_mark(shown)
+    if hidden is not None:
+        assert assistant.page.no_words(hidden)
+
+
+def test_the_box_of_a_list_item_is_its_first_content_or_that_of_its_paragraph():
+    box = assistant.tree_of(BOX_HTML).children[0]
+    first_box = assistant.page.first_box
+    assert first_box(element("li", " ", box)) is box
+    assert first_box(element("li", element("p", " ", box))) is box
+    # Not that of a paragraph in a paragraph, nor of another element.
+    assert first_box(element("li", element("p", element("p", box)))) is None
+    assert first_box(element("li", element("span", box))) is None
+
+
+def test_the_converter_enters_known_elements_up_to_its_depth():
+    not_entered = assistant.page.not_entered
+    deepest = assistant.converter.DEEPEST
+    assert not not_entered(element("div"), deepest)
+    assert not_entered(element("div"), deepest + 1)
+
+
+def test_the_words_of_an_element_that_the_converter_doesn_t_enter_keep_their_gaps():
+    """An inline element joins its words with those around it, a block stands apart,
+    and a part that shows no words leaves out only itself."""
+    shown_words = assistant.page.shown_words
+    assert shown_words(element("b", "x")) == ["", "x", ""]
+    assert shown_words(element("div", "x")) == [" ", "x", " "]
+    assert shown_words(
+        element("div", element("span", "!", class_="sr-only"), "after")
+    ) == [" ", "after", " "]
+
+
+@pytest.mark.parametrize(
+    ("html", "record"),
+    [
+        # An inline element joins its words with those around it.
+        ("<p>a<b>x</b>y</p>", [("block", "p", None, "axy")]),
+        # An input of another type is no box: the converter doesn't know it.
+        ('<input type="radio">', [("block", "input", None, "")]),
+        # A text after a block is none of its words.
+        ("<p>a</p>b", [("block", "p", None, "a")]),
+        # A list in a paragraph has words of its own, and those after it are the
+        # paragraph's again.
+        ("<p>a<ul><li>x</li></ul>b</p>", [("block", "p", None, "a\0b")]),
+        # A block in a nested box stands apart in the words of that box.
+        (
+            f"<ul><li>{BOX_HTML} one<ul><li>{BOX_HTML} two<div>x</div>y</li></ul>"
+            "</li></ul>",
+            [("box", "li", True, "one"), ("box", "li", True, "two\0x\0y")],
+        ),
+        # A paragraph after a nested box is still inside the box around it.
+        (
+            f"<ul><li>{BOX_HTML} one<ul><li>{BOX_HTML} two</li></ul><p>after</p>"
+            "</li></ul>",
+            [("box", "li", True, "one\0after"), ("box", "li", True, "two")],
+        ),
+    ],
+)
+def test_the_record_of_the_page_gives_each_word_to_its_box_or_block(html, record):
+    assert page_record(html) == record
 
 
 def test_the_words_inside_an_element_that_the_converter_doesn_t_enter_count():

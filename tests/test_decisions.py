@@ -546,6 +546,39 @@ def test_a_text_without_a_rendering_counts_as_no_words_for_the_language(config, 
     assert assistant.issue_language(issue, comments, reader(CLEANED), github) == "en"
 
 
+def test_on_rendered_only_the_shown_comments_of_the_reporter_choose_the_language(
+    config,
+):
+    """Neither the comment of someone else nor one of the reporter's that GitHub
+    shows collapsed counts, however much it says."""
+    issue = make_issue(body="")
+    comments = [
+        make_comment(2, "someone", (ENGLISH + " ") * 3, 0.6),
+        make_comment(3, "reporter", GERMAN, 0.5),
+        make_comment(
+            4, "reporter", (ENGLISH + " ") * 3, 0.4, minimized={"reason": "spam"}
+        ),
+    ]
+    github = FakeGitHub(config, issue)
+    github.comment_store[12] = comments
+    assert assistant.issue_language(issue, comments, reader(), github) == "de"
+
+
+def test_the_notice_of_the_language_counts_each_text_left_out(config, capsys):
+    issue = make_issue(body=GERMAN + TOO_LARGE)
+    comments = [
+        make_comment(2, "reporter", GERMAN + TOO_LARGE, 0.5),
+        make_comment(3, "reporter", GERMAN + TOO_LARGE, 0.4),
+    ]
+    github = FakeGitHub(config, issue)
+    github.comment_store[12] = comments
+    assert assistant.issue_language(issue, comments, reader(), github) == "en"
+    assert (
+        "::notice::The language of #12 reads 3 texts without GitHub's rendering as "
+        f"no words: {assistant.ESTIMATED_TOO_LARGE}: 3.\n"
+    ) in capsys.readouterr().out
+
+
 def test_a_recorded_language_reads_no_rendering(config):
     issue = make_issue(body=GERMAN)
     analysis = make_comment(
