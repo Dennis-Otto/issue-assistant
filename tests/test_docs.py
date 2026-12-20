@@ -901,6 +901,7 @@ USERS = {
     "paperless-unified-search",
     "paperless-sync",
     "repo-pager",
+    "promptline",
     "repo-blueprint",
     "dennis-otto.github.io",
 }
