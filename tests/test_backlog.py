@@ -165,6 +165,13 @@ def test_the_call_leaves_out_an_issue_that_changed_since_it_was_chosen(config):
     assert github.writes_made() == []
 
 
+def test_the_call_refuses_a_closed_pull_request(config):
+    github = repository(config)
+    github.store[4]["state"] = "closed"
+    with pytest.raises(assistant.AssistantError, match="#4 is a pull request"):
+        backlog(github, config, number=4)
+
+
 @pytest.mark.parametrize(
     ("number", "inputs", "says"),
     [
