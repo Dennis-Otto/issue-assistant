@@ -416,6 +416,24 @@ def test_the_language_follows_the_rendering_when_a_fix_is_merged_and_released(
     assert chosen == ["de", "de"]
 
 
+def test_a_sweep_reads_only_the_descriptions_that_name_an_open_issue_of_its_own(config):
+    """Not that of a pull request into another branch, nor of one that names only a
+    closed issue or an issue of another repository."""
+    github = FakeGitHub(
+        config, make_issue(labels=("bug",)), make_issue(number=13, state="closed")
+    )
+    github.pull_store = [
+        make_pull(40),
+        make_pull(41, base="dev"),
+        make_pull(42, fixes=(13,)),
+        make_pull(43, fixes=("other/repo#12",)),
+    ]
+    assistant.mark_fixed(github, NOW, reader=reader())
+    read = github.rendering.requests[0]["query"]
+    assert "p40:" in read
+    assert not any(f"p{number}:" in read for number in (41, 42, 43))
+
+
 DENIALS = [name for name, text in TEXTS.items() if "denies" in text["rendered"]]
 
 
@@ -497,6 +515,17 @@ def test_a_description_without_a_rendering_labels_nothing_and_says_so(config, ca
     )
     assert assistant.mark_fixed(github, NOW, reader=reader()) == [notice]
     assert f"::notice::{notice}\n" in capsys.readouterr().out
+    assert github.writes == []
+
+
+def test_each_issue_of_a_description_without_a_rendering_says_so(config):
+    github = FakeGitHub(
+        config, make_issue(labels=("bug",)), make_issue(number=13, labels=("bug",))
+    )
+    github.pull_store = [make_pull(fixes=(12, 13))]
+    github.rendering.failing = lambda aliases, request: SHAPES_FAILED
+    done = assistant.mark_fixed(github, NOW, reader=reader())
+    assert [line.split(":")[0] for line in done] == ["#12", "#13"]
     assert github.writes == []
 
 

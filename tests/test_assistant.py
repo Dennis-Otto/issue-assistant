@@ -3074,6 +3074,14 @@ def test_every_language_of_the_catalogs_is_guessed_from_its_sample(code):
     assert assistant.detect_language(catalog["sample"]) == code
 
 
+def test_the_chinese_characters_count_for_japanese_beside_kana_or_else_for_chinese():
+    letters = assistant.languages.own_letters
+    # A tenth as much kana as Chinese characters makes them Japanese.
+    assert (letters("ひらがな漢字")["ja"], letters("ひらがな漢字")["zh"]) == (6, 0)
+    text = "漢" * 11 + "か"
+    assert (letters(text)["ja"], letters(text)["zh"]) == (1, 11)
+
+
 def test_the_language_of_the_last_analysis_wins():
     comments = [
         make_comment(1, "bot", assistant.render_marker("analysis", lang="de"), 2),
@@ -3371,11 +3379,59 @@ def test_only_the_assistant_s_marked_comments_are_its_own_in_the_context():
     assert assistant.describe_author(other, "reporter") == "@github-actions[bot]"
 
 
+def test_the_json_of_an_answer_runs_from_its_first_brace_to_its_last():
+    assert assistant.answer_json('Here: {"a": {"b": 1}}.') == {"a": {"b": 1}}
+
+
+def test_a_made_up_key_of_40_characters_shows_whole():
+    key = "X-" * 20
+    assert assistant.key_path("answer", key) == f'answer["{key}"]'
+
+
+def test_a_long_token_with_a_plus_or_an_equals_sign_mixes_like_a_key():
+    token = "Abcdefghijklmnopqrstuvwxyz0123456789abcd"
+    assert not assistant.mixes_like_a_key(token)
+    assert assistant.mixes_like_a_key(token[:-1] + "+")
+    assert assistant.mixes_like_a_key(token[:-1] + "=")
+
+
+@pytest.mark.parametrize(
+    ("token", "noise"),
+    [
+        # One change of case in five pairs of letters, and at most 3.5 letters in a
+        # run of lower case on average.
+        ("aaaAAA", True),
+        ("aaaaaaAa", True),
+        ("aaaAAAA", False),
+        ("aaaaAA", False),
+        ("aaaaaA", False),
+    ],
+)
+def test_a_token_reads_like_noise_up_to_the_bounds_of_a_random_key(token, noise):
+    assert assistant.reads_like_noise(token) is noise
+
+
+def test_a_string_of_toml_escapes_each_control_character():
+    assert assistant.toml_string("a\nb\tc\rd\x01") == '"a\\nb\\tc\\rd\\u0001"'
+
+
+def test_an_excerpt_cuts_only_a_longer_text_and_ends_at_a_word():
+    assert assistant.excerpt("abcde", 5) == "abcde"
+    assert assistant.excerpt("abc defgh", 5) == "abc…"
+
+
+def test_the_few_form_leaves_out_12_to_14_of_each_hundred():
+    assert assistant.plural_form(22, "ru") == "few"
+    assert assistant.plural_form(112, "ru") == "other"
+
+
 def test_bots_and_maintainers_are_recognized():
     assert assistant.is_bot(BOT_USER)
     assert assistant.is_bot({"login": "renovate[bot]"})
     assert not assistant.is_bot({"login": "reporter", "type": "User"})
     assert not assistant.is_bot(None)
+    # GitHub's type alone, as it spells it, makes a bot.
+    assert assistant.is_bot({"login": "helper", "type": "Bot"})
     assert assistant.is_maintainer({"author_association": "OWNER"})
     assert assistant.is_maintainer({"author_association": "COLLABORATOR"})
     assert not assistant.is_maintainer({"author_association": "CONTRIBUTOR"})
@@ -9482,6 +9538,7 @@ HIDDEN_TITLES = [
 # destination, which the engine reads as before.
 SHOWN_TITLES = [
     f'`[a]({URL} "Xyzzy")`',
+    f'\n`[a]({URL} "Xyzzy")`',
     f'[a `b]({URL} "Xyzzy` y")',
     f'\\[a]({URL} "Xyzzy")',
     f'[a]({URL} b "Xyzzy")',
@@ -10724,6 +10781,20 @@ def test_what_github_shows_around_instructions_declarations_and_cdata(text, show
     """Where GitHub ends an instruction, a declaration or a section of CDATA, and
     what the HTML that follows it holds, as `gh api markdown` shows each text."""
     assert assistant.shown_html(text) == shown
+
+
+def test_a_tag_after_a_lone_angle_bracket_shows_its_text():
+    """GitHub shows the `<` as text and reads the tag after it, whose `>` the text
+    after it shows, as `gh api markdown` shows it."""
+    assert assistant.shown_html('<<b c="">t>') == ("<t>", False)
+
+
+def test_an_address_after_an_ampersand_is_shown_as_its_link():
+    """A `&` may write the address of an attachment in a tag, so its paragraph is
+    read: GitHub links the address after it, as `gh api markdown` shows it."""
+    assert assistant.shown_links("&https://example.com/a") == [
+        ("https://example.com/a", True)
+    ]
 
 
 @pytest.mark.parametrize(
@@ -16189,6 +16260,24 @@ def test_a_later_fix_of_a_reopened_issue_is_announced(config):
     ]
 
 
+def test_a_sweep_marks_each_open_issue_after_those_that_a_fix_leaves_alone(config):
+    """An issue of another repository, a closed one, one that the words deny and one
+    that an earlier pull request marks leave the next issue of the same description
+    to be marked."""
+    github = merged(config, make_pull(fixes=("other/repo#5", 13, 12)), labels=("bug",))
+    github.store[13] = make_issue(13, labels=("bug",), state="closed")
+    github.store[14] = make_issue(14, labels=("bug",))
+    github.store[15] = make_issue(15, labels=("bug",))
+    github.pull_store.append(
+        make_pull(41, (12, 15, 14), body="Fixes #12, #14\n\nThis does not fix #15.")
+    )
+    assert assistant.mark_fixed(github, NOW) == [
+        "#12: fixed by #40; closes with the next release.",
+        "#15: #41 names it after words against the fix; it stays open.",
+        "#14: fixed by #41; closes with the next release.",
+    ]
+
+
 @pytest.mark.parametrize(
     "case", ["other fix unreleased", "pre-release", "draft", "no merge commit"]
 )
@@ -16706,6 +16795,43 @@ def test_a_later_fix_of_a_reopened_issue_is_awaited_alone(config):
     assert assistant.close_released(github) == ["#12: closed, released in v1.10.0."]
     (comment,) = github.posted(12)
     assert "with the fix from #41. @reporter" in comment
+
+
+@pytest.mark.parametrize(
+    ("merged", "published", "comment", "reopened"),
+    [(6, 5, 5, 5), (5, 4.9, 5, 4)],
+    ids=["closed at the reopening", "merged at the closing"],
+)
+def test_a_fix_up_to_the_release_that_closed_the_reopened_issue_isn_t_awaited(
+    config, merged, published, comment, reopened
+):
+    """The release that closed the issue counts as spent also at the very moment of
+    the reopening, and so does a fix merged at the moment of its comment."""
+    history = release_history(published, 0.5)
+    github = released(config, pulls=[make_pull(days_ago=merged)], releases=history[:1])
+    github.contained = {(f"{40:040x}", "v1.9.0")}
+    closing = assistant.render_released("reporter", history[0], [40], "en")
+    github.comment_store[12] = [make_comment(5, "bot", closing, comment)]
+    github.event_store[12].insert(
+        0,
+        {
+            "event": "reopened",
+            "actor": {"login": "reporter"},
+            "created_at": at(reopened),
+        },
+    )
+    assert assistant.close_released(github) == []
+
+
+def test_a_release_comment_without_a_reopening_spends_no_fix(config):
+    """Only a reopening makes the release before it spent: GitHub stopped this
+    closing after its comment, and the issue waits for the same fix."""
+    history = release_history(5, 0.5)
+    github = released(config, pulls=[make_pull(days_ago=6)], releases=history)
+    github.contained = {(f"{40:040x}", "v1.9.0"), (f"{40:040x}", "v1.10.0")}
+    closing = assistant.render_released("reporter", history[0], [40], "en")
+    github.comment_store[12] = [make_comment(5, "bot", closing, 5)]
+    assert assistant.close_released(github) == ["#12: closed, released in v1.9.0."]
 
 
 @pytest.mark.parametrize("closing", [None, 0.1], ids=["closed at the merge", "stopped"])
@@ -17268,6 +17394,24 @@ def test_a_read_that_github_failed_runs_again_after_2_4_and_8_seconds(
     with pytest.raises(assistant.GitHubError, match="HTTP 502"):
         assistant.GitHub(REPOSITORY).graphql("query { viewer { login } }", {})
     assert len(commands) == 4 and waits == [2, 4, 8]
+
+
+def test_the_error_of_gh_reads_its_command_its_pages_and_its_kind():
+    """The message names the command, also without one; the errors of a paginated
+    answer come from each of its pages; a server error and an abuse detection
+    run again, a primary rate limit of the hour doesn't."""
+    error = assistant.GitHubError.of(["gh"], "", "gh: failed\n")
+    assert str(error) == "gh : gh: failed"
+    pages = json.dumps([{"errors": [{"type": "NOT_FOUND"}]}])
+    assert assistant.GitHubError.of(["api", "graphql"], pages, "").missing()
+    assert assistant.GitHubError("gh api: x", status=500).transient()
+    abuse = assistant.GitHubError(
+        "gh api: You have triggered an abuse detection mechanism", status=403
+    )
+    assert abuse.rate_limited()
+    hourly = assistant.GitHubError("gh api: API rate limit exceeded", status=429)
+    assert not hourly.rate_limited()
+    assert assistant.GitHubError("gh api: slow down", status=429).rate_limited()
 
 
 @pytest.mark.parametrize(

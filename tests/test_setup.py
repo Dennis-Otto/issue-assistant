@@ -2296,6 +2296,24 @@ def test_the_periods_of_the_lifecycle_are_checked(config):
     assert assistant.check_lifecycle(dataclasses.replace(config, lifecycle=fine)) == []
 
 
+def test_the_periods_of_the_lifecycle_may_take_their_bounds():
+    """Each period may be its least and MAX_DAYS; a lock after one day is too early
+    for a reopen window of two."""
+    assert (
+        assistant.lifecycle_problems(
+            assistant.Lifecycle(reopen_after_release_days=1, close_after_days=3650)
+        )
+        == []
+    )
+    assert assistant.lifecycle_problems(
+        assistant.Lifecycle(reopen_after_release_days=2, lock_closed_after_days=1)
+    ) == [
+        f"{LIFECYCLE_WHERE} lock_closed_after_days must be 0 or at least "
+        "reopen_after_release_days, so that a reporter can still say that a release "
+        "didn't fix their issue"
+    ]
+
+
 def test_the_lifecycle_labels_name_the_configured_days_or_none(config):
     lifecycle = assistant.Lifecycle(remind_after_days=20, close_after_days=40)
     labels = tuple(
