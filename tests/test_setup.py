@@ -152,6 +152,14 @@ LABEL = (
                 f"{LABELS}: each label must be a table, [[label]], with its keys below it"
             ],
         ),
+        # One table [label] without keys: no list of labels.
+        (
+            LABELS,
+            "[label]\n",
+            [
+                f"{LABELS}: each label must be a table, [[label]], with its keys below it"
+            ],
+        ),
         (
             LABELS,
             '[[label]]\nname = "kind/bug"\n\n[[label]]\nname = 5\ncolor = "d73a4a"\n'
@@ -1050,6 +1058,30 @@ def test_install_writes_no_notice_outside_the_repository_or_for_an_unknown_engin
     assert assistant.add_notices(root) == []
 
 
+def test_a_notice_goes_into_each_file_after_one_outside_and_into_a_new_folder(
+    tmp_path,
+):
+    """A file outside the repository leaves the next ones to their notices; a file
+    that names only the vendor gets one, as it doesn't name the AI."""
+    root = tmp_path / "project"
+    assistant.install(root, REF, "v1.0.0")
+    settings = root / assistant.SETTINGS / "config.toml"
+    settings.write_text(
+        settings.read_text("utf-8").replace(
+            'files = ["SUPPORT.md"]',
+            'files = ["../SUPPORT.md", "docs/help/issues.md", "VENDOR.md"]',
+        ),
+        encoding="utf-8",
+    )
+    (root / "VENDOR.md").write_text("# Help\n\nAnthropic\n", encoding="utf-8")
+    assert assistant.add_notices(root) == [
+        "kept ../SUPPORT.md, which is outside the repository",
+        "added what happens with an issue to docs/help/issues.md; adapt it",
+        "added what happens with an issue to VENDOR.md; adapt it",
+    ]
+    assert "Claude" in (root / "docs/help/issues.md").read_text("utf-8")
+
+
 def test_install_writes_no_notice_with_periods_that_the_sweep_cannot_keep(tmp_path):
     root = tmp_path / "project"
     assistant.install(root, REF, "v1.0.0")
@@ -1635,6 +1667,40 @@ def test_label_problems_are_found(config):
     assert ".github/labels.toml: at least one label needs the group type" in (
         assistant.check_labels(without_kinds)
     )
+
+
+def test_the_labels_may_take_the_bounds_of_their_names_and_descriptions(config):
+    """A name of 1 to 50 characters and a description of 1 to 100; a topic may have
+    form_options."""
+    Label = assistant.Label
+    fine = (
+        Label("x", "c5def5", "y", "topic", form_options=("X",)),
+        Label("n" * 50, "c5def5", "d" * 100, "topic"),
+    )
+    labels = dataclasses.replace(config, labels=(*config.labels, *fine))
+    assert assistant.check_labels(labels) == []
+    broken = (
+        Label("Docs", "c5def5", "Docs", "area"),
+        Label("docs", "c5def5", "Docs", "area"),
+        Label("empty", "c5def5", "", "topic"),
+        Label("long", "c5def5", "d" * 101, "topic"),
+    )
+    labels = dataclasses.replace(config, labels=(*config.labels, *broken))
+    assert assistant.check_labels(labels) == [
+        f"{LABELS}: the labels Docs, docs differ only in case, which GitHub ignores",
+        f"{LABELS}: empty needs a description of 1 to 100 characters",
+        f"{LABELS}: long needs a description of 1 to 100 characters",
+    ]
+
+
+def test_the_catalogs_are_read_with_each_of_their_parts():
+    """Each language's name of an address, its form of a date, its months and its
+    stopwords."""
+    folder = assistant.languages.TOOL / "locales"
+    assert assistant.languages.load_locales(folder) == assistant.LOCALES
+    german = assistant.LOCALES["de"]
+    assert german.address and german.date and german.stopwords
+    assert len(german.months) == 12
 
 
 def test_owners_issue_types_and_priorities_are_checked(config):
@@ -2294,6 +2360,24 @@ def test_the_periods_of_the_lifecycle_are_checked(config):
     ]
     fine = assistant.Lifecycle(lock_closed_after_days=30)
     assert assistant.check_lifecycle(dataclasses.replace(config, lifecycle=fine)) == []
+
+
+def test_the_periods_of_the_lifecycle_may_take_their_bounds():
+    """Each period may be its least and MAX_DAYS; a lock after one day is too early
+    for a reopen window of two."""
+    assert (
+        assistant.lifecycle_problems(
+            assistant.Lifecycle(reopen_after_release_days=1, close_after_days=3650)
+        )
+        == []
+    )
+    assert assistant.lifecycle_problems(
+        assistant.Lifecycle(reopen_after_release_days=2, lock_closed_after_days=1)
+    ) == [
+        f"{LIFECYCLE_WHERE} lock_closed_after_days must be 0 or at least "
+        "reopen_after_release_days, so that a reporter can still say that a release "
+        "didn't fix their issue"
+    ]
 
 
 def test_the_lifecycle_labels_name_the_configured_days_or_none(config):

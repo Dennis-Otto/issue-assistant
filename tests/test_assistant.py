@@ -3074,6 +3074,14 @@ def test_every_language_of_the_catalogs_is_guessed_from_its_sample(code):
     assert assistant.detect_language(catalog["sample"]) == code
 
 
+def test_the_chinese_characters_count_for_japanese_beside_kana_or_else_for_chinese():
+    letters = assistant.languages.own_letters
+    # A tenth as much kana as Chinese characters makes them Japanese.
+    assert (letters("ひらがな漢字")["ja"], letters("ひらがな漢字")["zh"]) == (6, 0)
+    text = "漢" * 11 + "か"
+    assert (letters(text)["ja"], letters(text)["zh"]) == (1, 11)
+
+
 def test_the_language_of_the_last_analysis_wins():
     comments = [
         make_comment(1, "bot", assistant.render_marker("analysis", lang="de"), 2),
@@ -3371,11 +3379,59 @@ def test_only_the_assistant_s_marked_comments_are_its_own_in_the_context():
     assert assistant.describe_author(other, "reporter") == "@github-actions[bot]"
 
 
+def test_the_json_of_an_answer_runs_from_its_first_brace_to_its_last():
+    assert assistant.answer_json('Here: {"a": {"b": 1}}.') == {"a": {"b": 1}}
+
+
+def test_a_made_up_key_of_40_characters_shows_whole():
+    key = "X-" * 20
+    assert assistant.key_path("answer", key) == f'answer["{key}"]'
+
+
+def test_a_long_token_with_a_plus_or_an_equals_sign_mixes_like_a_key():
+    token = "Abcdefghijklmnopqrstuvwxyz0123456789abcd"
+    assert not assistant.mixes_like_a_key(token)
+    assert assistant.mixes_like_a_key(token[:-1] + "+")
+    assert assistant.mixes_like_a_key(token[:-1] + "=")
+
+
+@pytest.mark.parametrize(
+    ("token", "noise"),
+    [
+        # One change of case in five pairs of letters, and at most 3.5 letters in a
+        # run of lower case on average.
+        ("aaaAAA", True),
+        ("aaaaaaAa", True),
+        ("aaaAAAA", False),
+        ("aaaaAA", False),
+        ("aaaaaA", False),
+    ],
+)
+def test_a_token_reads_like_noise_up_to_the_bounds_of_a_random_key(token, noise):
+    assert assistant.reads_like_noise(token) is noise
+
+
+def test_a_string_of_toml_escapes_each_control_character():
+    assert assistant.toml_string("a\nb\tc\rd\x01") == '"a\\nb\\tc\\rd\\u0001"'
+
+
+def test_an_excerpt_cuts_only_a_longer_text_and_ends_at_a_word():
+    assert assistant.excerpt("abcde", 5) == "abcde"
+    assert assistant.excerpt("abc defgh", 5) == "abc…"
+
+
+def test_the_few_form_leaves_out_12_to_14_of_each_hundred():
+    assert assistant.plural_form(22, "ru") == "few"
+    assert assistant.plural_form(112, "ru") == "other"
+
+
 def test_bots_and_maintainers_are_recognized():
     assert assistant.is_bot(BOT_USER)
     assert assistant.is_bot({"login": "renovate[bot]"})
     assert not assistant.is_bot({"login": "reporter", "type": "User"})
     assert not assistant.is_bot(None)
+    # GitHub's type alone, as it spells it, makes a bot.
+    assert assistant.is_bot({"login": "helper", "type": "Bot"})
     assert assistant.is_maintainer({"author_association": "OWNER"})
     assert assistant.is_maintainer({"author_association": "COLLABORATOR"})
     assert not assistant.is_maintainer({"author_association": "CONTRIBUTOR"})
@@ -4158,8 +4214,12 @@ def test_a_command_is_the_first_line_of_a_maintainer_s_or_the_reporter_s_comment
     comment = make_comment(5, author, body, 0, association)
     given = assistant.command_of(make_issue(), comment)
     assert (None if given is None else (given.name, given.argument)) == expected
-    # The assistant's own comments are never commands.
+    # The assistant's own comments are never commands, nor those of another bot
+    # that GitHub counts among the maintainers.
     assert assistant.command_of(make_issue(), make_comment(6, "bot", body, 0)) is None
+    helper = make_comment(7, "helper", body, 0, "MEMBER")
+    helper["user"]["type"] = "Bot"
+    assert assistant.command_of(make_issue(), helper) is None
 
 
 @pytest.mark.parametrize(
@@ -6082,6 +6142,9 @@ def test_a_maintainer_reply_judges_no_command(config):
     assert not assistant.judges(issue, typed, "maintainer-reply")
     found = assistant.judged_comment(issue, [question, typed], "maintainer-reply", None)
     assert found is question
+    # A maintainer's comment on their own issue is the reporter's.
+    own = make_issue(author="maintainer", association="OWNER")
+    assert not assistant.judges(own, question, "maintainer-reply")
 
 
 # Limits of the AI runs
@@ -9482,6 +9545,7 @@ HIDDEN_TITLES = [
 # destination, which the engine reads as before.
 SHOWN_TITLES = [
     f'`[a]({URL} "Xyzzy")`',
+    f'\n`[a]({URL} "Xyzzy")`',
     f'[a `b]({URL} "Xyzzy` y")',
     f'\\[a]({URL} "Xyzzy")',
     f'[a]({URL} b "Xyzzy")',
@@ -10726,6 +10790,20 @@ def test_what_github_shows_around_instructions_declarations_and_cdata(text, show
     assert assistant.shown_html(text) == shown
 
 
+def test_a_tag_after_a_lone_angle_bracket_shows_its_text():
+    """GitHub shows the `<` as text and reads the tag after it, whose `>` the text
+    after it shows, as `gh api markdown` shows it."""
+    assert assistant.shown_html('<<b c="">t>') == ("<t>", False)
+
+
+def test_an_address_after_an_ampersand_is_shown_as_its_link():
+    """A `&` may write the address of an attachment in a tag, so its paragraph is
+    read: GitHub links the address after it, as `gh api markdown` shows it."""
+    assert assistant.shown_links("&https://example.com/a") == [
+        ("https://example.com/a", True)
+    ]
+
+
 @pytest.mark.parametrize(
     ("text", "shown"),
     [
@@ -11645,6 +11723,13 @@ def test_only_ten_named_numbers_are_looked_up(config):
         f"issues/{number}" for number in range(13, 23)
     ]
     assert "#22 `#23`" in body and f"`#0` `#{2**31}` #13" in body
+
+
+def test_the_numbers_from_1_to_the_largest_of_github_are_looked_up(config):
+    largest = 2**31 - 1
+    github = FakeGitHub(config, make_issue(1), make_issue(largest))
+    texts = [f"#0 #1 #12 #{largest} #{largest + 1}"]
+    assert assistant.named_numbers(github, 12, texts, ()) == {1, largest}
 
 
 def test_code_stays_as_it_is(config):
@@ -12752,6 +12837,69 @@ def test_a_run_again_assigns_the_owners_unless_someone_changed_the_assignees(
 
 
 @pytest.mark.parametrize(
+    ("kind", "days_ago", "assigns"),
+    [
+        # Someone assigned anyone after the comment, or at its moment.
+        ("assigned", 0.5, False),
+        ("unassigned", 1, False),
+        # A label changes nothing of the assignees.
+        ("labeled", 0.5, True),
+    ],
+)
+def test_a_run_again_assigns_the_owners_after_no_change_of_the_assignees(
+    config, kind, days_ago, assigns
+):
+    config = routed(config)
+    github = routed_github(config, make_issue())
+    github.comment_store[12] = [analysis(days_ago=1)]
+    github.event_store[12] = [
+        {
+            "event": kind,
+            "assignee": {"login": "bob"},
+            "label": {"name": "docs"},
+            "actor": {"login": "owner", "type": "User"},
+            "created_at": at(days_ago),
+        }
+    ]
+    answer = json.dumps(prioritized())
+    assistant.apply_answer(github, "triage", 12, answer, config, "abc")
+    assert github.store[12].get("assignees", []) == (
+        [{"login": "alice"}] if assigns else []
+    )
+
+
+def test_a_follow_up_run_again_assigns_nobody(config):
+    """Only the analysis assigns the owners, also when GitHub stopped its run."""
+    config = routed(config)
+    github = routed_github(config, make_issue())
+    github.comment_store[12] = [
+        analysis(questions=1, days_ago=3),
+        make_comment(2, "reporter", "Every card is empty.", 2),
+        follow_up(3, days_ago=1),
+    ]
+    answer = make_follow_up(
+        areas=["area: cards"], priority="none", priority_rationale="Unclear."
+    )
+    assistant.apply_answer(github, "follow-up", 12, json.dumps(answer), config, "abc")
+    assert not github.store[12].get("assignees")
+
+
+def test_a_comment_of_the_reporter_at_the_moment_of_the_question_answers_nothing(
+    config,
+):
+    """A run again adds needs-info after a question that the reporter answered only
+    later; their comment at the moment of the question is none."""
+    github = FakeGitHub(config, make_issue())
+    github.comment_store[12] = [
+        analysis(questions=1, days_ago=1),
+        make_comment(2, "reporter", "Every card is empty.", 1),
+    ]
+    answer = json.dumps(make_answer())
+    assistant.apply_answer(github, "triage", 12, answer, config, "abc")
+    assert "needs-info" in github.labels_of(12)
+
+
+@pytest.mark.parametrize(
     ("labels", "current", "kind", "expected"),
     [
         # An issue without a type gets the type of its kind.
@@ -13719,6 +13867,8 @@ def test_an_answer_in_the_maintainers_language_gets_no_summary(config, capsys):
     ) in capsys.readouterr().out
     # Nor does a comment rendered from such an answer without the checks fold it.
     assert assistant.for_maintainers(answer, german) == ""
+    parsed = assistant.parse_answer("triage", json.dumps(answer), german)
+    assert parsed["maintainer_summary"] == ""
 
 
 @pytest.mark.parametrize("language", ["pt", "other"])
@@ -16189,6 +16339,24 @@ def test_a_later_fix_of_a_reopened_issue_is_announced(config):
     ]
 
 
+def test_a_sweep_marks_each_open_issue_after_those_that_a_fix_leaves_alone(config):
+    """An issue of another repository, a closed one, one that the words deny and one
+    that an earlier pull request marks leave the next issue of the same description
+    to be marked."""
+    github = merged(config, make_pull(fixes=("other/repo#5", 13, 12)), labels=("bug",))
+    github.store[13] = make_issue(13, labels=("bug",), state="closed")
+    github.store[14] = make_issue(14, labels=("bug",))
+    github.store[15] = make_issue(15, labels=("bug",))
+    github.pull_store.append(
+        make_pull(41, (12, 15, 14), body="Fixes #12, #14\n\nThis does not fix #15.")
+    )
+    assert assistant.mark_fixed(github, NOW) == [
+        "#12: fixed by #40; closes with the next release.",
+        "#15: #41 names it after words against the fix; it stays open.",
+        "#14: fixed by #41; closes with the next release.",
+    ]
+
+
 @pytest.mark.parametrize(
     "case", ["other fix unreleased", "pre-release", "draft", "no merge commit"]
 )
@@ -16706,6 +16874,43 @@ def test_a_later_fix_of_a_reopened_issue_is_awaited_alone(config):
     assert assistant.close_released(github) == ["#12: closed, released in v1.10.0."]
     (comment,) = github.posted(12)
     assert "with the fix from #41. @reporter" in comment
+
+
+@pytest.mark.parametrize(
+    ("merged", "published", "comment", "reopened"),
+    [(6, 5, 5, 5), (5, 4.9, 5, 4)],
+    ids=["closed at the reopening", "merged at the closing"],
+)
+def test_a_fix_up_to_the_release_that_closed_the_reopened_issue_isn_t_awaited(
+    config, merged, published, comment, reopened
+):
+    """The release that closed the issue counts as spent also at the very moment of
+    the reopening, and so does a fix merged at the moment of its comment."""
+    history = release_history(published, 0.5)
+    github = released(config, pulls=[make_pull(days_ago=merged)], releases=history[:1])
+    github.contained = {(f"{40:040x}", "v1.9.0")}
+    closing = assistant.render_released("reporter", history[0], [40], "en")
+    github.comment_store[12] = [make_comment(5, "bot", closing, comment)]
+    github.event_store[12].insert(
+        0,
+        {
+            "event": "reopened",
+            "actor": {"login": "reporter"},
+            "created_at": at(reopened),
+        },
+    )
+    assert assistant.close_released(github) == []
+
+
+def test_a_release_comment_without_a_reopening_spends_no_fix(config):
+    """Only a reopening makes the release before it spent: GitHub stopped this
+    closing after its comment, and the issue waits for the same fix."""
+    history = release_history(5, 0.5)
+    github = released(config, pulls=[make_pull(days_ago=6)], releases=history)
+    github.contained = {(f"{40:040x}", "v1.9.0"), (f"{40:040x}", "v1.10.0")}
+    closing = assistant.render_released("reporter", history[0], [40], "en")
+    github.comment_store[12] = [make_comment(5, "bot", closing, 5)]
+    assert assistant.close_released(github) == ["#12: closed, released in v1.9.0."]
 
 
 @pytest.mark.parametrize("closing", [None, 0.1], ids=["closed at the merge", "stopped"])
@@ -17268,6 +17473,24 @@ def test_a_read_that_github_failed_runs_again_after_2_4_and_8_seconds(
     with pytest.raises(assistant.GitHubError, match="HTTP 502"):
         assistant.GitHub(REPOSITORY).graphql("query { viewer { login } }", {})
     assert len(commands) == 4 and waits == [2, 4, 8]
+
+
+def test_the_error_of_gh_reads_its_command_its_pages_and_its_kind():
+    """The message names the command, also without one; the errors of a paginated
+    answer come from each of its pages; a server error and an abuse detection
+    run again, a primary rate limit of the hour doesn't."""
+    error = assistant.GitHubError.of(["gh"], "", "gh: failed\n")
+    assert str(error) == "gh : gh: failed"
+    pages = json.dumps([{"errors": [{"type": "NOT_FOUND"}]}])
+    assert assistant.GitHubError.of(["api", "graphql"], pages, "").missing()
+    assert assistant.GitHubError("gh api: x", status=500).transient()
+    abuse = assistant.GitHubError(
+        "gh api: You have triggered an abuse detection mechanism", status=403
+    )
+    assert abuse.rate_limited()
+    hourly = assistant.GitHubError("gh api: API rate limit exceeded", status=429)
+    assert not hourly.rate_limited()
+    assert assistant.GitHubError("gh api: slow down", status=429).rate_limited()
 
 
 @pytest.mark.parametrize(
@@ -18511,6 +18734,60 @@ def digest_github(config):
         # A comment changes its issue, as on GitHub.
         github.store[number]["updated_at"] = at(0)
     return github
+
+
+def outcomes_of(issues, comments):
+    """The activity of the issues, each with its comments by its number."""
+    return assistant.Activity(
+        NOW - assistant.FEEDBACK_PERIOD,
+        comments,
+        {issue["number"]: issue for issue in issues},
+    )
+
+
+def test_the_outcomes_of_duplicate_notices_count_each_issue_once():
+    """An issue closed for another reason, a comment before the notice or at its
+    moment, and a comment of a bot object to nothing."""
+    issues = [
+        make_issue(1, state="closed", state_reason="duplicate"),
+        make_issue(2, state="closed", state_reason="duplicate"),
+        make_issue(3, labels=("bug", "possible-duplicate")),
+        make_issue(4, labels=("bug", "possible-duplicate")),
+        make_issue(5, labels=("bug",)),
+        make_issue(6, labels=("bug",)),
+        make_issue(7, state="closed", state_reason="completed"),
+        make_issue(8, labels=("bug",)),
+        make_issue(9, labels=("bug",)),
+        make_issue(10, labels=("bug",)),
+    ]
+    comments = {number: [notice(number, 3, duplicate=11)] for number in range(1, 11)}
+    comments[5].append(said(50, "reporter", 2))
+    comments[6].append(said(60, "someone", 1))
+    comments[8].insert(0, said(80, "reporter", 4))
+    comments[9].append(said(90, "reporter", 3))
+    comments[10].append(make_comment(100, "bot", "Deployed to the preview.", 2))
+    assert assistant.duplicate_outcomes(outcomes_of(issues, comments)) == (
+        "10: closed 2, objected to 2, kept open otherwise 4, waiting 2"
+    )
+
+
+def test_the_outcomes_of_questions_count_each_issue_once():
+    """Only a comment of the reporter after the question answers it."""
+    closing = assistant.render_marker("closed-unanswered", lang="en")
+    issues = [make_issue(number, labels=("bug",)) for number in range(1, 9)]
+    for number in (3, 4):
+        issues[number - 1] = make_issue(number, labels=("bug", "needs-info"))
+    comments = {number: [notice(number, 3, questions=1)] for number in range(1, 9)}
+    for number in (1, 2):
+        comments[number].append(make_comment(number * 10, "bot", closing, 1))
+    comments[5].append(said(50, "reporter", 2))
+    comments[6].append(said(60, "reporter", 1))
+    comments[7].append(said(70, "someone", 2))
+    comments[8].append(said(80, "reporter", 3))
+    assert assistant.question_outcomes(outcomes_of(issues, comments)) == (
+        "8 issues: answered 2, closed without an answer 2, settled otherwise 2, "
+        "waiting 2"
+    )
 
 
 def test_the_digest_lists_what_waits_on_whom(config, capsys):

@@ -96,6 +96,10 @@ def test_the_nulls_of_a_strict_answer_are_left_out(config):
     # A field that the answer must give stays null, and the schema refuses it.
     with pytest.raises(assistant.AssistantError, match="answer.summary is not text"):
         assistant.parse_answer("triage", json.dumps(make_answer(summary=None)), config)
+    with pytest.raises(assistant.AssistantError, match="answer.areas"):
+        assistant.parse_answer("triage", json.dumps(make_answer(areas=None)), config)
+    # A list without a schema of its items keeps them as they are.
+    assert assistant.answer.without_nulls({"type": "array"}, [None]) == [None]
 
 
 def test_codex_gets_the_strict_schema_and_the_rules_as_developer_instructions(

@@ -416,6 +416,24 @@ def test_the_language_follows_the_rendering_when_a_fix_is_merged_and_released(
     assert chosen == ["de", "de"]
 
 
+def test_a_sweep_reads_only_the_descriptions_that_name_an_open_issue_of_its_own(config):
+    """Not that of a pull request into another branch, nor of one that names only a
+    closed issue or an issue of another repository."""
+    github = FakeGitHub(
+        config, make_issue(labels=("bug",)), make_issue(number=13, state="closed")
+    )
+    github.pull_store = [
+        make_pull(40),
+        make_pull(41, base="dev"),
+        make_pull(42, fixes=(13,)),
+        make_pull(43, fixes=("other/repo#12",)),
+    ]
+    assistant.mark_fixed(github, NOW, reader=reader())
+    read = github.rendering.requests[0]["query"]
+    assert "p40:" in read
+    assert not any(f"p{number}:" in read for number in (41, 42, 43))
+
+
 DENIALS = [name for name, text in TEXTS.items() if "denies" in text["rendered"]]
 
 
@@ -497,6 +515,17 @@ def test_a_description_without_a_rendering_labels_nothing_and_says_so(config, ca
     )
     assert assistant.mark_fixed(github, NOW, reader=reader()) == [notice]
     assert f"::notice::{notice}\n" in capsys.readouterr().out
+    assert github.writes == []
+
+
+def test_each_issue_of_a_description_without_a_rendering_says_so(config):
+    github = FakeGitHub(
+        config, make_issue(labels=("bug",)), make_issue(number=13, labels=("bug",))
+    )
+    github.pull_store = [make_pull(fixes=(12, 13))]
+    github.rendering.failing = lambda aliases, request: SHAPES_FAILED
+    done = assistant.mark_fixed(github, NOW, reader=reader())
+    assert [line.split(":")[0] for line in done] == ["#12", "#13"]
     assert github.writes == []
 
 
@@ -664,6 +693,46 @@ def test_the_corrections_count_the_area_of_the_rendered_form(decided):
         assert (found.labeled, len(found.removed)) == (labeled, labeled), reading
 
 
+def label_event(kind, name, actor, days_ago):
+    return {
+        "event": kind,
+        "label": {"name": name},
+        "actor": actor,
+        "created_at": at(days_ago),
+    }
+
+
+def test_the_corrections_count_the_labels_at_the_bounds_of_their_periods(decided):
+    """A label of the assistant at the very moment of the activity counts, and so
+    does its removal at the end of CORRECTION_PERIOD; a maintainer's label at the
+    first analysis and at the end of ADDITION_PERIOD; a removal before the label of
+    the assistant undoes none of it."""
+    issue = make_issue(body="", labels=())
+    owner = {"login": "owner", "type": "User"}
+    events = [
+        label_event("labeled", "bug", BOT_USER, 20),
+        label_event("labeled", "docs", owner, 9),
+        label_event("unlabeled", "area: games", owner, 8),
+        label_event("labeled", "area: games", BOT_USER, 7),
+        label_event("unlabeled", "bug", owner, 6),
+        label_event("labeled", "security", owner, 2),
+    ]
+    activity = assistant.Activity(at_(20), {12: []}, {12: issue})
+    found = assistant.corrected_labels(
+        decided, activity, 12, at_(9), events, reader(CLEANED)
+    )
+    assert found == assistant.Corrections(
+        2,
+        (assistant.Correction(12, "bug", True, "owner", at_(6)),),
+        (
+            assistant.Correction(12, "docs", False, "owner", at_(9)),
+            assistant.Correction(12, "security", False, "owner", at_(2)),
+        ),
+        1,
+        1,
+    )
+
+
 def test_the_corrections_skip_only_the_labels_of_an_issue_whose_rendering_is_left_out(
     decided, capsys
 ):
@@ -681,7 +750,7 @@ def test_the_corrections_skip_only_the_labels_of_an_issue_whose_rendering_is_lef
     taken = reader()
     taken.read_issues(github, [issue])
     found = assistant.corrected_labels(decided, activity, 12, at_(1), events, taken)
-    assert (found.labeled, found.removed, found.added, found.read) == (0, (), (), 1)
+    assert found == assistant.Corrections(0, (), (), 1, 1)
     assert (
         "::notice::#12: GitHub's rendering of its text couldn't be read "
         f"({assistant.ESTIMATED_TOO_LARGE}), so the corrections of its labels don't "

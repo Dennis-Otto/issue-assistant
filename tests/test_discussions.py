@@ -1081,6 +1081,29 @@ def test_install_adds_the_discussions_to_a_notice_written_before(tmp_path):
     assert assistant.add_notices(tmp_path) == []
 
 
+@pytest.mark.parametrize("end", ["\n", "\r\n"], ids=["LF", "CRLF"])
+def test_the_line_of_the_discussions_keeps_the_line_ends_of_the_notice(tmp_path, end):
+    assistant.install(tmp_path, REF, "v1.0.0")
+    settings = tmp_path / assistant.SETTINGS / "config.toml"
+    starter = settings.read_text("utf-8")
+    support = tmp_path / "SUPPORT.md"
+    settings.write_text(starter.replace('answer_categories = ["Q&A"]', ""), "utf-8")
+    support.unlink()
+    assistant.add_notices(tmp_path)
+    before = support.read_bytes().decode("utf-8").replace("\n", end)
+    support.write_bytes(before.encode("utf-8"))
+    settings.write_text(starter, "utf-8")
+    assistant.add_notices(tmp_path)
+    line = (
+        "- **Questions in Discussions** in Q&A get a first answer from the "
+        "assistant, with the same checks and the same AI, which can be wrong there "
+        "too. If it answers your question, you can mark it as the answer; the "
+        "maintainers and the community read along."
+    )
+    after = support.read_bytes().decode("utf-8")
+    assert after == f"{before.rstrip()}{end}{end}{line}{end}"
+
+
 def test_the_comments_of_a_discussion_read_as_the_rest_api_names_them():
     """Bots as name[bot], deleted accounts as ghost, and people as they are."""
     assert assistant.actor({"__typename": "Bot", "login": "renovate"}) == {
