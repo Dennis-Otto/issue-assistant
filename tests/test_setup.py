@@ -1517,10 +1517,22 @@ def test_setup_keeps_an_environment_that_a_maintainer_set_up_otherwise(
     assert not [call for call in github.calls if call[0] != "GET"]
 
 
+def test_setup_lets_the_branch_use_the_environment_unless_a_policy_names_it(config):
+    """A policy of a tag of the same name, or of another branch, is none for it."""
+    environment = {"deployment_branch_policy": {"custom_branch_policies": True}}
+    github = FakeEnvironments(environment, policies=["main"], secrets=["X"])
+    github.policies.append({"name": "trunk", "type": "tag"})
+    lines = list(assistant.set_up_github(github, config, ask=False))
+    assert lines[0] == "let the branch trunk use the environment issue-assistant"
+    assert github.policies[-1] == {"name": "trunk", "type": "branch"}
+
+
 def test_setup_asks_for_the_secret_in_a_terminal(monkeypatch, config):
     asked = []
 
     def gh(args, **kwargs):
+        # A secret that gh didn't set is said in words of its own.
+        assert kwargs == {"check": False}
         asked.append(args)
         return subprocess.CompletedProcess(args, len(asked) - 1)
 
@@ -1616,10 +1628,24 @@ def test_the_install_command_sets_up_github(monkeypatch, tmp_path, capsys):
 
 
 def test_setup_finds_the_repository_of_the_checkout(monkeypatch, tmp_path):
-    answers = iter([("owner/project\n", "", 0), ("", "no git remotes found", 1)])
+    answers = iter(
+        [
+            ("owner/project\n", "", 0),
+            ("", "no git remotes found", 1),
+            ("owner/project\n", "", 1),
+            ("not a name\n", "", 0),
+            ("", "", 0),
+        ]
+    )
 
     def gh(args, **kwargs):
         assert args[:3] == ["gh", "repo", "view"] and kwargs["cwd"] == tmp_path
+        # Its output as text, and its failure as a code of its own.
+        assert (kwargs["capture_output"], kwargs["text"], kwargs["check"]) == (
+            True,
+            True,
+            False,
+        )
         stdout, stderr, code = next(answers)
         return subprocess.CompletedProcess(args, code, stdout, stderr)
 
@@ -1631,6 +1657,11 @@ def test_setup_finds_the_repository_of_the_checkout(monkeypatch, tmp_path):
         f"gh finds no repository on GitHub for {tmp_path.as_posix()} (no git remotes "
         "found); name it with GH_REPO=owner/name."
     )
+    # A failure of gh, a name that is none and no answer at all.
+    for why in ("owner/project", "not a name", "no remote"):
+        with pytest.raises(assistant.AssistantError) as refused:
+            assistant.repository_of_checkout(tmp_path)
+        assert f"({why}); name it" in str(refused.value)
 
 
 # check
@@ -1812,6 +1843,28 @@ def test_check_names_a_box_of_its_own_name_that_no_form_has(config):
     assert assistant.check_forms(named) == [
         ".github/issue-assistant/config.toml: [forms] opt_out_field names 'No AI', "
         "which no form has"
+    ]
+
+
+def test_check_reads_every_form_after_the_chooser_with_all_their_areas(config, root):
+    """The options of the area field of each form, a dropdown, count together; a
+    form after config.yml, the chooser, and after a file that is no form is read
+    too, with its box."""
+    (root / ".github/ISSUE_TEMPLATE/empty.yml").write_text("", "utf-8")
+    (root / ".github/ISSUE_TEMPLATE/feature.yml").write_text(
+        "name: Feature\nbody:\n"
+        "  - type: dropdown\n    attributes:\n      label: Area\n"
+        "      options:\n        - Online\n"
+        "  - type: textarea\n    attributes:\n      label: Area\n"
+        "      options:\n        - Noise\n"
+        "  - type: checkboxes\n    attributes:\n      label: No AI\n"
+        "      options:\n        - label: No AI\n",
+        "utf-8",
+    )
+    named = dataclasses.replace(config, opt_out_field="No AI")
+    assert assistant.check_forms(named) == [
+        ".github/ISSUE_TEMPLATE/empty.yml is no issue form",
+        ".github/labels.toml: no label has the form option 'Online'",
     ]
 
 

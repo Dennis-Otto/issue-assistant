@@ -442,6 +442,8 @@ def test_analyze_runs_the_engine_with_its_secret_alone(
     assert command[-len(cli.arguments) :] == list(cli.arguments)
     assert options["cwd"] == chosen.root
     assert options["timeout"] == assistant.ENGINE_MINUTES * 60
+    # Its output as text, and a failure as its code, which the answer reads.
+    assert options["capture_output"] and options["text"] and not options["check"]
     variables = options["env"]
     secret = assistant.ENGINES[engine].credentials[0]
     # Its own secret, and no token of GitHub or of another engine.
@@ -662,6 +664,8 @@ def test_analyze_needs_npm(monkeypatch, tmp_path, config, context):
         ),
         ("npm error something\n", ": npm error something"),
         ("", ": no message"),
+        # The end of a long message, where npm says what failed.
+        ("x" * 400, ": " + "x" * 300),
         # A package that isn't the one of the lock file, by its hash.
         (
             "npm error code EINTEGRITY\nnpm error sha512-a integrity checksum failed "
@@ -675,7 +679,8 @@ def test_analyze_needs_npm(monkeypatch, tmp_path, config, context):
 def test_a_failed_install_says_what_npm_said(
     monkeypatch, tmp_path, config, context, stderr, reason
 ):
-    monkeypatch.setattr(assistant.subprocess, "run", FakeRun((1, "", stderr)))
+    run = FakeRun((1, "", stderr))
+    monkeypatch.setattr(assistant.subprocess, "run", run)
     with pytest.raises(assistant.AssistantError) as refused:
         assistant.analyze(engine_config(config, "gemini"), "triage", "gemini", tmp_path)
     version = assistant.locked_version("gemini")
@@ -683,6 +688,9 @@ def test_a_failed_install_says_what_npm_said(
         f"npm installed no @google/gemini-cli@{version} from "
         f"engines/gemini/package-lock.json{reason}"
     )
+    # npm's output as text, and its failure as its code.
+    ((_, options),) = run.calls
+    assert options["capture_output"] and options["text"] and not options["check"]
 
 
 @pytest.mark.parametrize(

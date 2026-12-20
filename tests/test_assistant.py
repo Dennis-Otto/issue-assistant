@@ -3822,6 +3822,7 @@ def test_an_answer_reopens_an_issue_that_the_sweep_closed_while_the_reporter_ans
         "closed by a person",
         "no marker",
         "closed by another workflow since",
+        "reopened at the moment of the closing comment",
     ],
 )
 def test_other_closed_issues_stay_closed(config, case):
@@ -3835,6 +3836,12 @@ def test_other_closed_issues_stay_closed(config, case):
         # An answer reopened it, and a workflow of the repository closed it again.
         github.event_store[12] += [
             {"event": "reopened", "actor": BOT_USER, "created_at": at(0.4)},
+            {"event": "closed", "actor": BOT_USER, "created_at": at(0.1)},
+        ]
+    if case == "reopened at the moment of the closing comment":
+        # The comment belongs to the closing before the reopening.
+        github.event_store[12] += [
+            {"event": "reopened", "actor": BOT_USER, "created_at": at(0.5)},
             {"event": "closed", "actor": BOT_USER, "created_at": at(0.1)},
         ]
     comment = make_comment(9, commenter, "Hello", 0)
@@ -4085,6 +4092,8 @@ def test_other_comments_after_the_release_change_nothing(config, case):
     author = "someone" if case == "other person" else "reporter"
     plan = comment_after_release(github, config, author)
     assert plan.mode == "none" and github.store[12]["state"] == "closed"
+    if case == "too late":
+        assert plan.notes == ["The release closed this issue long ago."]
 
 
 @pytest.mark.parametrize("days_ago", [2, 40])
@@ -14897,6 +14906,36 @@ def test_a_reopening_by_the_assistant_itself_ends_no_waiting(config):
     assert github.store[12]["state"] == "closed"
 
 
+def test_a_reopening_without_a_closing_since_the_question_ends_no_waiting(config):
+    """Only a reopening after the sweep's closing comment of this waiting counts,
+    not one after its other comments, nor one at the moment of the closing."""
+    github = reminded(config, 35, 20)
+    github.event_store[12].append(
+        {
+            "event": "reopened",
+            "actor": {"login": "maintainer", "type": "User"},
+            "created_at": at(10),
+        }
+    )
+    assert assistant.sweep(github, NOW) == [
+        "#12: closed after 35 days without an answer."
+    ]
+    github = reopened_by_hand(config, reopened=5)
+    assert assistant.sweep(github, NOW) == [
+        "#12: closed after 35 days without an answer."
+    ]
+
+
+def test_a_comment_of_the_reporter_at_the_moment_of_the_question_ends_no_waiting(
+    config,
+):
+    github = reminded(config, 35, 20)
+    github.comment_store[12].insert(1, make_comment(5, "reporter", "Hello", 35))
+    assert assistant.sweep(github, NOW) == [
+        "#12: closed after 35 days without an answer."
+    ]
+
+
 def test_a_reopening_before_the_closing_ends_no_waiting(config):
     """A reopening after an earlier closing, before the question of this waiting,
     leaves it as it is."""
@@ -15287,7 +15326,9 @@ def test_a_duplicate_closes_after_the_configured_grace(config):
     assert "as announced 7 days ago." in body
 
 
-@pytest.mark.parametrize(("days_ago", "mode"), [(59, "release-reply"), (61, "none")])
+@pytest.mark.parametrize(
+    ("days_ago", "mode"), [(59, "release-reply"), (60, "release-reply"), (61, "none")]
+)
 def test_the_reopen_window_after_a_release_is_configurable(config, days_ago, mode):
     config = dataclasses.replace(config, lifecycle=CUSTOM)
     github = closed_by_release(config, days_ago=days_ago)
@@ -15765,6 +15806,27 @@ def long_lists(github):
 def test_every_list_is_read_to_its_last_page(config, reader):
     github = FakeGitHub(config)
     assert len(long_lists(github)[reader]()) == 150
+
+
+def test_the_closed_issues_of_a_label_are_read_to_the_last_page_without_pulls(config):
+    github = FakeGitHub(config)
+    for number in range(1, 152):
+        github.store[number] = make_issue(
+            number, labels=("needs-triage",), state="closed"
+        )
+    # REST lists the pull requests among the issues.
+    github.store[151]["pull_request"] = {"number": 151}
+    found = github.closed_issues_labeled("needs-triage")
+    assert [issue["number"] for issue in found] == list(range(150, 0, -1))
+
+
+def test_the_alerts_of_a_pull_request_are_read_to_the_last_page(config):
+    github = FakeGitHub(config)
+    github.alert_store = [make_alert(number, pull_request=7) for number in range(150)]
+    assert len(github.open_alerts(7)) == 150
+    # Code scanning that isn't set up has no alerts to read.
+    github.alert_error = "gh api: Code scanning is not enabled for this repository"
+    assert github.open_alerts() is None
 
 
 def test_the_milestone_is_found_on_any_page(config):
@@ -18736,6 +18798,61 @@ def digest_github(config):
     return github
 
 
+def helper_bot(comment_id, days_ago):
+    """A comment of another bot, which GitHub counts among the maintainers."""
+    comment = make_comment(comment_id, "helper[bot]", "Deployed.", days_ago, "MEMBER")
+    comment["user"]["type"] = "Bot"
+    return comment
+
+
+def test_only_a_person_s_comment_after_the_duplicate_notice_objects():
+    """A comment before the notice or at its moment, and one of a bot, object to
+    nothing; a maintainer's answer ends the objection."""
+    before = said(1, "someone", 4)
+    at_notice = said(3, "someone", 3)
+    assert assistant.objected([before, notice(2, 3, duplicate=7), at_notice]) is None
+    later = said(4, "someone", 2)
+    assert assistant.objected([notice(2, 3, duplicate=7), helper_bot(5, 2.5)]) is None
+    assert assistant.objected(
+        [notice(2, 3, duplicate=7), later, helper_bot(5, 1)]
+    ) == assistant.moment(at(2))
+    assert (
+        assistant.objected(
+            [notice(2, 3, duplicate=7), later, said(6, "owner", 1, "OWNER")]
+        )
+        is None
+    )
+
+
+def test_the_reporter_answered_a_maintainer_past_the_comments_of_bots():
+    issue = make_issue()
+    asked = said(1, "owner", 3, "OWNER")
+    answer = said(3, "reporter", 1)
+    assert assistant.reporter_answered(issue, [asked, helper_bot(2, 2), answer]) == (
+        assistant.moment(at(1))
+    )
+    assert assistant.reporter_answered(issue, [asked, answer, helper_bot(4, 0.5)]) == (
+        assistant.moment(at(1))
+    )
+
+
+def test_the_reporter_wrote_after_the_last_closing_of_its_kind():
+    """The comment at the moment of the closing and those of bots count for
+    nothing; a closing of another kind, or none, leaves nothing to wait for."""
+    issue = make_issue()
+    closing = make_comment(
+        1, "bot", assistant.render_marker("closed-duplicate", lang="en"), 3
+    )
+    wrote = said(3, "reporter", 2)
+    assert assistant.wrote_after_closing(issue, [], "closed-duplicate") is None
+    assert assistant.wrote_after_closing(issue, [closing, wrote], "released") is None
+    assert assistant.wrote_after_closing(
+        issue,
+        [closing, said(2, "reporter", 3), wrote, helper_bot(4, 1)],
+        "closed-duplicate",
+    ) == assistant.moment(at(2))
+
+
 def outcomes_of(issues, comments):
     """The activity of the issues, each with its comments by its number."""
     return assistant.Activity(
@@ -19266,6 +19383,46 @@ def test_an_issue_learns_from_its_own_corrections_and_not_beyond_the_window(conf
         ],
     )
     assert not [path for _, path, _ in github.calls if path.startswith("issues/70")]
+
+
+# The context is written into config.root, which is then a copy of the sample.
+@pytest.mark.usefixtures("root")
+@pytest.mark.parametrize(
+    ("title", "shown"),
+    [
+        # A title of LEARNED_TITLE characters stays whole.
+        ("a" * 100, "a" * 100),
+        # A longer one ends at its cut, without the blank before it.
+        ("a" * 98 + " " + "b" * 10, "a" * 98 + "…"),
+    ],
+)
+def test_corrections_md_shows_a_title_up_to_its_bound(config, title, shown):
+    ui = assistant.Label("area: Oberfläche", "bfdadc", "UI", "area")
+    config = dataclasses.replace(config, labels=(*config.labels, ui))
+    github = FakeGitHub(config, make_issue(title=title))
+    github.comment_store[12] = [notice(120, 1 - 1 / 24)]
+    github.event_store[12] = [
+        labeling("labeled", ui.name, 1 - 1 / 25),
+        labeling("unlabeled", ui.name, 0.5, OWNER),
+    ]
+    assistant.write_context(
+        github, 12, "triage", dataclasses.replace(config, max_issues=0)
+    )
+    # The label as labels.md writes it, umlauts and all.
+    assert learned(config) == corrections_md(
+        "1 issue",
+        [
+            f'#12 (this issue) "{shown}": a maintainer removed '
+            '"area: Oberfläche", which you chose'
+        ],
+    )
+
+
+def test_corrections_md_keeps_the_lines_up_to_its_bound():
+    """MAX_LEARNED characters with the line ends between them, and not one more."""
+    first = "a" * 3999
+    assert "b" * 4000 in assistant.render_corrections([first, "b" * 4000], 2)
+    assert "b" * 4001 not in assistant.render_corrections([first, "b" * 4001], 2)
 
 
 # The context is written into config.root, which is then a copy of the sample.
