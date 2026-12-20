@@ -18,7 +18,7 @@ the German pages where there are any, and to the English ones otherwise. -->
 [English version](https://github.com/Dennis-Otto/issue-assistant/blob/main/README.md)
 
 - **Prompt-Injection kann nicht schreiben.** Die KI läuft mit Werkzeugen, die nur lesen, hinter einer Firewall und mit einem Token, das nur liest, oder ganz ohne. Ihre Antwort erreicht GitHub nur über einen Job ohne KI, der sie gegen ein Schema, deine Labels und deine Issues prüft.
-- **Antworten, die sich zu lesen lohnen.** Die wahrscheinliche Ursache mit Links zu den Zeilen im Code, was die meldende Person versuchen kann, die noch fehlenden Angaben, Duplikate und Labels, in ihrer Sprache.
+- **Antworten, die sich zu lesen lohnen.** Die wahrscheinliche Ursache mit Links in den Code, was die meldende Person versuchen kann, die noch fehlenden Angaben, Duplikate und Labels, in ihrer Sprache.
 - **Das ganze Leben eines Issues.** Erinnerungen und Schließen für unbeantwortete Issues, Duplikate, die nach drei Tagen schließen, und behobene Issues, die mit dem Release des Fixes schließen, alles ohne KI.
 
 Im Wurzelordner deines Repositorys installieren diese Befehle die Workflows des neuesten Releases, jedes Mal aus einer frischen Kopie, und richten auf GitHub die Umgebung für das Secret der KI ein:
@@ -32,7 +32,7 @@ git clone --quiet --depth 1 --branch "$tag" https://github.com/Dennis-Otto/issue
 
 Dann beschreibst du das Projekt, leerst eine Einstellung und probierst es an einem Issue aus, wie [Ein Repository einrichten](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/getting-started.de.md#set-up-a-repository) zeigt. Die [Voraussetzungen](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/getting-started.de.md#requirements) listen, was er braucht, und die [FAQ](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/faq.de.md#what-does-it-cost), was er kostet.
 
-Du kommst aus dem [GitHub Marketplace](https://github.com/marketplace/actions/read-only-issue-assistant)? Sein *Use latest version* bietet einen nackten Schritt mit leerem `command` an; für sich allein gib ihm `command: check`, wie in [Dauerhaft prüfen](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/getting-started.de.md#keep-it-checked); `install` oben schreibt die Workflows, die den Assistenten ausführen.
+Du kommst aus dem [GitHub Marketplace](https://github.com/marketplace/actions/read-only-issue-assistant)? Sein *Use latest version* bietet einen nackten Schritt mit leerem `command` an; für sich allein gib ihm `command: check`, wie in [Dauerhaft prüfen](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/getting-started.de.md#keep-it-checked); `install` oben schreibt die Workflows des Assistenten.
 
 **Live ansehen:** erste Analysen [eines Fehlers](https://github.com/Dennis-Otto/homedarts-for-autodarts/issues/521#issuecomment-6547309975), bis in den Code verfolgt, [eines Funktionswunsches](https://github.com/Dennis-Otto/paperless-sync/issues/84#issuecomment-6125470710) und [einer im Chinesisch des Meldenden](https://github.com/Dennis-Otto/paperless-sync/issues/345#issuecomment-6582461804), mit Zusammenfassung für den Maintainer, gepostet 2 min 32 s, 2 min 39 s und 3 min 7 s nach dem Öffnen des Issues.
 
@@ -79,11 +79,11 @@ Der Maintainer liest jedes Issue und hat das letzte Wort. Eine erste Analyse, au
   <img src="https://raw.githubusercontent.com/Dennis-Otto/issue-assistant/main/docs/images/analysis-light.webp" alt="Eine erste Analyse des Issue-Assistenten auf einem Issue eines Demo-Projekts: Dank an die meldende Person, eine Zusammenfassung, die erste Analyse mit der wahrscheinlichen Ursache, was einen Versuch wert ist, die benötigten Angaben mit der Erinnerung nach 15 Tagen, ein verwandtes Issue, Links zur Zeile im Code und zum Abschnitt der Anleitung zur Fehlerbehebung, und eine Fußzeile, die Claude und das gesetzte Label nennt, verlinkt, wie der Assistent arbeitet, um ein Daumen hoch oder runter bittet und das Projekt verlinkt">
 </picture>
 
-**Im Einsatz bei** [HomeDarts for Autodarts](https://github.com/Dennis-Otto/homedarts-for-autodarts), [Player Switch for Autodarts](https://github.com/Dennis-Otto/player-switch-for-autodarts), [Paperless Unified Search](https://github.com/Dennis-Otto/paperless-unified-search), [Paperless Sync](https://github.com/Dennis-Otto/paperless-sync), [Repo Pager](https://github.com/Dennis-Otto/repo-pager), dem [Repository-Blueprint](https://github.com/Dennis-Otto/repo-blueprint), [dennis-otto.github.io](https://github.com/Dennis-Otto/dennis-otto.github.io) und dem Assistenten selbst.
+**Im Einsatz bei** [HomeDarts for Autodarts](https://github.com/Dennis-Otto/homedarts-for-autodarts), [Player Switch for Autodarts](https://github.com/Dennis-Otto/player-switch-for-autodarts), [Paperless Unified Search](https://github.com/Dennis-Otto/paperless-unified-search), [Paperless Sync](https://github.com/Dennis-Otto/paperless-sync), [Repo Pager](https://github.com/Dennis-Otto/repo-pager), [Promptline](https://github.com/Dennis-Otto/promptline), dem [Repository-Blueprint](https://github.com/Dennis-Otto/repo-blueprint), [dennis-otto.github.io](https://github.com/Dennis-Otto/dennis-otto.github.io) und dem Assistenten selbst.
 
 ## Wie er funktioniert
 
-Vier Workflows laufen im Repository, ein fünfter für Discussions, wo `answer_categories` Kategorien nennt, jeder pinnt ein Release des Issue-Assistenten. Nur der violette Job führt eine KI aus, und er kann nicht schreiben. [How it works](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/how-it-works.md) zeigt, was jeden von ihnen startet und welche Aufgabe jedes Ereignis der KI gibt.
+Vier Workflows laufen im Repository, ein fünfter für Discussions, wo `answer_categories` Kategorien nennt, jeder pinnt ein Release. Nur der violette Job führt eine KI aus, und er kann nicht schreiben. [How it works](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/how-it-works.md) zeigt, was jeden startet und welche Aufgabe jedes Ereignis der KI gibt.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/diagrams/the-four-workflows-of-a-repository-and-what-starts-them.de.dark.svg">

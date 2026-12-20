@@ -15,7 +15,7 @@
 [Auf Deutsch](https://github.com/Dennis-Otto/issue-assistant/blob/main/README.de.md)
 
 - **Prompt injection can't write.** The AI runs with tools that only read, behind a firewall and with a read-only token or none. Its answer reaches GitHub only through a job without AI that checks it against a schema, your labels and your issues.
-- **Answers worth reading.** The likely cause with links to the lines of code, what the reporter can try, the information still missing, duplicates and labels, in the reporter's language.
+- **Answers worth reading.** The likely cause with links to the code, what the reporter can try, the information still missing, duplicates and labels, in the reporter's language.
 - **The whole life of an issue.** Reminders and closing for unanswered issues, duplicates that close after three days, and fixed issues that close with the release that ships the fix, all without AI.
 
 In the root of your repository, these commands install the workflows of the latest release, from a fresh copy each time, and set up the environment of the AI's secret on GitHub:
@@ -29,7 +29,7 @@ git clone --quiet --depth 1 --branch "$tag" https://github.com/Dennis-Otto/issue
 
 Then describe the project, clear one setting and try it on an issue, as [Set up a repository](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/getting-started.md#set-up-a-repository) shows. [Requirements](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/getting-started.md#requirements) lists what it needs, and the [FAQ](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/faq.md#what-does-it-cost) what it costs.
 
-Coming from the [GitHub Marketplace](https://github.com/marketplace/actions/read-only-issue-assistant)? Its *Use latest version* offers a bare step with an empty `command`; on its own, give it `command: check`, as in [Keep it checked](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/getting-started.md#keep-it-checked); `install` above writes the workflows that run the assistant.
+Coming from the [GitHub Marketplace](https://github.com/marketplace/actions/read-only-issue-assistant)? Its *Use latest version* offers a bare step with an empty `command`; on its own, give it `command: check`, as in [Keep it checked](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/getting-started.md#keep-it-checked); `install` above writes the workflows of the assistant.
 
 **See it live:** first analyses of [a bug](https://github.com/Dennis-Otto/homedarts-for-autodarts/issues/521#issuecomment-6547309975), traced into the code, of [a feature request](https://github.com/Dennis-Otto/paperless-sync/issues/84#issuecomment-6125470710) and of [one in the reporter's Chinese](https://github.com/Dennis-Otto/paperless-sync/issues/345#issuecomment-6582461804), with a summary for the maintainer, posted 2 min 32 s, 2 min 39 s and 3 min 7 s after each issue was opened.
 
@@ -76,11 +76,11 @@ The maintainer reads every issue and has the last word. A first analysis, on an 
   <img src="https://raw.githubusercontent.com/Dennis-Otto/issue-assistant/main/docs/images/analysis-light.webp" alt="A first analysis of the issue assistant on an issue of a demo project: thanks to the reporter, a summary, the first analysis with the likely cause, what is worth trying, the information needed with the reminder after 15 days, a related issue, links to the line of code and the section of the troubleshooting guide, and a footer that names Claude and the label it added, links how the assistant works, asks for a thumbs up or down and links the project">
 </picture>
 
-**Used by** [HomeDarts for Autodarts](https://github.com/Dennis-Otto/homedarts-for-autodarts), [Player Switch for Autodarts](https://github.com/Dennis-Otto/player-switch-for-autodarts), [Paperless Unified Search](https://github.com/Dennis-Otto/paperless-unified-search), [Paperless Sync](https://github.com/Dennis-Otto/paperless-sync), [Repo Pager](https://github.com/Dennis-Otto/repo-pager), the [repository blueprint](https://github.com/Dennis-Otto/repo-blueprint), [dennis-otto.github.io](https://github.com/Dennis-Otto/dennis-otto.github.io) and the assistant itself.
+**Used by** [HomeDarts for Autodarts](https://github.com/Dennis-Otto/homedarts-for-autodarts), [Player Switch for Autodarts](https://github.com/Dennis-Otto/player-switch-for-autodarts), [Paperless Unified Search](https://github.com/Dennis-Otto/paperless-unified-search), [Paperless Sync](https://github.com/Dennis-Otto/paperless-sync), [Repo Pager](https://github.com/Dennis-Otto/repo-pager), [Promptline](https://github.com/Dennis-Otto/promptline), the [repository blueprint](https://github.com/Dennis-Otto/repo-blueprint), [dennis-otto.github.io](https://github.com/Dennis-Otto/dennis-otto.github.io) and the assistant itself.
 
 ## How it works
 
-Four workflows run in the repository, a fifth for discussions where `answer_categories` names categories, each a short one that pins a release of the issue assistant. Only the violet job runs an AI, and it can't write. [How it works](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/how-it-works.md) has what starts each of them and the task that each event gives the AI.
+Four workflows run in the repository, a fifth for discussions where `answer_categories` names categories, each a short one that pins a release. Only the violet job runs an AI, and it can't write. [How it works](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/how-it-works.md) has what starts each of them and the task that each event gives the AI.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/diagrams/the-four-workflows-of-a-repository-and-what-starts-them.dark.svg">
@@ -144,7 +144,7 @@ The footer of every comment of the AI already links the issue assistant, unless 
 
 ## Supported runners
 
-The workflows that `install` writes choose their own runners: `ubuntu-24.04`, and `ubuntu-24.04-firewall` for the AI. A job of your own that calls the action, such as the one that runs [`check`](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/getting-started.md#keep-it-checked), runs on any of these; every pull request here tests the action on each:
+The workflows that `install` writes choose their own runners: `ubuntu-24.04`, and `ubuntu-24.04-firewall` for the AI. A job of your own that calls the action, such as [`check`](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/getting-started.md#keep-it-checked), runs on any of these; every pull request here tests the action on each:
 
 | Runner | Python | What it is |
 | --- | --- | --- |
