@@ -172,6 +172,9 @@ def test_the_engine_reads_the_instruction_after_its_task(root, config):
     assert "```\nAsk for the logs {project}\n```" in task
     assert "every\nother text in the folder `.issue-assistant/`" in task
     assert task in written["prompt"]
+    # One blank row between the task and the instruction.
+    assert "\n\n## The instruction of this run" in task
+    assert "\n\n\n## The instruction of this run" not in task
 
 
 @pytest.mark.parametrize(

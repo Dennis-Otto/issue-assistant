@@ -230,6 +230,28 @@ def test_a_discussion_mode_reads_cleaned(monkeypatch, config, root, capsys):
     assert capsys.readouterr().out == ""
 
 
+def test_the_context_of_a_discussion_reads_cleaned_with_the_input_rendered(
+    monkeypatch, tmp_path, root, config, capsys
+):
+    github = FakeGitHub(config, make_issue(7))
+    github.discussion_store.append(make_discussion(12))
+    code, _, _ = run_main(
+        monkeypatch,
+        tmp_path,
+        root,
+        github,
+        "context",
+        ISSUE="12",
+        MODE="discussion-answer",
+        READING=RENDERED,
+    )
+    assert code == 0
+    assert "::notice::discussion-answer reads its texts cleaned" in (
+        capsys.readouterr().out
+    )
+    assert not [call for call in github.calls if call[0] == "RENDERINGS"]
+
+
 def test_the_discussion_assistant_passes_cleaned_to_each_step_that_reads():
     """Its runs show no notice of reading_of, whatever [context] reading says."""
     path = assistant.TOOL / ".github/workflows/reusable-discussion-assistant.yml"

@@ -2691,6 +2691,9 @@ def test_where_github_hides_the_rest_it_hides_the_footnotes():
         # Also where the footnote is the last block before the rest.
         text = f"See [^1].\n\n[^1]: hidden\n\n{start}\n\nhidden"
         assert "hidden" not in assistant.shown_text(text)[0]
+        # And where a definition comes before it, on the second row.
+        text = f"[b]: /x\n[^1]: hidden\n\nSee [^1].\n\n{start}\n\nhidden"
+        assert "hidden" not in assistant.shown_text(text)[0]
     # A comment in a footnote hides only what follows it.
     text = "x[^1]\n\n[^1]: a\n\n    <div> <!--\n    hidden"
     assert assistant.shown_text(text) == ("x[^1]\n\n[^1]: a\n\n     ", 0)
@@ -4411,6 +4414,13 @@ def test_the_reporter_may_also_object_to_a_duplicate_but_use_no_other_command(
     assert (reactions, github.labels_of(12)) == (["confused"], {"bug"})
 
 
+def test_a_duplicate_may_be_the_largest_number_of_github(config):
+    largest = 2**31 - 1
+    github = FakeGitHub(config, make_issue(), make_issue(largest))
+    command_event(config, github, f"/assistant duplicate #{largest}")
+    assert "possible-duplicate" in github.labels_of(12)
+
+
 def test_a_mistyped_command_still_objects_and_answers(config):
     # A space for the hyphen: no command, so the comment objects to the notice.
     github = FakeGitHub(config, make_issue(labels=("bug", "possible-duplicate")))
@@ -5809,6 +5819,29 @@ def test_the_reporter_s_again_after_the_box_counts_as_once_after_an_analysis(con
     assert "assistant-muted" in github.labels_of(12)
 
 
+def test_the_reporter_s_again_after_the_box_counts_the_newer_issues_of_the_day(
+    config,
+):
+    """As a request, it counts every issue of the day, also those opened after
+    the reporter's."""
+    github = muted_by_the_box(dataclasses.replace(config, max_per_day=3))
+    for number in (13, 14, 15):
+        github.store[number] = make_issue(
+            number, author=f"stranger{number}", days_ago=0.1
+        )
+    plan, reactions = command_event(
+        dataclasses.replace(config, max_per_day=3),
+        github,
+        "/assistant again",
+        "reporter",
+        "NONE",
+    )
+    assert (plan.mode, reactions) == ("none", ["confused"])
+    assert plan.notes == [
+        "Daily limit of AI runs reached (max_per_day = 3); the maintainer takes over."
+    ]
+
+
 def test_the_reporter_s_again_after_the_box_waits_for_the_limits(config):
     limited_config = dataclasses.replace(config, max_per_day=0)
     github = muted_by_the_box(limited_config)
@@ -6215,6 +6248,18 @@ def test_only_the_new_issues_of_reporters_before_this_one_count(config):
     # A flood of issues at once: each counts those opened before it, also while
     # their analyses still run, so the next one is the 21st of the day.
     assert opened(github, config, 31, "user31").mode == "none"
+
+
+def test_an_issue_and_a_run_of_exactly_a_day_ago_count_toward_the_daily_limit(
+    config,
+):
+    github = FakeGitHub(
+        config, *new_issues(19, first=2), make_issue(1, author="user1", days_ago=1)
+    )
+    assert opened(github, config).mode == "none"
+    github = FakeGitHub(config, *new_issues(19))
+    github.comment_store[1] = [recorded(101, "follow-up", 1, 1)]
+    assert opened(github, config).mode == "none"
 
 
 def runs(*days_ago):
@@ -7927,6 +7972,27 @@ def test_the_content_of_a_hidden_element_takes_in_the_spans_that_start_in_it():
     assistant.tags.close(spans, 5, 6, rows)
     assert spans == [(0, 2), (5, 9)]
     assert rows.hidden == {5}
+
+
+def test_every_ampersand_of_code_is_guarded():
+    text, guard = assistant.patterns.guarded("a `&x&y` & b")
+    assert (text, guard) == ("a `\ue000x\ue000y` & b", "\ue000")
+    text, _ = assistant.patterns.guarded("`&x&y&z`")
+    assert text == "`\ue000x\ue000y\ue000z`"
+
+
+@pytest.mark.parametrize(
+    ("text", "close"),
+    [
+        # At the start of the text, nothing comes before; the end of the text
+        # isn't before it.
+        ("-->a-", 0),
+        ("--->", -1),
+        ("--->a-->b--->", 5),
+    ],
+)
+def test_an_inline_comment_ends_at_the_first_close_without_a_dash_before(text, close):
+    assert assistant.patterns.plain_comment_close(text, 0) == close
 
 
 @pytest.mark.parametrize(
@@ -9672,6 +9738,46 @@ def test_a_footnote_that_only_another_footnote_refers_to_goes():
     assert assistant.shown_text(text) == (shown, 1)
 
 
+def test_only_a_follow_up_starts_at_the_comment_of_its_event(config):
+    comments = [
+        make_comment(1, "reporter", "a", 2),
+        make_comment(2, "reporter", "b", 1),
+    ]
+
+    def started(mode):
+        task = assistant.context.IssueTask(make_issue(), comments, mode, config, 2)
+        return assistant.context.task_comment(task)
+
+    assert started("follow-up") == comments[1]
+    assert started("triage") is None
+
+
+@pytest.mark.parametrize(
+    ("text", "spans"),
+    [
+        # After a definition in fenced code, and after a row that only looks like
+        # one, the next definition is read.
+        ("```\n[a]: /x\n```\n[b]: /y", [(16, 23, LINK)]),
+        ("[a]:\n\n[b]: /y", [(6, 13, LINK)]),
+        # No definition interrupts a paragraph, also one after fenced code.
+        ("```\n```\nx\n[a]: /x", []),
+        # A list item starts a block of its own.
+        ("x\n- [a]: /x", [(2, 11, f"- {LINK}")]),
+    ],
+)
+def test_each_definition_that_starts_a_block_is_found(text, spans):
+    assert assistant.cleaning.definition_spans(text) == spans
+
+
+def test_a_reference_on_a_row_with_a_backtick_keeps_no_footnote():
+    """The backtick may open code that holds the reference: the safe side."""
+    assert assistant.shown_text("`x` [^1]\n\n[^1]: note") == (
+        f"`x` [^1]\n\n{FOOTNOTE}",
+        1,
+    )
+    assert assistant.shown_text("x [^1]\n\n[^1]: note") == ("x [^1]\n\n[^1]: note", 0)
+
+
 def test_no_definition_reaches_the_engine(config, root, capsys):
     text = 'Card is empty.\n\n[//]: # (Xyzzy)\n[x]: <> "Xyzzy"'
     shown = f"Card is empty.\n\n{LINK}\n{LINK}"
@@ -10683,6 +10789,49 @@ def test_the_parts_that_github_doesn_t_show_as_written_are_counted(
     )
 
 
+@pytest.mark.parametrize(
+    ("text", "end"),
+    [
+        # Only a fence of the same character closes, and one with no words after it.
+        ("```\n~~~~\nx\n```\ny", 14),
+        ("```\n```x\n```\ny", 12),
+        ("```\nx", 5),
+    ],
+)
+def test_fenced_code_ends_at_a_fence_of_its_own_character(text, end):
+    opening = assistant.structures.FENCE_ROW.match(text)
+    assert assistant.structures.closing_fence(text, opening) == end
+
+
+@pytest.mark.parametrize(
+    ("text", "blocks"),
+    [
+        # A comment ends after its `-->`, or with the text.
+        ("<!-- a -->\n| a |\n|---|\n| b |", [(0, 10)]),
+        ("<!---->x\n\n| a |\n|---|", [(0, 7)]),
+        ("<!-- a\n| a |\n|---|", [(0, 18)]),
+        # HTML in fenced code starts no block, and one after the code does.
+        ("```\n<div>\n```\n<div>\nx", [(14, 21)]),
+    ],
+)
+def test_the_html_blocks_of_a_text_end_where_their_kind_ends(text, blocks):
+    reader = assistant.structures.Reader(text)
+    assert assistant.structures.html_blocks(text, reader) == blocks
+
+
+@pytest.mark.parametrize(
+    ("text", "found"),
+    [
+        # A dollar sign after a blank closes nothing: the math runs on to the next.
+        ("$a $ b$", [((0, 7), (1, 6))]),
+        ("$a $ b $c$", [((0, 10), (1, 9))]),
+        ("$a$ b $c$", [((0, 3), (1, 2)), ((6, 9), (7, 8))]),
+    ],
+)
+def test_math_ends_at_the_next_dollar_sign_that_can_close_it(text, found):
+    assert assistant.structures.inline_math(text, 0, len(text)) == found
+
+
 def test_the_spans_of_a_text_without_others_keep_their_order():
     """cut_out keeps the parts of spans outside the hidden ones, and puts a note
     in place of each hidden one that holds a part of them, and says where each note
@@ -10700,6 +10849,10 @@ def test_the_spans_of_a_text_without_others_keep_their_order():
     # Hidden spans side by side, of which the second starts at the end of the first.
     hidden = [(1, 4, "N"), (4, 5, "MM")]
     assert cut([(0, 2), (3, 6)], hidden) == ("aNMMf", [(1, 2), (2, 4)])
+    # A hidden span that only touches the span, or holds nothing of it, has no note.
+    for hidden in ([(0, 2, "N")], [(7, 9, "N")], [(8, 9, "N")]):
+        assert cut([(2, 7)], hidden) == ("cdefg", [])
+    assert cut([(0, 2), (3, 6)], [(4, 4, "N")]) == ("abdef", [])
     # A part that goes over the end of a piece, and spans within each other.
     assert assistant.subtract([(0, 3), (5, 9)], [(2, 4)]) == [(0, 2), (6, 9)]
     assert assistant.between([(1, 3), (2, 3), (4, 6)], 0, 5) == [(0, 1), (3, 4)]
@@ -11741,6 +11894,39 @@ def test_the_numbers_from_1_to_the_largest_of_github_are_looked_up(config):
     assert assistant.named_numbers(github, 12, texts, ()) == {1, largest}
 
 
+@pytest.mark.parametrize(
+    ("rows", "last"),
+    [
+        # An empty title, and one that goes on over a row.
+        (['""'], 0),
+        (['"a', '"'], 1),
+        # A character after its end, or a title that never ends.
+        (['"a"x'], None),
+        (['"a'], None),
+    ],
+)
+def test_the_title_of_a_definition_ends_on_its_row_or_a_later_one(rows, last):
+    def follow(index):
+        return rows[index] if index < len(rows) else None
+
+    assert assistant.cleaning.title(follow, 0, rows[0], 0) == last
+
+
+@pytest.mark.parametrize(
+    ("text", "escape"),
+    [
+        # Below a blank line, a line of dashes makes no heading.
+        ("x\ny\n\n---", ""),
+        ("\n\n---", ""),
+        ("x\ny\nz\n---", "\\"),
+    ],
+)
+def test_a_line_of_dashes_is_escaped_below_a_line_that_it_would_make_a_heading(
+    text, escape
+):
+    assert assistant.cleaning.underline(text, text.index("-")) == escape
+
+
 def test_code_stays_as_it_is(config):
     text = "Run `@decorator #5` and\n```yaml\n# comment @user #9\n```\nthen @user"
     assert assistant.sanitize(text, config) == (
@@ -12110,6 +12296,9 @@ def test_a_shortened_line_keeps_its_cleaning(config):
     # Escapes make the cleaned text longer than the engine's.
     line = assistant.plain("<" * 280, config)
     assert len(line) <= 280 and line == "&lt;" * 69 + "…"
+    # A line of the limit stays whole, and a cut keeps the longest start that fits.
+    assert assistant.plain("a" * 10, config, 10) == "a" * 10
+    assert assistant.plain("a" * 11, config, 10) == "a" * 9 + "…"
 
 
 # Links to the repository
@@ -12153,6 +12342,22 @@ def test_references_link_to_existing_files_lines_and_headings(config):
         config,
     )
     assert link.endswith("blob/HEAD/docs/troubleshooting.md)")
+
+
+def test_a_reference_links_a_heading_only_in_markdown_and_never_above_a_folder(
+    config, root
+):
+    """A text file with a line like a heading has no anchors on GitHub; a path that
+    climbs out of a folder is no path of git's, even where it would lead to one."""
+    (root / "notes.txt").write_text("# Title\n", encoding="utf-8")
+    tracked = {"notes.txt", "docs/../SUPPORT.md"}
+    (root / "SUPPORT.md").write_text("# Support\n", encoding="utf-8")
+    link = assistant.reference_link(
+        {"path": "notes.txt", "anchor": "title"}, tracked, "abc", "en", config
+    )
+    assert link == "[`notes.txt`](https://github.com/owner/project/blob/HEAD/notes.txt)"
+    climbing = {"path": "docs/../SUPPORT.md"}
+    assert assistant.reference_link(climbing, tracked, "abc", "en", config) is None
 
 
 @pytest.mark.parametrize(
@@ -12445,6 +12650,22 @@ def test_the_footer_links_the_first_notice_to_reporters(
     assert assistant.invitation("en", settings) == expected
 
 
+def test_the_footer_links_no_file_outside_the_repository_that_exists(config, root):
+    """Not even one that is there: a file above the checkout, or one of the system,
+    such as /etc/passwd on Linux, is no notice of the repository."""
+    (root.parent / "outside.md").write_text("# Outside\n", encoding="utf-8")
+    for name in ("../outside.md", "/etc/passwd"):
+        settings = dataclasses.replace(config, notices=(name,))
+        assert assistant.notice_link(settings) is None
+
+
+def test_an_english_comment_links_the_first_notice_before_one_named_en(config, root):
+    (root / "docs").mkdir(exist_ok=True)
+    (root / "docs/SUPPORT.en.md").write_text("# Help\n", encoding="utf-8")
+    settings = dataclasses.replace(config, notices=("SUPPORT.md", "docs/SUPPORT.en.md"))
+    assert assistant.notice_link(settings) == f"{NOTICE}#what-happens-with-your-issue"
+
+
 def test_the_anchors_of_the_notice_are_those_of_its_templates():
     # install writes the notices from these templates, in English and in German.
     for language, anchor in [("en", assistant.NOTICE_ANCHOR)] + sorted(
@@ -12700,6 +12921,21 @@ def test_a_priority_that_someone_removed_stays_away(config):
     ]
 
 
+def test_only_the_removal_of_a_priority_keeps_the_priority_away(config):
+    """The removal of another label keeps none away, nor does the addition of a
+    priority whose label the repository deleted since, which GitHub records as no
+    removal."""
+    config = routed(config, cards=())
+    github = routed_github(config, make_issue())
+    github.event_store[12] = [
+        label_event("priority: low", 0.6, "labeled"),
+        label_event("needs-triage", 0.5),
+    ]
+    answer = json.dumps(prioritized())
+    assistant.apply_answer(github, "triage", 12, answer, config, "abc")
+    assert "priority: high" in github.labels_of(12)
+
+
 def test_a_security_report_gets_no_public_priority(config):
     config = routed(config, cards=())
     github = routed_github(config, make_issue())
@@ -12875,6 +13111,21 @@ def test_a_run_again_assigns_the_owners_after_no_change_of_the_assignees(
     assert github.store[12].get("assignees", []) == (
         [{"login": "alice"}] if assigns else []
     )
+
+
+def test_a_follow_up_after_a_new_analysis_is_no_run_again(config):
+    """The analysis that /assistant again posted after the last follow-up ends the
+    conversation, so that follow-up is no comment of an earlier run of this one."""
+    github = FakeGitHub(config, make_issue(labels=("bug", "needs-info")))
+    github.comment_store[12] = [
+        analysis(questions=1, days_ago=4),
+        make_comment(2, "reporter", "Every card is empty.", 3),
+        follow_up(3, days_ago=2),
+        analysis(4, questions=1, days_ago=1),
+    ]
+    answer = json.dumps(make_follow_up())
+    assistant.apply_answer(github, "follow-up", 12, answer, config, "abc")
+    assert len(github.posted(12)) == 1
 
 
 def test_a_follow_up_run_again_assigns_nobody(config):
@@ -13387,6 +13638,56 @@ def test_a_first_analysis_also_searches_the_related_repositories(config, capsys)
     assistant.write_context(github, 12, "triage", config)
     assert (folder / "related-issues.jsonl").read_text("utf-8") == ""
     assert not [call for call in github.calls[calls:] if call[0] == "SIBLING"]
+
+
+RELEASE = "https://github.com/owner/project/releases/tag/v1"
+
+
+@pytest.mark.parametrize(
+    ("text", "edges", "cleaned"),
+    [
+        # An address at the start of the text follows what comes before the text.
+        (f"{RELEASE} x", {}, f"{RELEASE} x"),
+        (f"{RELEASE} x", {"before": "x"}, f"`{RELEASE}` x"),
+        # One at its end what comes after it; a space after it in the text counts.
+        (f"x {RELEASE}", {}, f"x {RELEASE}"),
+        (f"x {RELEASE}", {"after": "X"}, f"x `{RELEASE}`"),
+        (f"{RELEASE} x", {"after": "`"}, f"{RELEASE} x"),
+        # The target of a link is checked also as Markdown reads its entities.
+        ("[a](https://github.com/owner/project/releases/&#46;&#46;/x)", {}, "a"),
+        # A table needs a second line, which a text of many lines has.
+        ("a\n---", {}, "a\n\\---"),
+        # A cross reference at the start follows the character before the text.
+        ("owner/server#12!", {}, None),
+        ("owner/server#12!", {"before": "!"}, "`owner/server#12`!"),
+    ],
+)
+def test_the_edges_of_a_text_decide_what_its_edges_may_link(
+    config, text, edges, cleaned
+):
+    numbers = {"owner/server#12"}
+    linked = "[owner/server#12](https://github.com/owner/server/issues/12)!"
+    result = assistant.cleaning.clean_prose(text, numbers, config, **edges)
+    assert result == (linked if cleaned is None else cleaned)
+
+
+@pytest.mark.parametrize(
+    ("text", "found"),
+    [
+        ("Owner/Server#12", "owner/server#12"),
+        # The largest number of an issue, which has ten digits, and none above.
+        (f"owner/server#{assistant.MAX_NUMBER}", f"owner/server#{2**31 - 1}"),
+        (f"owner/server#{assistant.MAX_NUMBER + 1}", None),
+        ("owner/server#0", None),
+        ("owner/server#00000000012", None),
+        # The number follows the last `#`.
+        ("owner/server#1#2", None),
+        ("owner/other#12", None),
+    ],
+)
+def test_a_reference_names_an_issue_of_a_related_repository(text, found):
+    names = {"owner/server": "owner/server"}
+    assert assistant.cleaning.cross_reference(text, names) == found
 
 
 @pytest.mark.usefixtures("root")
@@ -15118,6 +15419,11 @@ def possible_duplicate(
     body = assistant.render_marker("analysis", lang="en", questions=0, duplicate=7)
     github.comment_store[12] = [make_comment(50, "bot", body, days_ago), *comments]
     return github
+
+
+def test_a_comment_at_the_moment_of_the_duplicate_notice_objects_to_nothing(config):
+    github = possible_duplicate(config, 3, make_comment(51, "reporter", "Hello", 3))
+    assert assistant.sweep(github, NOW) == ["#12: closed as a duplicate of #7."]
 
 
 def test_a_duplicate_closes_three_days_after_the_notice(config):
@@ -18201,6 +18507,21 @@ def test_context_and_apply_need_an_issue_and_a_mode(
     )
     assert code == 1
     assert "context needs an issue and a mode" in capsys.readouterr().out
+    # Each alone is not enough, for apply as well.
+    for command, given in (
+        ("apply", ["--issue", "12"]),
+        ("context", ["--mode", "triage"]),
+    ):
+        code, _, _ = run_main(
+            monkeypatch,
+            tmp_path,
+            sample_root,
+            FakeGitHub(config, make_issue()),
+            command,
+            *given,
+        )
+        assert code == 1
+        assert f"{command} needs an issue and a mode" in capsys.readouterr().out
 
 
 def test_the_apply_command_previews_a_dry_run(
@@ -18220,12 +18541,14 @@ def test_the_apply_command_previews_a_dry_run(
         GITHUB_EVENT_NAME="workflow_dispatch",
         GITHUB_SHA="abc",
         DRY_RUN="true",
-        ENGINE="claude",
+        ENGINE="gemini",
     )
     assert code == 0
     assert "### Issue assistant: triage of #12 (dry run)" in summary
     assert "<details><summary>Comment</summary>" in summary
     assert "\n```markdown\n<!-- issue-assistant:analysis" in summary
+    # The comment names the engine of the step.
+    assert "questions=0 engine=gemini -->" in summary
 
 
 # A fixture: an issue from a file, which the Canary analyzes
@@ -18379,6 +18702,12 @@ def test_a_fixture_is_only_for_context_and_apply(
 
 
 ISSUE = make_issue(12)
+
+
+def test_a_fixture_may_hold_an_open_or_a_closed_issue():
+    for state in ("open", "closed"):
+        issue = make_issue(12, state=state)
+        assert assistant.fixture.fixture_problems(issue, "issue", issue=True) == []
 
 
 @pytest.mark.parametrize(
@@ -18545,6 +18874,38 @@ def test_a_failure_of_github_stops_a_command_with_one_error_and_what_it_wrote(
         "- Failed: comment on #12\n"
         "- Stopped: GitHub failed; running it again completes the rest.\n"
     ) in summary
+
+
+def test_a_failure_of_github_in_a_dry_run_still_shows_the_comments_before_it(
+    monkeypatch, tmp_path, sample_root, config
+):
+    github = FakeGitHub(config, make_issue(), dry_run=True)
+
+    add_labels = github.add_labels
+
+    def failing(number, names):
+        if "needs-info" in names:
+            raise assistant.GitHubError("gh api: Server Error", status=500)
+        add_labels(number, names)
+
+    # GitHub fails on needs-info, after the comment, which the dry run only shows.
+    monkeypatch.setattr(github, "add_labels", failing)
+    code, _, summary = run_main(
+        monkeypatch,
+        tmp_path,
+        sample_root,
+        github,
+        "apply",
+        ISSUE="12",
+        MODE="triage",
+        DRY_RUN="true",
+        RESULT=json.dumps(make_answer(missing_information=["Which version?"])),
+        ENGINE="claude",
+    )
+    assert code == 1
+    assert "- Stopped: GitHub failed; running it again completes the rest." in summary
+    (comment,) = github.previews
+    assert f"```markdown\n{comment.rstrip()}\n```" in summary
 
 
 def test_a_rate_limit_stops_the_context_instead_of_leaving_things_out(
