@@ -18,7 +18,7 @@ On Windows, run them in Git Bash, with `py -3` in place of `python3` and `.venv/
 
 - `coverage run -m pytest && coverage report`: the tests, with every line and branch covered; `pytest -n logical --maxprocesses=8 --cov` runs them on every core, as `scripts/check.sh` does where pytest-xdist and pytest-cov are installed.
 - `pytest tests/test_name.py -k name`: one test.
-- `ruff format . && ruff check --fix .`: the format of the code, and the fixes that Ruff can make.
+- `ruff format . && ruff check --fix .`: the format of the code, and the fixes that Ruff can make; it leaves out the code of the blueprint in `.github/`, which the check *lint* checks with the Ruff of the blueprint.
 - `mypy`: the types, in the strict mode of mypy, as `strict = true` of `[tool.mypy]` in `pyproject.toml` sets it.
 
 `python3 .github/blueprint.py fix run` makes every fix that a command makes for a step of `scripts/check.sh`, as the fix bot makes it in a pull request. `bash scripts/markdownlint.sh --fix` alone fixes what markdownlint can fix in the Markdown, with the version and the rules of the check *lint*, with Node 22 or newer or with Docker.
