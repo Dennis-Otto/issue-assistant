@@ -16,6 +16,7 @@ import json
 import os
 import re
 import runpy
+import socket
 import subprocess
 import sys
 import tomllib
@@ -74,7 +75,16 @@ def action_of(step, **changes):
         "name": "An engine",
         "inputs": inputs,
         "outputs": {key: {"description": key} for key in step.outputs},
+        "runs": {"using": "composite", "steps": [{"run": "true"}]},
     }
+    if "openai-api-key" in inputs:
+        action["runs"]["steps"].append(
+            {
+                "name": "Write Codex proxy config",
+                "run": 'node "$ACTION_PATH/dist/main.js" write-proxy-config \\\n'
+                '  --codex-home "$CODEX_HOME" --port "$PROXY_PORT"\n',
+            }
+        )
     for key, value in changes.items():
         action[key] = value
     return action
@@ -565,6 +575,23 @@ def test_codex_action_must_still_choose_the_profile_through_default_permissions(
     assert len(contract.action_problems(step, action)) == 1
 
 
+def test_codex_action_must_still_write_its_proxy_as_the_provider_of_codex():
+    """The check gives Codex the provider that the action writes with its command
+    write-proxy-config: an action that hands Codex the key another way runs Codex
+    otherwise than the check."""
+    step = step_of("codex")
+    action = action_of(step, runs={"using": "node24", "main": "dist/main.js"})
+    (problem,) = contract.action_problems(step, action)
+    assert problem == (
+        f"{step.where}: {contract.pinned(step.uses)} no longer runs "
+        "write-proxy-config, which writes its proxy into the configuration of its "
+        "command line as the model provider; find out how it hands the command line "
+        "the key, and change ACTION_CLIS in scripts/engine_contract.py"
+    )
+    del action["runs"]
+    assert len(contract.action_problems(step, action)) == 1
+
+
 def test_an_action_without_its_file_fails():
     step = step_of("claude")
     (problem,) = contract.action_problems(step, None)
@@ -594,7 +621,7 @@ def test_actions_reads_each_action_once_and_reports(monkeypatch, capsys, tmp_pat
                 key: value for action in actions for key, value in action[part].items()
             }
             for part in ("inputs", "outputs")
-        }
+        } | {"runs": actions[0]["runs"]}
 
     monkeypatch.setattr(contract, "action_file", action_file)
     assert contract.actions_command() == 0
@@ -1051,10 +1078,18 @@ def test_codex_fails_when_it_stops_or_hangs_before_its_turn(monkeypatch, tmp_pat
 CODEX_PIN = contract.Pin("codex", "@openai/codex", "0.162.1", "openai/codex-action")
 
 
+def test_the_check_points_codex_at_a_port_on_which_nothing_listens():
+    port = contract.closed_port()
+    assert 0 < port < 65536
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", port))
+
+
 def test_codex_runs_with_the_arguments_of_its_step_and_the_profile_of_its_action(
     monkeypatch, tmp_path
 ):
     installed, runs = [], []
+    monkeypatch.setattr(contract, "closed_port", lambda: 9)
 
     def install_package(cli, version, folder):
         installed.append((cli.package, version, folder.name))
@@ -1064,14 +1099,15 @@ def test_codex_runs_with_the_arguments_of_its_step_and_the_profile_of_its_action
     monkeypatch.setattr(contract, "help_of", lambda command, home: CODEX_HELP)
 
     def turn_started(command, env, cwd, started):
-        runs.append((command, env, cwd, started))
+        configuration = Path(env["CODEX_HOME"], "config.toml").read_text("utf-8")
+        runs.append((command, env, cwd, started, configuration))
         return True, ""
 
     monkeypatch.setattr(contract, "turn_started", turn_started)
     checked, problems = contract.check_action_cli(CODEX_PIN, STEPS, tmp_path)
     assert problems == [] and checked == "4 flag(s), 3 key(s) of its configuration"
     assert installed == [("@openai/codex", "0.162.1", "cli")]
-    ((command, env, cwd, started),) = runs
+    ((command, env, cwd, started, configuration),) = runs
     assert command == [
         "/bin/codex",
         "exec",
@@ -1089,6 +1125,19 @@ def test_codex_runs_with_the_arguments_of_its_step_and_the_profile_of_its_action
     assert env["CODEX_HOME"] == str(tmp_path / "home" / ".codex")
     assert env["RUST_LOG"] == "off" and "OPENAI_API_KEY" not in env
     assert (cwd, started) == (tmp_path / "checkout", "turn.started")
+    # The provider of the action's proxy, which needs no login of OpenAI, at the port,
+    # as the action writes it: since 0.176, Codex starts no turn without a login on
+    # OpenAI's own provider.
+    assert tomllib.loads(configuration) == {
+        "model_provider": "codex-action-responses-proxy",
+        "model_providers": {
+            "codex-action-responses-proxy": {
+                "name": "Codex Action Responses Proxy",
+                "base_url": "http://127.0.0.1:9/v1",
+                "wire_api": "responses",
+            }
+        },
+    }
     monkeypatch.setattr(
         contract, "turn_started", lambda *arguments: (False, "Error: unknown\nfield")
     )

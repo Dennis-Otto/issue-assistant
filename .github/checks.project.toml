@@ -408,7 +408,8 @@ the workflow pins, doesn't have or deprecates, or leaves out one that the action
 requires, or its job reads an output that the action doesn't have; the log names the
 workflow, the step, the action and the name. Or openai/codex-action no longer says
 that it selects the permission profile through `default_permissions` of Codex's
-configuration."""
+configuration, or no longer runs `write-proxy-config`, which writes its proxy, which
+holds the key, into Codex's configuration as its model provider."""
 why = """GitHub only warns about an input that an action doesn't have and runs the
 step without it: Codex would run without the sandbox of `permission-profile`, which
 keeps it to reading. An output that the action renamed turns into an empty answer in

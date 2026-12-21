@@ -31,9 +31,12 @@ and for a run without a key, in a home of its own as `analyze` runs it, that fai
 anything but the key, or that complains about its settings. A command line that takes
 its settings from the file that a variable names runs once more with broken settings
 there, which it must refuse naming that file: one that no longer reads the variable,
-or skips the file, would run without them and say nothing. Codex checks its key only
-at OpenAI: it passes when it starts its turn with the arguments of its step and the
-configuration that its action gives it, which --strict-config checks.
+or skips the file, would run without them and say nothing. Codex gets its key from
+the proxy of its action, which the action writes into Codex's configuration as its
+model provider; since 0.176, Codex starts no turn on OpenAI's own provider without a
+login. So it runs with the provider of the proxy, at a port of the loopback on which
+nothing listens, and passes when it starts its turn with the arguments of its step and
+the configuration that its action gives it, which --strict-config checks.
 
 GH_TOKEN reads the files on GitHub; no command line of an engine sees it.
 """
@@ -46,6 +49,7 @@ import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import threading
@@ -116,7 +120,9 @@ class ActionCli:
     description of the input says: openai/codex-action selects the permission
     profile through `default_permissions`. `started` is the type of the JSON event
     with which the command line starts its turn, once it took its arguments and its
-    configuration."""
+    configuration. `provider` is the configuration that the action's command `writes`
+    puts into the home of the command line when the step passes the key: the model
+    provider of the action's proxy, which holds the key, at its `{port}`."""
 
     package: str
     command: str
@@ -131,6 +137,8 @@ class ActionCli:
     # The flags of the check alone: one that fails on a key of the configuration that
     # it doesn't know, and one that lets it run outside a Git repository.
     checking: tuple[str, ...]
+    provider: str
+    writes: str
 
 
 ACTION_CLIS = {
@@ -144,6 +152,16 @@ ACTION_CLIS = {
         home="CODEX_HOME",
         variables={"RUST_LOG": "off"},
         checking=("--strict-config", "--skip-git-repo-check"),
+        # As src/writeProxyConfig.ts of the action writes it into config.toml.
+        provider=(
+            'model_provider = "codex-action-responses-proxy"\n'
+            "\n"
+            "[model_providers.codex-action-responses-proxy]\n"
+            'name = "Codex Action Responses Proxy"\n'
+            'base_url = "http://127.0.0.1:{port}/v1"\n'
+            'wire_api = "responses"\n'
+        ),
+        writes="write-proxy-config",
     )
 }
 
@@ -329,6 +347,13 @@ def action_problems(step: EngineStep, action: Any) -> list[str]:
                 f"to its command line as {setting}; find out how it does, and "
                 "change ACTION_CLIS in scripts/engine_contract.py"
             )
+    if cli and cli.writes not in json.dumps(action.get("runs")):
+        problems.append(
+            f"{step.where}: {name} no longer runs {cli.writes}, which writes its proxy "
+            "into the configuration of its command line as the model provider; find "
+            "out how it hands the command line the key, and change ACTION_CLIS in "
+            "scripts/engine_contract.py"
+        )
     return problems
 
 
@@ -774,6 +799,14 @@ def install_package(cli: assistant.Cli, version: str, folder: Path) -> str:
     return str(folder / "node_modules" / ".bin" / cli.command)
 
 
+def closed_port() -> int:
+    """A port of the loopback on which nothing listens: a command line that the check
+    points at it starts its turn, and its request reaches no one."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        return int(sock.getsockname()[1])
+
+
 def turn_started(
     command: Sequence[str], env: dict[str, str], cwd: Path, started: str
 ) -> tuple[bool, str]:
@@ -812,7 +845,8 @@ def check_action_cli(
     pin: Pin, steps: Iterable[EngineStep], work: Path
 ) -> tuple[str, list[str]]:
     """The flags and the configuration that an engine's action hands to its command
-    line, and that it starts its turn with them, without a key."""
+    line, and that it starts its turn with them, without a key: with the model
+    provider of the action's proxy, at a port on which nothing listens."""
     engine = assistant.ENGINES[pin.key]
     action = ACTION_CLIS[pin.action]
     cli = assistant.Cli(package=action.package, command=action.command, arguments=())
@@ -833,6 +867,9 @@ def check_action_cli(
     )
     home = work / "home"
     (home / f".{action.command}").mkdir(parents=True)
+    (home / f".{action.command}" / "config.toml").write_text(
+        action.provider.format(port=closed_port()), encoding="utf-8"
+    )
     checkout = work / "checkout"
     checkout.mkdir(parents=True)
     env = environment(home) | action.variables
