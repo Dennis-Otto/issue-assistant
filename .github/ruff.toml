@@ -1,0 +1,12 @@
+# The Ruff settings of .github/: those of pyproject.toml, without the code of the
+# blueprint, which the check lint checks in its step "Lint the code of the blueprint"
+# with the Ruff that the blueprint checks it with, from .github/ruff-requirements.txt.
+# A newer Ruff of the project then fails on no code that the project can't change,
+# and a file of the project's own in .github/ keeps the settings of the project.
+#
+# The blueprint keeps this file current: https://github.com/Dennis-Otto/repo-blueprint
+extend = "../pyproject.toml"
+# As the defaults of the root of the repository, which Ruff would take from here.
+src = ["..", "../src"]
+cache-dir = "../.ruff_cache"
+extend-exclude = ["blueprint", "blueprint.py", "github_anchors.py", "mkdocs_blueprint.py"]
