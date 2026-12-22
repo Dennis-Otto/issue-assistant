@@ -6,7 +6,6 @@ import json
 import os
 import re
 import subprocess
-import tomllib
 from collections.abc import Callable
 from dataclasses import dataclass, fields
 from pathlib import Path, PurePosixPath
@@ -69,6 +68,7 @@ from .settings import (
     limit,
     load_findings,
     read_settings,
+    read_toml,
 )
 from .values import did_you_mean
 
@@ -85,6 +85,10 @@ HOST_NAME = re.compile(
     r"[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+",
     re.IGNORECASE,
 )
+
+# A host of [links] hosts, to which a comment may link: in small letters, as the
+# address of a link is compared with it.
+LINK_HOST = r"[a-z0-9-]+(\.[a-z0-9-]+)+"
 
 # The reusable workflow of the findings, which findings.yml calls, and another
 # workflow of a repository may call after the scans of pull requests.
@@ -243,6 +247,39 @@ def check_owners(label: Label) -> list[str]:
     return problems
 
 
+def form_shape(where: str, form: dict[str, Any]) -> list[str]:
+    """What keeps an issue form from the shape that GitHub reads: labels that are
+    names, and a body that lists fields, each with its attributes."""
+    problems = []
+    if not isinstance(form.get("labels") or [], (str, list)):
+        problems.append(
+            f"{where}: labels must be a list of names, or one text of them separated "
+            "by commas"
+        )
+    body = form.get("body") or []
+    if not isinstance(body, list) or not all(
+        isinstance(item, dict) and isinstance(item.get("attributes") or {}, dict)
+        for item in body
+    ):
+        problems.append(
+            f"{where}: body must be a list of fields, each with its type and its "
+            "attributes"
+        )
+    return problems
+
+
+def fields_of_form(form: object) -> list[tuple[dict[str, Any], dict[str, Any]]]:
+    """The fields of an issue form, each with its attributes, without what is no
+    field, which form_shape names."""
+    body = form.get("body") if isinstance(form, dict) else None
+    return [
+        (item, attributes)
+        for item in (body if isinstance(body, list) else [])
+        if isinstance(item, dict)
+        and isinstance(attributes := item.get("attributes"), dict)
+    ]
+
+
 def check_forms(config: Config) -> list[str]:
     problems = []
     defined = {label.name for label in config.labels}
@@ -266,16 +303,27 @@ def check_forms(config: Config) -> list[str]:
         if not isinstance(form, dict):
             problems.append(f"{where} is no issue form")
             continue
+        if shape := form_shape(where, form):
+            problems += shape
+            continue
         for name in labels_of_form(form):
             if name not in defined:
                 problems.append(f"{where}: the label {name} is not in {LABELS_FILE}")
-        for item in form.get("body") or []:
-            attributes = item.get("attributes") or {}
+        for item, attributes in fields_of_form(form):
             if (
                 item.get("type") == "dropdown"
                 and attributes.get("label") == config.area_field
             ):
-                options += attributes.get("options") or []
+                listed = attributes.get("options") or []
+                if isinstance(listed, list) and not any(
+                    isinstance(option, (dict, list)) for option in listed
+                ):
+                    options += listed
+                else:
+                    problems.append(
+                        f"{where}: the options of the field {config.area_field!r} must "
+                        "be a list of texts"
+                    )
             if attributes.get("label") == config.opt_out_field:
                 offered = True
                 problems += opt_out_problems(where, item, config)
@@ -314,11 +362,7 @@ def opt_out_options(config: Config) -> tuple[str, ...]:
             form = load_yaml(path)
         except AssistantError:
             continue
-        body = form.get("body") if isinstance(form, dict) else None
-        for item in body if isinstance(body, list) else []:
-            attributes = item.get("attributes") if isinstance(item, dict) else None
-            if not isinstance(attributes, dict):
-                continue
+        for _, attributes in fields_of_form(form):
             boxes = attributes.get("options")
             if attributes.get("label") != config.opt_out_field:
                 continue
@@ -333,8 +377,12 @@ def opt_out_problems(where: str, item: dict[str, Any], config: Config) -> list[s
     """What keeps the field of [forms] opt_out_field in a form from being one box
     that a reporter may leave unticked."""
     field = f"{where}: the field {config.opt_out_field!r} of [forms] opt_out_field"
-    boxes = (item.get("attributes") or {}).get("options") or []
-    if item.get("type") != "checkboxes" or len(boxes) != 1:
+    boxes = item["attributes"].get("options") or []
+    if (
+        item.get("type") != "checkboxes"
+        or not isinstance(boxes, list)
+        or len(boxes) != 1
+    ):
         return [f"{field} must be checkboxes with one box"]
     if isinstance(boxes[0], dict) and boxes[0].get("required"):
         return [f"{field} must not be required, or every reporter would opt out"]
@@ -450,12 +498,12 @@ def configured_engine(root: Path) -> str:
     """The engine that config.toml of a repository names; the default one without
     the file, or for one that names no engine that the assistant knows, which
     check reports."""
+    where = SETTINGS / "config.toml"
     try:
-        settings = tomllib.loads((root / SETTINGS / "config.toml").read_text("utf-8"))
-        name = settings["engine"]["name"]
-    except (OSError, ValueError, KeyError, TypeError):
+        name = read_toml(root / where, where)["engine"]["name"]
+    except (OSError, SettingsError, KeyError, TypeError):
         return DEFAULT_ENGINE
-    return name if name in ENGINES else DEFAULT_ENGINE
+    return name if isinstance(name, str) and name in ENGINES else DEFAULT_ENGINE
 
 
 def variant_settings(root: Path) -> Config:
@@ -543,7 +591,11 @@ def check_workflows(config: Config) -> list[str]:
                 problems.append(f"{where} is missing; {reinstall()}")
             continue
         expected = expected_workflow(name, config)
-        actual = normalized(load_yaml(path, where), problems, where)
+        try:
+            actual = normalized(load_yaml(path, where), problems, where)
+        except SettingsError as error:
+            problems += error.problems
+            continue
         if actual != expected:
             key = chosen_variant(name, config)
             form = f" for {key} of config.toml" if key else ""
@@ -553,17 +605,26 @@ def check_workflows(config: Config) -> list[str]:
             )
     problems += findings_variant_problems(config)
     problems += failures_variant_problems(config)
-    firewall = config.root / FIREWALL
-    if not firewall.is_file():
-        problems.append(f"{FIREWALL} is missing; {reinstall()}")
-    else:
-        policy = load_yaml(firewall, str(FIREWALL))
-        shape = policy_shape(policy)
-        problems += shape or policy_problems(policy, config.engine)
+    problems += check_firewall(config)
     ignore = config.root / ".gitignore"
-    if not ignore.is_file() or f"/{CONTEXT}/" not in ignore.read_text("utf-8"):
+    if not ignore.is_file() or f"/{CONTEXT}/" not in ignore.read_text(
+        encoding="utf-8", errors="replace"
+    ):
         problems.append(f".gitignore: add /{CONTEXT}/")
     return problems
+
+
+def check_firewall(config: Config) -> list[str]:
+    """The firewall policy is there, and has the shape and the hosts of the template
+    for the engine of the repository."""
+    path = config.root / FIREWALL
+    if not path.is_file():
+        return [f"{FIREWALL} is missing; {reinstall()}"]
+    try:
+        policy = load_yaml(path, str(FIREWALL))
+    except SettingsError as error:
+        return error.problems
+    return policy_shape(policy) or policy_problems(policy, config.engine)
 
 
 def default_branch_name(root: Path) -> str:
@@ -745,13 +806,17 @@ def check_config(config: Config) -> list[str]:
             f"known engines: {', '.join(sorted(ENGINES))}"
         )
     for host in sorted(config.hosts):
-        if not re.fullmatch(r"[a-z0-9-]+(\.[a-z0-9-]+)+", host):
+        if not re.fullmatch(LINK_HOST, host):
             where = (
                 PROJECT_CONFIG
                 if host in config.project_hosts
                 else SETTINGS / "config.toml"
             )
-            problems.append(f"{where}: {host} is no host name")
+            problems.append(
+                f"{where}: write the host {host} in small letters"
+                if re.fullmatch(LINK_HOST, host.lower())
+                else f"{where}: {host} is no host name"
+            )
     problems += related_problems(config)
     problems += digest_problems(config)
     problems += [
@@ -790,7 +855,11 @@ def check_config(config: Config) -> list[str]:
                     f"{name} is missing; it tells reporters who reads their issue"
                 )
                 continue
-            content = path.read_text(encoding="utf-8")
+            try:
+                content = path.read_text(encoding="utf-8")
+            except UnicodeDecodeError as error:
+                problems.append(f"{name} is no UTF-8 text: {error}")
+                continue
             if engine.name not in content or engine.vendor not in content:
                 problems.append(
                     f"{name}: say that {engine.name} by {engine.vendor} reads the issues"

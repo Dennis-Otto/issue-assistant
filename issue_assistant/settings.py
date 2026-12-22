@@ -545,9 +545,10 @@ class Problems:
 
 
 def read_toml(path: Path, where: PurePosixPath) -> dict[str, Any]:
-    """A settings file; one that isn't TOML stops every command."""
+    """A settings file; one that isn't TOML stops every command. The mark of the byte
+    order that some editors of Windows put before its first line is no part of it."""
     try:
-        return tomllib.loads(path.read_text(encoding="utf-8"))
+        return tomllib.loads(path.read_text(encoding="utf-8-sig"))
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as error:
         raise SettingsError([f"{where} is no valid TOML: {error}"]) from None
 
@@ -755,7 +756,7 @@ def load_config(root: Path, repository: str, *, lenient: bool = False) -> Config
             "see https://dennis-otto.github.io/issue-assistant/getting-started.html."
         )
     try:
-        project = project_file.read_text(encoding="utf-8").strip()
+        project = project_file.read_text(encoding="utf-8-sig").strip()
     except UnicodeDecodeError as error:
         raise SettingsError(
             [f"{SETTINGS / 'project.md'} is no UTF-8 text: {error}"]

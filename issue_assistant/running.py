@@ -259,7 +259,9 @@ def event_answer(cli: Cli, printed: str) -> tuple[str | None, object]:
     """The answer and the last message of an error in the JSON events that an
     engine's command line printed, one on each line, of its main agent alone."""
     events = []
-    for line in printed.splitlines():
+    # Not splitlines, which also ends a line at U+2028, U+2029 and U+0085: JSON holds
+    # them as they are, and an answer may quote one from an issue.
+    for line in printed.split("\n"):
         try:
             event = json.loads(line)
         except ValueError:
