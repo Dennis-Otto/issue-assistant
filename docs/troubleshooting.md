@@ -10,6 +10,9 @@ The summary of each run says what the assistant did and why; the runs are under 
 
 The Actions tab shows each job by its name, below the name of the job of your workflow, such as *Issue assistant / Check and post the analysis*. The rows below and the other pages name a job by its id, as the workflows do, beside its name where a newcomer looks for it first:
 
+<details markdown="1">
+<summary>Each job, by its id and its name</summary>
+
 | Workflow | Id | Name in the Actions tab | What it does |
 | --- | --- | --- | --- |
 | Issue assistant | `event` | *Handle the event* | Chooses the task and checks who started a run by hand, without AI |
@@ -25,6 +28,8 @@ The Actions tab shows each job by its name, below the name of the job of your wo
 | Labels | `sync` | *Synchronize labels* | Makes the labels of the repository those of `.github/labels.toml` |
 | Findings | `record` | *Read the record of the reported alerts* | Reads which findings of code scanning were reported before |
 | Findings | `findings` | *Accept or report findings* | Dismisses the accepted findings and reports the others |
+
+</details>
 
 ## Symptoms
 
