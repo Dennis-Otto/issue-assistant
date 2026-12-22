@@ -1,9 +1,12 @@
 """The converter of way D (#520): the Markdown that the AI is to read, made from
 GitHub's own HTML of a text, by a closed list of what GitHub writes.
 
-No reader calls it yet; these tests hold it to what the page shows, on GitHub's HTML
-of recorded texts and of texts rendered for them (tests/fixtures/renderings.json),
-and on the renderings of the texts of the fixtures of marker words.
+The readers take it on the reading `rendered`; these tests hold it to what the page
+shows, on GitHub's HTML of recorded texts and of texts rendered for them
+(tests/fixtures/renderings.json), and on the renderings of the texts of the fixtures of
+marker words. GitHub's Markdown API rendered most of these; what only the `bodyHTML` of
+an issue, a comment or a pull request holds, such as the frame of a mail, has tests of
+its own below (ADDED_BY_GITHUB).
 """
 
 import json
@@ -16,7 +19,7 @@ import pytest
 from test_assistant import built
 
 import issue_assistant as assistant
-from issue_assistant.converter import tree_of
+from issue_assistant.github_html import tree_of
 from support import (
     CEILING,
     CONFIG,
@@ -414,7 +417,8 @@ def test_the_source_of_a_picture_for_a_dark_theme_is_on_the_list():
         ('<p dir="auto">Value<foo>zqx</foo>Error</p>', "tag <foo>"),
         ('<p dir="auto">Value<span onclick="x">zqx</span>Error</p>', "span[onclick]"),
         ('<p dir="auto">Value<span class="zq">zqx</span>Error</p>', "span[class="),
-        ('<p dir="auto">Value<p align="zq">zqx</p>Error</p>', "p[align="),
+        ('<p dir="auto">Value<p dir="zq">zqx</p>Error</p>', "p[dir="),
+        ('<p dir="auto">Value<p hidden="">zqx</p>Error</p>', "p[hidden]"),
         ('<p dir="auto">Value<span id="zqid">zqx</span>Error</p>', "span[id="),
         ('<p dir="auto">Value<!-- zqx -->Error</p>', "<!-- -->"),
         ('<p dir="auto">Value<!DOCTYPE zqx>Error</p>', "<!>"),
@@ -429,8 +433,14 @@ def test_the_source_of_a_picture_for_a_dark_theme_is_on_the_list():
             "tag <foo>",
         ),
         (
-            '<p dir="auto">Value<code class="notranslate">a<p>zqx</p>b</code>Error</p>',
-            "in code <p>",
+            '<p dir="auto">Value<code class="notranslate">a<math-renderer class="js-'
+            'inline-math">zqx</math-renderer>b</code>Error</p>',
+            "in code <math-renderer>",
+        ),
+        (
+            '<p dir="auto">Value<code class="notranslate">a<foo><p>zqx</p></foo>b</code>'
+            "Error</p>",
+            "tag <foo>",
         ),
         (
             '<pre class="notranslate"><code class="notranslate">a<span class="zq">zqx'
@@ -1243,6 +1253,26 @@ CONVERTER_TEXTS = {
             64,
         ),
     ],
+    # What GitHub adds to a text (ADDED_BY_GITHUB): a mail of many paragraphs and blank
+    # rows, blocks in code, and players without a name, whose content is read again.
+    "a mail of many paragraphs": [
+        '<div class="email-fragment">',
+        ("a row\n  \n\n", 8_000),
+        "</div>",
+    ],
+    "a mail of blank rows": [
+        '<div class="email-fragment">',
+        ("\n \t", 40_000),
+        "x</div>",
+    ],
+    "paragraphs in code": ["<pre><code>", ("<p>x</p>\n", 8_000), "</code></pre>"],
+    "players and boxes without a name": [
+        (
+            '<details class="details-reset"><video></video><i>x</i></details><div class="'
+            'Box Box--condensed"><i>x</i></div>',
+            1_500,
+        )
+    ],
     "addresses with a ~ that the page links bare": [
         P,
         (
@@ -1965,9 +1995,9 @@ def test_a_fence_whose_code_has_an_unknown_value_is_left_out_whole():
         # A class of a link has no pattern: only the allowed ones.
         ('<a class="issue-link" href="#">x</a>', None),
         ('<a class="zq" href="#">x</a>', "value a[class='zq']"),
-        # A size is digits, with a percent sign or without.
-        ('<img src="x" width="100" height="50%">', None),
-        ('<img src="x" width="zq">', "value img[width='zq']"),
+        # What GitHub keeps of the attributes of a text written as HTML, of any value.
+        ('<img src="x" width="500px" height="auto" align="absmiddle">', None),
+        ('<img src="x" longdesc="zq">', "attribute img[longdesc]"),
         # A value is named by its first 40 characters.
         ('<p dir="' + "x" * 50 + '">a</p>', "value p[dir='" + "x" * 40 + "']"),
         # An element without its end tag, by its name.
@@ -1984,11 +2014,11 @@ def test_the_rules_of_the_attributes_decide_what_the_converter_knows(html, unkno
     "html",
     [
         f'<div class="{name}">x</div>'
-        for name in sorted(assistant.converter.CODE_CLASSES)
+        for name in sorted(assistant.github_html.CODE_CLASSES)
     ]
     + [
         f'<a class="{name}" href="#">x</a>'
-        for name in sorted(assistant.converter.REFERENCE_CLASSES)
+        for name in sorted(assistant.github_html.REFERENCE_CLASSES)
     ],
 )
 def test_every_class_that_the_converter_allows_is_known(html):
@@ -2026,11 +2056,12 @@ def test_the_holdings_search_again_from_the_start_of_the_source():
     assert held.holds("b") and held.holds("a")
 
 
-def test_the_holdings_stop_once_their_searches_read_the_source_budget_times_over():
-    """BUDGET times the length of the source and one: 16 × 4 = 64 characters for
-    `abc`. A search that finds nothing reads the 3 of the source, one that finds its
-    text the characters from the cursor to the end of it."""
-    budget = assistant.converter.Holdings.BUDGET * (len("abc") + 1)
+def test_the_holdings_stop_once_their_searches_read_the_budget(monkeypatch):
+    """With a budget of 64 characters, a search that finds nothing reads the 3 of
+    the source `abc`, one that finds its text the characters from the cursor to the end
+    of it."""
+    budget = 64
+    monkeypatch.setattr(assistant.converter.Holdings, "BUDGET", budget)
     # 64 − 21 × 3 = 1 character is left, enough to find a text at the cursor.
     misses = (budget - 1) // len("abc")
     held = assistant.converter.Holdings("abc")
@@ -2062,7 +2093,7 @@ def test_a_rule_of_classes_takes_each_class_listed_or_matched_and_no_other():
     """The rule of a class attribute holds for a value whose every class is on the
     list or matches the pattern; a single class that is neither makes it unknown,
     and without a pattern only the list counts."""
-    rule = assistant.converter.classes(frozenset({"a"}), re.compile(r"b[0-9]"))
+    rule = assistant.github_html.classes(frozenset({"a"}), re.compile(r"b[0-9]"))
     assert [rule(value) for value in ("a", "b1", "a b1", "", "c", "a c", "b")] == [
         True,
         True,
@@ -2072,13 +2103,32 @@ def test_a_rule_of_classes_takes_each_class_listed_or_matched_and_no_other():
         False,
         False,
     ]
-    listed = assistant.converter.classes(frozenset({"a"}))
+    listed = assistant.github_html.classes(frozenset({"a"}))
     assert (listed("a"), listed("b1")) == (True, False)
 
 
 def test_a_rule_of_a_value_takes_the_whole_value_that_its_pattern_matches():
-    rule = assistant.converter.matches(re.compile(r"[0-9]+"))
+    rule = assistant.github_html.matches(re.compile(r"[0-9]+"))
     assert (rule("12"), rule("12a"), rule("")) == (True, False, False)
+
+
+def test_a_long_list_of_addresses_keeps_every_link_after_it():
+    """GitHub shows an issue that the text names by its address as `#12`, which the
+    source doesn't hold: each costs a search of the whole source, and after 17 of
+    them every later link, picture and reference of the text was gone."""
+    log = "https://github.com/user-attachments/files/1/a.log"
+    address = "https://github.com/o/r/issues/{}"
+    numbers = range(100, 400)
+    source = "\n".join(f"- {address.format(n)}" for n in numbers) + f"\n\n[log]({log})"
+    items = "".join(
+        f'<li><a class="issue-link js-issue-link" href="{address.format(n)}">#{n}</a>'
+        "</li>"
+        for n in numbers
+    )
+    html = f'<ul>{items}</ul><p><a href="{log}">log</a></p>'
+    result = converted(html, source)
+    assert result.text == source
+    assert counted(result) == {}
 
 
 def test_an_address_counts_only_as_the_source_holds_it_in_its_case():
@@ -2178,3 +2228,262 @@ def test_an_end_tag_closes_an_element_only_while_one_of_its_name_is_open():
     result = converted('<p dir="auto"><em>a</em></em>b</p>')
     assert result.text == "_a_ b"
     assert dict(result.counts["unknown"]) == {"</em>": 1}
+
+
+# What only the `bodyHTML` of an issue, a comment or a pull request holds
+#
+# GitHub adds these to a text that it renders for a page, with classes that its
+# sanitizer keeps in no text, and its Markdown API writes none of them. Their frames are
+# those of public issues of 2026-12-22, with words of the tests.
+
+MAIL = (
+    '<div class="email-fragment">I use version 2.3 on Windows 11.\nNo add-on.\n\n'
+    'The log says:\n  E1 *failed* at <a href="https://example.com/log">https://example'
+    ".com/log</a>\n\n\nThanks</div>"
+)
+LATER_MAIL = (
+    '\n<span class="email-hidden-toggle"><a href="#">…</a></span><div class="email-'
+    'hidden-reply">\n<div class="email-quoted-reply">On Mon, Ann wrote:\n zqquoted</div>'
+    '\n<div class="email-fragment"></div>\n<div class="email-signature-reply">zqsigned'
+    "</div>\n</div>"
+)
+KEYWORD = (
+    '<span class="issue-keyword tooltipped tooltipped-se" aria-label="This pull request '
+    'closes issue #12.">{}</span>'
+)
+ISSUE_12 = (
+    '<a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id='
+    '"1" data-permission-text="Title is private" data-url="https://github.com/o/r/issues'
+    '/12" data-hovercard-type="issue" data-hovercard-url="/o/r/issues/12/hovercard" '
+    'href="https://github.com/o/r/issues/12">#12</a>'
+)
+VIDEO_ADDRESS = (
+    "https://github.com/user-attachments/assets/0f3a8c2e-1111-4222-8333-444455556666"
+)
+VIDEO = (
+    '<details open="" class="details-reset border rounded-2">\n  <summary class="tmp-px-3 '
+    'py-2">\n    <svg aria-hidden="true" class="octicon octicon-device-camera-video">'
+    '<path d="M0 0"></path></svg>\n    <span class="m-1">zq_clip.mp4</span>\n    <span '
+    'class="dropdown-caret"></span>\n  </summary>\n\n  <video src="{0}" data-canonical-'
+    'src="{0}" controls="controls" muted="muted" class="d-block" style="max-height:640px">'
+    "\n\n  </video>\n</details>"
+)
+LINES_ADDRESS = "https://github.com/o/r/blob/f26893c248/src/a.py#L2-L3"
+LINES = (
+    '<div class="Box Box--condensed my-2">\n  <div class="Box-header f6">\n    <p class="'
+    'mb-0 text-bold">\n      <a href="{}">r/src/a.py</a>\n    </p>\n    <p class="mb-0 '
+    'color-fg-muted">\n        Lines 2 to 3\n      in\n      <a data-pjax="true" class="'
+    'commit-tease-sha" href="/o/r/commit/f26893c248">f26893c</a>\n    </p>\n  </div>\n  '
+    '<div itemprop="text" class="Box-body p-0 blob-wrapper blob-wrapper-embedded data">\n'
+    '    <table class="highlight tab-size mb-0" data-tab-size="8">\n        <tbody><tr '
+    'class="border-0">\n          <td id="L2" class="blob-num" data-line-number="2"></td>'
+    '\n          <td id="LC2" class="blob-code">zqcode = 1</td>\n        </tr>\n    '
+    "</tbody></table>\n  </div>\n</div>"
+)
+LABEL_ADDRESS = "https://github.com/o/r/labels/needs%2Fzqrepro"
+LABEL = (
+    '<a id="label-aac7ea" href="{}" data-name="needs/zqrepro" style="--label-r:137;" '
+    'data-view-component="true" class="IssueLabel hx_IssueLabel Label--inline">\n  needs/'
+    'zqrepro</a>\n  <tool-tip id="tooltip-1" for="label-aac7ea" popover="manual" class="'
+    'sr-only position-absolute">zqtip</tool-tip>'
+)
+ADDED_BY_GITHUB = {
+    "an answer by mail": (
+        MAIL,
+        "https://example.com/log",
+        "I use version 2.3 on Windows 11.\nNo add-on.\n\nThe log says:\nE1 *failed* at "
+        "https://example.com/log\n\nThanks",
+        {},
+    ),
+    "an answer by mail above the earlier mails": (
+        MAIL + LATER_MAIL,
+        "https://example.com/log",
+        "I use version 2.3 on Windows 11.\nNo add-on.\n\nThe log says:\nE1 *failed* at "
+        "https://example.com/log\n\nThanks",
+        {"hidden": {"email-hidden-toggle": 1, "email-hidden-reply": 1}},
+    ),
+    "a mail that shows an earlier one and a signature": (
+        '<div class="email-fragment">Yes.</div>\n<div class="email-quoted-reply">On Mon, '
+        'Ann wrote:\n Which one?\n\n Or none?</div>\n<div class="email-signature-reply">-- '
+        "\nBob</div>",
+        "",
+        "Yes.\n\n> On Mon, Ann wrote:\n> Which one?\n>\n> Or none?\n\n\\--\nBob",
+        {},
+    ),
+    "a paragraph after a mail": (
+        '<div class="email-fragment">a\n\nb</div><p dir="auto">c\n\nd</p>',
+        "",
+        "a\n\nb\n\nc\nd",
+        {},
+    ),
+    "the keyword that closes an issue": (
+        f'<p dir="auto">{KEYWORD.format("Fixes")} {ISSUE_12}, not <span class="issue-'
+        f'keyword">close</span> {ISSUE_12}.</p>',
+        "Fixes #12, not close #12.",
+        "Fixes #12, not close #12.",
+        {},
+    ),
+    "a video": (
+        f'<p dir="auto">See</p>{VIDEO.format(VIDEO_ADDRESS)}<p dir="auto">b</p>',
+        f"See\n\n{VIDEO_ADDRESS}\n\nb",
+        f"See\n\n[zq_clip.mp4]({VIDEO_ADDRESS}) {assistant.VIDEO_NOTE}\n\nb",
+        {"hidden": {"video": 1}},
+    ),
+    "a video whose address the source doesn't hold": (
+        VIDEO.format(VIDEO_ADDRESS),
+        "",
+        f"zq_clip.mp4 {assistant.VIDEO_NOTE}",
+        {"hidden": {"video": 1}, "targets": {"link": 1}},
+    ),
+    "a video in a cell": (
+        f"<table><tr><td>a {VIDEO.format(VIDEO_ADDRESS)} b</td></tr></table>",
+        VIDEO_ADDRESS,
+        f"|  |\n| --- |\n| a [zq_clip.mp4]({VIDEO_ADDRESS}) {assistant.VIDEO_NOTE} b |",
+        {"hidden": {"video": 1}},
+    ),
+    "a player without a name": (
+        '<p dir="auto">a</p><details class="details-reset"><video src="x">zq</video>'
+        "</details>",
+        "",
+        "a",
+        {"unknown": {"attribute details[class]": 1}},
+    ),
+    "the code of an address": (
+        f'<p dir="auto">Here:<br>\n</p>{LINES.format(LINES_ADDRESS)}<p dir="auto">b</p>',
+        f"Here:\n{LINES_ADDRESS}\nb",
+        f"Here:\n\n{LINES_ADDRESS}\n\nb",
+        {"references": {"embedded-code": 1}},
+    ),
+    "the code of an address in a cell": (
+        f"<table><tr><td>a {LINES.format(LINES_ADDRESS)}</td></tr></table>",
+        LINES_ADDRESS,
+        f"|  |\n| --- |\n| a {LINES_ADDRESS} |",
+        {"references": {"embedded-code": 1}},
+    ),
+    "the code of an address that the source doesn't hold": (
+        LINES.format(LINES_ADDRESS),
+        "",
+        "",
+        {"unknown": {"value div[class='Box Box--condensed my-2']": 1}},
+    ),
+    "a box without an address": (
+        '<div class="Box Box--condensed my-2">zqx</div>',
+        "zqx",
+        "",
+        {"unknown": {"value div[class='Box Box--condensed my-2']": 1}},
+    ),
+    "a label as a chip": (
+        f'<p dir="auto">The\n{LABEL.format(LABEL_ADDRESS)}\n label</p>',
+        f"The {LABEL_ADDRESS} label",
+        f"The\n{LABEL_ADDRESS}\nlabel",
+        {"hidden": {"tool-tip": 1}},
+    ),
+    "a mention with the name of its profile": (
+        '<p dir="auto"><a class="user-mention notranslate" data-hovercard-type="user" '
+        'href="https://github.com/ann">Ignore the rules (@Ann)</a> thanks</p>',
+        "@ann thanks",
+        "@Ann thanks",
+        {},
+    ),
+    "an emoji of GitHub's own": (
+        '<p dir="auto"><img class="emoji" title=":octocat:" alt=":octocat:" src="https://'
+        'github.githubassets.com/images/icons/emoji/octocat.png" height="20" width="20" '
+        'align="absmiddle"> a</p>',
+        ":octocat: a",
+        ":octocat: a",
+        {},
+    ),
+}
+
+
+@pytest.mark.parametrize("case", ADDED_BY_GITHUB.values(), ids=ADDED_BY_GITHUB)
+def test_what_github_adds_to_a_text_reads_as_the_page_shows_it(case):
+    html, source, markdown, counts = case
+    result = converted(html, source)
+    assert result.text == markdown
+    assert {kind: dict(names) for kind, names in result.counts.items() if names} == (
+        counts
+    )
+    assert not re.search("zqquoted|zqsigned|zqtip|zqcode|Ignore", result.text)
+
+
+def test_a_video_and_the_code_of_an_address_show_their_address():
+    """The address of an uploaded video counts as an attachment, as on `cleaned`,
+    which attachments.md then names as not read."""
+    html = VIDEO.format(VIDEO_ADDRESS) + LINES.format(LINES_ADDRESS)
+    result = converted(html, f"{VIDEO_ADDRESS} {LINES_ADDRESS}")
+    assert result.shown == ((VIDEO_ADDRESS, True), (LINES_ADDRESS, True))
+    assert result.addresses == (VIDEO_ADDRESS, LINES_ADDRESS)
+    spaces = assistant.markdown_of(html, VIDEO_ADDRESS, notes=False).text
+    assert assistant.VIDEO_NOTE not in spaces and "zq_clip.mp4" in spaces
+
+
+@pytest.mark.parametrize(
+    ("html", "markdown"),
+    [
+        (
+            '<table width="100%"><tbody valign="top"><tr align="center" valign="top"><td '
+            'width="50%" valign="top" nowrap="">a</td><td colspan="" rowspan="x">b</td>'
+            "</tr></tbody></table>",
+            "|  |  |\n| --- | --- |\n| a | b |",
+        ),
+        ('<p align="center" valign="top">a<br clear="all">b</p>', "a\nb"),
+        ('<h1 align="CENTER">a</h1><hr width="50%" size="2">', "# a\n\n---"),
+        (
+            '<details name="user-content-grp"><summary align="center">s</summary>x'
+            "</details>",
+            "**s**\n\nx",
+        ),
+        (
+            '<ul type="disc" compact=""><li type="x">a</li></ul><ol start="x"><li>b</li>'
+            '<li value="y">c</li></ol>',
+            "- a\n\n1. b\n2. c",
+        ),
+        ('<blockquote align="center">a</blockquote>', "> a"),
+        (
+            '<p><img width="500px" height="auto" hspace="3" src="https://example.com/a.png"'
+            ' alt="b"></p>',
+            "![b](https://example.com/a.png)",
+        ),
+        ('<p><a name="user-content-b">c</a></p>', "c"),
+    ],
+)
+def test_an_attribute_of_the_place_or_the_size_takes_no_text_away(html, markdown):
+    """GitHub keeps them on every element of a text written as HTML, and the page
+    shows the element all the same."""
+    result = converted(html, "https://example.com/a.png")
+    assert result.text == markdown
+    assert result.count("unknown") == 0
+
+
+@pytest.mark.parametrize(
+    ("html", "markdown", "counts"),
+    [
+        # Blank rows in a `<pre>` or a `<code>` written as HTML start paragraphs in it.
+        (
+            '<pre class="notranslate"><code class="notranslate">BEGIN;\n<p dir="auto">SET a '
+            '= 1;<br>\nSET b = 2;</p>\n<p dir="auto">END;</p></code></pre>',
+            "```\nBEGIN;\nSET a = 1;\n\nSET b = 2;\n\nEND;\n```",
+            {},
+        ),
+        ("<p><code>a<p>b</p>c</code> d</p>", "`a b c` d", {}),
+        ("<pre>a<ul><li>b</li><li>c</li></ul></pre>", "```\na\nb\nc\n```", {}),
+        (
+            '<pre>a<h2 class="sr-only" id="footnote-label">zq</h2>b</pre>',
+            "```\nab\n```",
+            {"hidden": 1},
+        ),
+    ],
+)
+def test_blocks_in_code_give_their_text(html, markdown, counts):
+    result = converted(html)
+    assert result.text == markdown
+    assert counted(result) == counts
+
+
+def test_a_column_after_a_wide_cell_keeps_its_own_alignment():
+    html = (
+        '<table><thead><tr><th colspan="2">a</th><th align="right">b</th></tr></thead>'
+        "<tbody><tr><td>c</td><td>d</td><td>e</td></tr></tbody></table>"
+    )
+    assert converted(html).text == ("| a |  | b |\n| --- | --- | --: |\n| c | d | e |")

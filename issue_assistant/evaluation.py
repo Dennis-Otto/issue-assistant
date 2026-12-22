@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import time
@@ -73,6 +74,9 @@ from .values import command, created, login, moment, stamp
 # The moment that it replays: a minute after the issue was opened, when it had the
 # labels of its form and the analysis would have started.
 OPENING = timedelta(minutes=1)
+
+# An address in a comment, without the punctuation that ends the sentence after it.
+WEB_ADDRESS = re.compile(r"https?://[^\s)<>\]]*[^\s)<>\].,:;!?]")
 
 # Evaluation: how often a first analysis chooses what the maintainers chose
 
@@ -254,8 +258,8 @@ def maintainers_asked(
     when: datetime,
 ) -> bool:
     """Whether a maintainer asked the reporter for more information after the
-    moment: with a question in their first comment, outside of code, or with the
-    label needs-info."""
+    moment: with a question in their first comment, outside of code and of addresses,
+    whose `?` asks nothing, or with the label needs-info."""
     reporter = login(issue.get("user"))
     first = next(
         (
@@ -268,8 +272,8 @@ def maintainers_asked(
         ),
         None,
     )
-    question = first is not None and "?" in CODE.sub(
-        "", HTML_COMMENT.sub("", text_of(first))
+    question = first is not None and "?" in WEB_ADDRESS.sub(
+        "", CODE.sub("", HTML_COMMENT.sub("", text_of(first)))
     )
     return question or any(
         event["event"] == "labeled"

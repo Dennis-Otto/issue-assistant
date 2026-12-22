@@ -39,6 +39,7 @@ from .stripping import *
 from .depth import *
 from .code_languages import *
 from .structures import *
+from .github_html import *
 from .converter import *
 from .page import *
 from .cleaning import *

@@ -219,6 +219,22 @@ def wrote_after_closing(
     return objection
 
 
+def closing_that_asks(issue: dict[str, Any]) -> str | None:
+    """The kind of the assistant's closing comment after which a comment of the
+    reporter waits on the maintainers, by the reason and the labels of the issue
+    alone, which cost no request: as a duplicate, or by a release while it is muted;
+    None for every other issue and for one without `needs-triage`."""
+    labels = label_names(issue)
+    if NEEDS_TRIAGE not in labels:
+        return None
+    reason = issue.get("state_reason")
+    if reason == "duplicate":
+        return "closed-duplicate"
+    if reason == "completed" and MUTED in labels:
+        return "released"
+    return None
+
+
 def awaits_reopening(
     issue: dict[str, Any], comments: list[dict[str, Any]]
 ) -> datetime | None:
@@ -231,15 +247,8 @@ def awaits_reopening(
     that the AI reads the next comment, or removes the label has decided, as well as
     one who answers.
     """
-    labels = label_names(issue)
-    if NEEDS_TRIAGE not in labels:
-        return None
-    reason = issue.get("state_reason")
-    if reason == "duplicate":
-        return wrote_after_closing(issue, comments, "closed-duplicate")
-    if reason == "completed" and MUTED in labels:
-        return wrote_after_closing(issue, comments, "released")
-    return None
+    kind = closing_that_asks(issue)
+    return None if kind is None else wrote_after_closing(issue, comments, kind)
 
 
 def marks_newcomer(comment: dict[str, Any]) -> bool:
@@ -302,12 +311,18 @@ def objected_closings(github: GitHub, now: datetime) -> list[Waiting]:
 
     The comment gave the issue `needs-triage` (reopen_if_answered), which finds
     them at any age; a maintainer who reopens the issue or removes the label ends
-    the waiting as well as one who answers.
+    the waiting as well as one who answers. Every new issue gets that label, and one
+    that a person closed keeps it, so only the comments of the few that such a
+    closing may have closed are read, a request each.
     """
     found = []
     for issue in github.closed_issues_labeled(NEEDS_TRIAGE):
         number = issue["number"]
-        if waits_on_others(issue) or is_maintainer(issue):
+        if (
+            closing_that_asks(issue) is None
+            or waits_on_others(issue)
+            or is_maintainer(issue)
+        ):
             continue
         if since := awaits_reopening(issue, github.comments(number)):
             what = (
