@@ -1,0 +1,25 @@
+# The advisories that OSV-Scanner accepts in the lock files beside this file,
+# requirements-dev.txt, requirements-fuzz.txt and requirements-images.txt, the tools of
+# the checks, of the fuzzing and of the pictures of the documentation: OSV-Scanner reads
+# the osv-scanner.toml in the folder of each lock file. The action ships none of them.
+#
+# An entry of [[IgnoredVulns]] accepts one advisory that no version fixes yet, by its
+# id, with its reason, until ignoreUntil, after which OSV-Scanner reports it again and
+# a person looks again; every other advisory still fails the scan. It writes no rule
+# of Renovate, so the update that fixes it comes as any other: delete the entry with
+# it. The job dependabot alerts of the Release workflow closes the Dependabot alert
+# with the reason and warns two weeks before the date, and every release states these
+# in its OpenVEX document.
+
+[[IgnoredVulns]]
+# CVE-2026-137940: Pillow, an ImageMath divide or modulo of INT32_MIN by -1 traps.
+id = "GHSA-rr9w-vmjp-9cg9"
+ignoreUntil = 2027-01-19
+reason = """No released version of Pillow fixes the advisory, which names every version
+up to 13.0.0, the newest on PyPI on 2026-12-22: the fix is merged upstream, in pull
+request 10641 of Pillow, but not released. The crash is in ImageMath, whose integer
+divide and modulo end the process on INT32_MIN with -1. Only requirements-images.txt
+installs Pillow here, for scripts/images/render.py, which opens, pads and writes the
+pictures of the documentation with Image; neither that script nor Playwright and
+markdown-it-py use ImageMath, and no other module of Pillow imports it. The update of
+Pillow that brings the fix ends this, and no rule of Renovate holds it back."""
