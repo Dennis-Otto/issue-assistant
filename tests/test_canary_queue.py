@@ -631,6 +631,15 @@ def test_the_alarm_fails_when_github_refuses(monkeypatch, broken):
         alarm()
 
 
+def test_the_alarm_fails_when_github_takes_no_comment(monkeypatch):
+    """The notice says that the issue has the comment only once it has it."""
+    listed = [issue(5, {"key": queue.KEY, "run": 6, "attempt": 1})]
+    answers = {("GET", "repos/o/r/issues"): listed, ("POST", "repos/o/r/issues"): None}
+    monkeypatch.setattr(queue, "api", FakeApi(answers))
+    with pytest.raises(SystemExit, match="::error::GitHub didn't take .* on #5"):
+        alarm()
+
+
 # The arguments that end every call of gh: the version of GitHub's API.
 VERSION = ["--header", assistant.API_VERSION_HEADER]
 

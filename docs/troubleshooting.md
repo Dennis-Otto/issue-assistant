@@ -10,6 +10,9 @@ The summary of each run says what the assistant did and why; the runs are under 
 
 The Actions tab shows each job by its name, below the name of the job of your workflow, such as *Issue assistant / Check and post the analysis*. The rows below and the other pages name a job by its id, as the workflows do, beside its name where a newcomer looks for it first:
 
+<details markdown="1">
+<summary>Each job, by its id and its name</summary>
+
 | Workflow | Id | Name in the Actions tab | What it does |
 | --- | --- | --- | --- |
 | Issue assistant | `event` | *Handle the event* | Chooses the task and checks who started a run by hand, without AI |
@@ -25,6 +28,8 @@ The Actions tab shows each job by its name, below the name of the job of your wo
 | Labels | `sync` | *Synchronize labels* | Makes the labels of the repository those of `.github/labels.toml` |
 | Findings | `record` | *Read the record of the reported alerts* | Reads which findings of code scanning were reported before |
 | Findings | `findings` | *Accept or report findings* | Dismisses the accepted findings and reports the others |
+
+</details>
 
 ## Symptoms
 
@@ -63,8 +68,9 @@ The Actions tab shows each job by its name, below the name of the job of your wo
 | `check` says that labels *differ only in case* | GitHub takes `bug` and `Bug` for one label | Keep one of them in `.github/labels.toml` |
 | `check` says that a workflow *differs from the template of the issue assistant* | The workflow was changed by hand, or comes from another release than the action of the check | Run the commands that the message names, which install the templates of the check's release |
 | `check` warns that *neither Dependabot nor Renovate is configured*, or that `.github/dependabot.yml` *updates no package-ecosystem github-actions* | Nothing moves the pins of the workflows to a new release, so the repository keeps the release of its set-up and gets no fix | Add the ecosystem `github-actions` to `.github/dependabot.yml`, or a configuration of Renovate, as [Turn on updates](getting-started.md#turn-on-updates) shows. A repository that runs Renovate from elsewhere, such as with a preset of its organization, can leave it so |
+| A change of `.github/labels.toml` creates no label, and `check` warns that workflows *wait for a push to main* | The default branch has another name, such as `master`, and `install` of an earlier release wrote `main` into the filters of `labels.yml` and `findings.yml` | Run the commands that the warning names, which write the name of your default branch; until then, start *Actions → Labels → Run workflow* by hand |
 | An issue closed when its fix was merged, not with the release | GitHub closes the issues that a merged pull request names | Under *Settings → General → Issues*, clear **Auto-close issues with merged linked pull requests**; a repository without releases sets `close_with_release = false` |
-| A merged pull request with `Fixes #12` left the issue without `fixed-in-next-release` | Its description also has words against the fix before a closing keyword of the issue, such as `doesn't close #12`, `does not yet fully resolve #12` or `partly fixes #12`: a negation right before the keyword, or with only a filler such as *yet*, *fully* or *on its own* in between, or through an infinitive such as `not meant to close #12` or `won't be able to fix #12`; one such clause anywhere decides, and the summary and the log of the sweep name it | Reword the description, and the sweep of the next morning labels the issue, up to 14 days after the merge; or set the label by hand |
+| A merged pull request with `Fixes #12` left the issue without `fixed-in-next-release` | Its description also has words against the fix before a closing keyword of the issue, such as `doesn't close #12`, `no longer closes #12`, `does not yet fully resolve #12` or `partly fixes #12`: a negation right before the keyword, or with only a filler such as *yet*, *fully* or *on its own* in between, or through an infinitive such as `not meant to close #12` or `won't be able to fix #12`; one such clause anywhere decides, and the summary and the log of the sweep name it | Reword the description, and the sweep of the next morning labels the issue, up to 14 days after the merge; or set the label by hand |
 | An issue with `fixed-in-next-release` stays open after a release | The release is a draft or a pre-release, it doesn't contain every pull request that fixes the issue, or a maintainer set the label by hand after it, which waits for the next one | Publish a final release that contains the fixes; the sweep of the next morning closes the issue, or start *Issue lifecycle* by hand |
 | An issue still waits for its reporter after they changed the title | Only a comment or an edit of the text answers the questions | Nothing to fix: the reporter answers in a comment or in the text. To end the waiting yourself, remove `needs-info` |
 | A label of `.github/labels.toml` is missing in the repository | The Labels workflow runs when `labels.toml` changes on the default branch, not before | Run it by hand: `gh workflow run labels.yml` |

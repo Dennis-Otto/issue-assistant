@@ -38,7 +38,8 @@ What the code knows:
 - The comments on the page What reporters see, docs/comments.md: every comment that
   the assistant posts, in English and in German, made by the functions and with the
   texts of the package issue_assistant of the commit that the website is built from, for the
-  demo project of the pictures. No file holds them.
+  demo project of the pictures. No file holds them. The German page,
+  docs/comments.de.md, explains them in German.
 - The tables of the inputs and outputs of the action, from action.yml, on a page
   with the line <!-- action.yml: inputs --> or <!-- action.yml: outputs -->.
 
@@ -845,9 +846,249 @@ KINDS = {
         "the note at the top.",
     ),
 }
-# The part of a page that the comments replace; on GitHub, it says where they are.
+# The same for the German page, docs/comments.de.md.
+KINDS_IN_GERMAN = {
+    "analysis": (
+        "Die erste Analyse",
+        "Ein neues Issue einer meldenden Person, nicht eines Maintainers, bekommt eine "
+        "erste Analyse: was die KI verstanden hat, die wahrscheinliche Ursache mit "
+        "Links zu den Codezeilen, was sich ausprobieren lässt, welche Angaben noch "
+        "fehlen, und verwandte Issues und Discussions. Ihre Fragen setzen das Label "
+        "`needs-info`. Mehr als {open_links} Links zu Issues und Dateien klappen in "
+        "eine Zeile ein, und die Fußzeile verlinkt den Hinweis an Meldende, bittet um "
+        "ein 👍 oder 👎, das die Zusammenfassung des täglichen Durchlaufs zählt, und "
+        "endet mit einem Link zum Projekt.",
+    ),
+    "maintainers": (
+        "Eine Zusammenfassung für die Maintainer",
+        "Antwortet die KI in einer anderen Sprache als der, die die Maintainer lesen, "
+        "`[maintainers] language` der `config.toml`, hier auf eine Meldung auf "
+        "Portugiesisch, endet der Kommentar mit einer eingeklappten Zusammenfassung in "
+        "ihrer Sprache: was das Issue meldet und der Kern der Analyse. Die Reiter "
+        "zeigen sie für Maintainer, die Englisch, und für solche, die Deutsch lesen. "
+        "Ein Kommentar in der Sprache der Maintainer hat keine, und auch keiner zu "
+        "einer möglichen Sicherheitslücke; Rückmeldungen und erste Antworten in den "
+        "Discussions bekommen sie ebenfalls.",
+    ),
+    "duplicate": (
+        "Ein sicheres Duplikat",
+        "Ist die KI sicher, dass ein offenes, älteres Issue dasselbe meldet, sagt die "
+        "Analyse das zuerst. Das Issue bekommt das Label `possible-duplicate` und wird "
+        "{duplicate_grace} Tage später geschlossen, es sei denn, jemand schreibt einen "
+        "Kommentar oder reagiert mit 👎.",
+    ),
+    "elsewhere": (
+        "Ein Issue für ein verwandtes Repository",
+        "Nennt `[related]` der `config.toml` öffentliche Repositorys mit denselben "
+        "Nutzern und Themen, durchsucht die KI auch deren Issues und verlinkt, was "
+        "hilft. Steht das Issue im falschen Repository, sagt ein Satz, wohin es gehören "
+        "könnte, für die Maintainer, die es von Hand übertragen: Von selbst zieht "
+        "nichts um, und nichts wird geschlossen.",
+    ),
+    "named-duplicate": (
+        "Ein Duplikat, das ein Maintainer genannt hat",
+        "Ein Maintainer, der einen Kommentar mit `/assistant duplicate #23` beginnt, "
+        "löst dasselbe aus: Das Issue bekommt das Label `possible-duplicate` und diesen "
+        "Hinweis und wird {duplicate_grace} Tage später geschlossen, es sei denn, jemand "
+        "schreibt einen Kommentar oder reagiert mit 👎. Diesen Kommentar schreibt keine "
+        "KI.",
+    ),
+    "secret": (
+        "Ein Geheimnis im Issue",
+        "Ein Issue, das ein Token, einen Schlüssel oder ein Passwort zu zeigen scheint, "
+        "bekommt eine Warnung ganz oben in seiner Analyse. Die KI wiederholt das "
+        "Geheimnis nie, und eine Antwort mit etwas, das wie eines aussieht, wird nie "
+        "gepostet.",
+    ),
+    "personal": (
+        "Persönliche Daten im Issue",
+        "Ein Issue, das persönliche Daten zu zeigen scheint, etwa eine E-Mail-Adresse "
+        "oder die Adresse eines privaten Servers, bekommt einen Hinweis, wie sie sich "
+        "entfernen lassen.",
+    ),
+    "security": (
+        "Eine mögliche Sicherheitslücke",
+        "Ein Issue, das eine Sicherheitslücke beschreiben könnte, bekommt nur einen "
+        "Verweis auf den vertraulichen Weg der Sicherheitsrichtlinie: keine "
+        "Zusammenfassung, keine Analyse, keine Fragen und keine Duplikate. Der Grund "
+        "für seine Labels in der Zeitleiste ist ein fester Satz statt der Worte der KI.",
+    ),
+    "follow-up": (
+        "Eine Rückmeldung",
+        "Beantwortet die meldende Person die Fragen einer Analyse, in einem Kommentar "
+        "oder durch Bearbeiten des Issues, liest die KI die Antwort und meldet sich mit "
+        "dem, was noch fehlt. Das tut sie höchstens {follow_ups} und nie, sobald der "
+        "Maintainer am Gespräch teilnimmt, auch wenn er dazukommt, während die KI "
+        "schreibt.",
+    ),
+    "answer": (
+        "Eine Antwort auf die Frage eines Maintainers",
+        "Ein Maintainer, der einen Kommentar mit `/assistant ask` und einer Frage "
+        "beginnt, bekommt die Antwort der KI, aus dem Code, der Dokumentation und dem "
+        "Issue, mit den Dateien, auf denen sie beruht. Ihr Text wird geprüft und "
+        "bereinigt wie jeder Text der KI, und jede Frage bekommt eine Antwort.",
+    ),
+    "reminder": (
+        "Eine Erinnerung",
+        "{remind_after} Tage nach einer Frage des Assistenten oder des Maintainers "
+        "bekommt ein Issue ohne Antwort, in einem Kommentar oder durch Bearbeiten "
+        "seines Textes, das Label `stale` und eine Erinnerung, die den Tag nennt, an "
+        "dem es geschlossen wird, und den Kommentar mit den Fragen verlinkt. Diesen "
+        "Kommentar und die folgenden schreibt keine KI.",
+    ),
+    "closed-unanswered": (
+        "Ohne Antwort geschlossen",
+        "{close_after} Tage nach der Frage, an dem Tag, den die Erinnerung genannt hat, "
+        "wird ein Issue, das noch immer ohne Antwort ist, als nicht geplant "
+        "geschlossen.",
+    ),
+    "reopened": (
+        "Durch eine Antwort wieder geöffnet",
+        "Eine Antwort der meldenden Person öffnet ein Issue wieder, das mangels einer "
+        "Antwort geschlossen wurde.",
+    ),
+    "unread": (
+        "Aus einer unlesbaren Seite herausgehalten",
+        "Lässt sich GitHubs Darstellung eines neuen Issues nicht lesen, bei der Lesart "
+        "`rendered`, weiß der Assistent nicht, ob auf der Seite das Kästchen des "
+        "Formulars angekreuzt ist. Er hält die KI heraus, als wäre es das, schaltet das "
+        "Issue stumm und sagt es der meldenden Person. Ihr `/assistant again` lässt die "
+        "KI herein.",
+    ),
+    "let-in": (
+        "Die KI nach dem Kästchen hereingelassen",
+        "Wer die KI mit dem Kästchen des Formulars herausgehalten hat und auf einem "
+        "Issue ohne Analyse `/assistant again` schreibt, bekommt diese Notiz. Ihr "
+        "verborgener Vermerk hält die eine Bitte des Issues und den Lauf des Tages "
+        "fest.",
+    ),
+    "closed-duplicate": (
+        "Als Duplikat geschlossen",
+        "{duplicate_grace} Tage nach dem Hinweis auf ein sicheres Duplikat, ohne einen "
+        "Kommentar oder ein 👎, wird das Issue als Duplikat des Originals geschlossen.",
+    ),
+    "fixed": (
+        "Durch einen Pull Request behoben",
+        "Ein gemergter Pull Request, der das Issue mit `Fixes #42` nennt, markiert es "
+        "mit `fixed-in-next-release`. Das Issue bleibt offen, bis ein Release den Fix "
+        "ausliefert.",
+    ),
+    "implemented": (
+        "Durch einen Pull Request umgesetzt",
+        "Ein Wunsch nach einer Funktion, also ein Issue mit dem Label `enhancement` "
+        "oder dem Issue-Typ Feature und ohne das Label `bug`, hatte kein Problem zu "
+        "beheben: Der Hinweis zum Merge sagt stattdessen, was der Pull Request umgesetzt "
+        "hat.",
+    ),
+    "released": (
+        "Veröffentlicht",
+        "Liefert ein Release den Fix aus, wird das Issue mit einem Link auf das Release "
+        "geschlossen und dem Meilenstein seiner Version zugeordnet. Der Kommentar nennt "
+        "die {reopen_after_release} Tage, in denen ein Kommentar der meldenden Person es "
+        "wieder öffnet.",
+    ),
+    "released-muted": (
+        "Veröffentlicht, auf einem stummgeschalteten Issue",
+        "Auf einem Issue, das die meldende Person oder ein Maintainer stummgeschaltet "
+        "hat, liest keine KI einen Kommentar nach dem Release, deshalb verspricht der "
+        "Kommentar kein Wiederöffnen: Ein Kommentar der meldenden Person gibt dem Issue "
+        "jederzeit `needs-triage`, und die Übersicht führt es für die Maintainer auf, "
+        "bis einer antwortet.",
+    ),
+    "released-feature": (
+        "Veröffentlicht, auf einem Funktionswunsch",
+        "Ein Funktionswunsch erfährt, wie sich das Gewünschte nutzen lässt, und dass "
+        "ein Kommentar innerhalb von {reopen_after_release} Tagen ihn wieder öffnet, "
+        "wenn etwas fehlt.",
+    ),
+    "released-feature-muted": (
+        "Veröffentlicht, auf einem stummgeschalteten Funktionswunsch",
+        "Auf einem stummgeschalteten Funktionswunsch bittet der Kommentar die meldende "
+        "Person, den Maintainern zu schreiben, wenn etwas fehlt, wie auf jedem "
+        "stummgeschalteten Issue.",
+    ),
+    "reopened-release": (
+        "Nach dem Release wieder geöffnet",
+        "Schreibt die meldende Person innerhalb von {reopen_after_release} Tagen nach "
+        "dem Release, dass das Problem weiter besteht, liest die KI den Kommentar, und "
+        "das Issue wird wieder geöffnet. Bei einem Dank oder einer Frage bleibt es "
+        "geschlossen.",
+    ),
+    "locked": (
+        "Lange nach dem Schließen gesperrt",
+        "Nur wenn `lock_closed_after_days` von `[lifecycle]` gesetzt ist, hier auf "
+        "{lock_example} Tage: Ein Issue, das länger geschlossen ist, und mindestens die "
+        "{reopen_after_release} Tage nach einem Release, bekommt diese Zeile und wird "
+        "als gelöst gesperrt, es sei denn, es ist ausgenommen oder jemand hat es zuvor "
+        "entsperrt.",
+    ),
+    "discussion-answer": (
+        "Eine erste Antwort in den Discussions",
+        "Nur wo `[discussions]` der `config.toml` Kategorien nennt, etwa `Q&A`: Eine "
+        "neue Discussion dort von jemandem, der das Repository nicht betreut, bekommt "
+        "eine erste Antwort der KI, aus dem Code, der Dokumentation, den Issues und den "
+        "anderen Discussions, geprüft und bereinigt wie jede Analyse und mitgezählt in "
+        "den Grenzen des Tages. Der Assistent markiert sie nie als Antwort, das kann die "
+        "fragende Person tun, und hält sich aus einer Discussion heraus, an der zuerst "
+        "ein Maintainer teilgenommen hat.",
+    ),
+    "discussion-bug": (
+        "Ein Fehler in den Discussions",
+        "Meldet die Frage einen Fehler, endet die Antwort mit einem Link zum Formular "
+        "für Fehlermeldungen, damit die Maintainer ihn verfolgen können. Hier zeigt die "
+        "Discussion außerdem ein Token, das ganz oben die Warnung bekommt.",
+    ),
+    "discussion-feature": (
+        "Ein Funktionswunsch in den Discussions",
+        "Ein Wunsch nach einer neuen Funktion bekommt, was es heute gibt, und einen "
+        "Link zu den Formularen der Issues. Hier zeigt die Discussion außerdem eine "
+        "E-Mail-Adresse, die ganz oben den Hinweis bekommt.",
+    ),
+}
+
+
+class Around(NamedTuple):
+    """The words of a page around the comments, in the language of the page."""
+
+    kinds: dict[str, tuple[str, str]]
+    # How often the assistant follows up: once, twice, and any other number.
+    times: tuple[str, str, str]
+    fold: str
+    # The heading of the table of how an analysis begins, what it says, the first
+    # column, and the name of the row for every other kind.
+    begins: str
+    begins_text: str
+    kind: str
+    other_kind: str
+
+
+AROUND = {
+    "en": Around(
+        kinds=KINDS,
+        times=("once", "twice", "{} times"),
+        fold="The comment",
+        begins="How an analysis begins",
+        begins_text="The first sentence of an analysis thanks the reporter for the "
+        "kind of issue that the AI chose, one of the labels of the group `type`:",
+        kind="Kind",
+        other_kind="any other kind",
+    ),
+    "de": Around(
+        kinds=KINDS_IN_GERMAN,
+        times=("einmal", "zweimal", "{}-mal"),
+        fold="Der Kommentar",
+        begins="Wie eine Analyse beginnt",
+        begins_text="Der erste Satz einer Analyse dankt für die Art von Issue, die die "
+        "KI gewählt hat, eines der Labels der Gruppe `type`:",
+        kind="Art",
+        other_kind="jede andere Art",
+    ),
+}
+# The part of a page that the comments replace; on GitHub, it says where they are. It
+# names the language of the page, English if left out.
 REGION = re.compile(
-    r"^<!-- comments of issue_assistant -->$.*?^<!-- end of the comments -->$",
+    r"^<!-- comments of issue_assistant(?:: (?P<language>[a-z]{2}))? -->$.*?"
+    r"^<!-- end of the comments -->$",
     re.MULTILINE | re.DOTALL,
 )
 # The placeholder of a comment, ending in the code of its language, such as -zh.
@@ -1160,9 +1401,9 @@ def reminder(ia: ModuleType, language: str) -> str:
     )
 
 
-def examples(**settings: Any) -> list[Example]:
-    """The comments of the page, in the order of the life of an issue, for a
-    repository with these settings of its Config."""
+def examples(page: str = "en", **settings: Any) -> list[Example]:
+    """The comments of the page in the language `page`, in the order of the life of an
+    issue, for a repository with these settings of its Config."""
     ia = assistant()
     texts: dict[str, dict[str, str]] = {kind: {} for kind in KINDS}
     with tempfile.TemporaryDirectory() as folder:
@@ -1179,39 +1420,41 @@ def examples(**settings: Any) -> list[Example]:
         for language in MORE_LANGUAGES:
             texts["analysis"][language] = first_analysis(ia, config, language)
             texts["reminder"][language] = reminder(ia, language)
-    rules = timings(ia)
+    rules = timings(ia, page=page)
     return [
         Example(kind, title, when.format(**rules), texts[kind])
-        for kind, (title, when) in KINDS.items()
+        for kind, (title, when) in AROUND[page].kinds.items()
     ]
 
 
-def timings(ia: ModuleType, lifecycle: Any = None) -> dict[str, Any]:
-    """The timing rules of the assistant, for the texts of KINDS: those of
-    `lifecycle`, or the defaults of [lifecycle] in config.toml."""
+def timings(ia: ModuleType, lifecycle: Any = None, page: str = "en") -> dict[str, Any]:
+    """The timing rules of the assistant, for the texts of KINDS in the language
+    `page`: those of `lifecycle`, or the defaults of [lifecycle] in config.toml."""
     lifecycle = lifecycle or ia.DEFAULT_LIFECYCLE
     follow_ups = lifecycle.max_follow_ups
+    once, twice, often = AROUND[page].times
     return {
         "remind_after": lifecycle.remind_after_days,
         "close_after": lifecycle.close_after_days,
         "duplicate_grace": lifecycle.duplicate_grace_days,
         "open_links": ia.MAX_OPEN_LINKS,
         "reopen_after_release": lifecycle.reopen_after_release_days,
-        "follow_ups": {1: "once", 2: "twice"}.get(follow_ups, f"{follow_ups} times"),
+        "follow_ups": {1: once, 2: twice}.get(follow_ups, often.format(follow_ups)),
         "lock_example": LOCK_EXAMPLE,
     }
 
 
-def thanks_rows(ia: ModuleType) -> list[str]:
+def thanks_rows(ia: ModuleType, page: str = "en") -> list[str]:
     """The table of how an analysis begins, for each kind of issue."""
+    around = AROUND[page]
     kinds = [
         key.removeprefix("thanks.")
         for key in ia.TEXT["en"]
         if key.startswith("thanks.")
     ]
-    rows = ["| Kind | English | Deutsch |", "| --- | --- | --- |"]
+    rows = [f"| {around.kind} | English | Deutsch |", "| --- | --- | --- |"]
     for kind in [*(kind for kind in kinds if kind != "default"), "default"]:
-        name = "any other kind" if kind == "default" else f"`{kind}`"
+        name = around.other_kind if kind == "default" else f"`{kind}`"
         texts = [cell(ia.thanks(language, kind, REPORTER)) for language in LANGUAGES]
         rows.append(f"| {name} | {' | '.join(texts)} |")
     return rows
@@ -1221,14 +1464,23 @@ def placeholder(kind: str, language: str) -> str:
     return f"ia-comment-{kind}-{language}"
 
 
-def comments_part(shown: list[Example], thanks: list[str]) -> str:
-    """The Markdown of the comments, with a placeholder for each of them. The first
-    comment shows, and the others fold, so that the page stays short on a phone."""
-    lines = []
+def heading(page: str, title: str, english: str) -> list[str]:
+    """A heading of the page, with the anchor of the English one above it in another
+    language, as every German page has it, so that a link leads to both."""
+    anchor = [] if page == "en" else [f'<a id="{assistant().slug(english)}"></a>', ""]
+    return [*anchor, f"## {title}", ""]
+
+
+def comments_part(shown: list[Example], thanks: list[str], page: str = "en") -> str:
+    """The Markdown of the comments, with a placeholder for each of them, in the
+    language `page`, whose tab comes first. The first comment shows, and the others
+    fold, so that the page stays short on a phone."""
+    around, lines = AROUND[page], []
     for number, example in enumerate(shown):
-        fold = '???+ note "The comment"' if number == 0 else '??? note "The comment"'
-        lines += [f"## {example.title}", "", example.when, "", fold, ""]
-        for language in example.texts:
+        fold = f'???{"" if number else "+"} note "{around.fold}"'
+        lines += heading(page, example.title, KINDS[example.kind][0])
+        lines += [example.when, "", fold, ""]
+        for language in sorted(example.texts, key=lambda code: code != page):
             name = (LANGUAGES | MORE_LANGUAGES)[language]
             lines += [
                 f'    === "{name}"',
@@ -1236,14 +1488,8 @@ def comments_part(shown: list[Example], thanks: list[str]) -> str:
                 f"        {placeholder(example.kind, language)}",
                 "",
             ]
-    lines += [
-        "## How an analysis begins",
-        "",
-        "The first sentence of an analysis thanks the reporter for the kind of issue "
-        "that the AI chose, one of the labels of the group `type`:",
-        "",
-        *thanks,
-    ]
+    lines += heading(page, around.begins, AROUND["en"].begins)
+    lines += [around.begins_text, "", *thanks]
     return "\n".join(lines)
 
 
@@ -1297,10 +1543,12 @@ def markdown_html(text: str) -> str:
     return markdown.markdown(text, extensions=["admonition", "pymdownx.superfences"])
 
 
-def gallery(convert: Callable[[str], str]) -> tuple[str, dict[str, str]]:
-    """The Markdown of the comments and the HTML of each of them."""
-    shown = examples()
-    part = comments_part(shown, thanks_rows(assistant()))
+def gallery(
+    convert: Callable[[str], str], page: str = "en"
+) -> tuple[str, dict[str, str]]:
+    """The Markdown of the comments in the language `page` and the HTML of each."""
+    shown = examples(page)
+    part = comments_part(shown, thanks_rows(assistant(), page), page)
     cards = {
         placeholder(example.kind, language): comment_html(text, convert)
         for example in shown
@@ -1312,9 +1560,10 @@ def gallery(convert: Callable[[str], str]) -> tuple[str, dict[str, str]]:
 def with_gallery(markdown: str, convert: Callable[[str], str]) -> str:
     """The page with the comments in place of the part that asks for them, which
     keeps the HTML of each comment for the page's HTML."""
-    if not REGION.search(markdown):
+    region = REGION.search(markdown)
+    if not region:
         return markdown
-    part, cards = gallery(convert)
+    part, cards = gallery(convert, region["language"] or "en")
     GALLERY.update(cards)
     return REGION.sub(lambda _: part, markdown, count=1)
 

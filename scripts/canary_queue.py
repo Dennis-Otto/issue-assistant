@@ -318,13 +318,15 @@ def alarm(
         number = int(item["number"])
         if state.get("run") == run and state.get("attempt") == attempt:
             return f"#{number} already reports this run"
-        api(
+        commented = api(
             "POST",
             f"repos/{repository}/issues/{number}/comments",
             {
                 "body": f"The AI waits for its runner again, in [the run]({url}):\n\n{line}\n"
             },
         )
+        if commented is None:
+            raise SystemExit(f"::error::GitHub didn't take the comment on #{number}.")
         return f"commented on #{number}"
     # The label of a repository whose .github/labels.toml lacks it.
     if api("GET", f"repos/{repository}/labels/{LABEL}") is None:

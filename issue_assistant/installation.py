@@ -37,9 +37,12 @@ from .settings import Config, lifecycle_problems, load_config
 from .setup_check import (
     chosen_variant,
     configured_engine,
+    filter_branch,
     firewall_policy,
+    git_says,
     notice_language,
     notice_template,
+    on_branch,
     stale_notice,
     template_text,
     turned_off,
@@ -67,21 +70,6 @@ GITHUB_REMOTE = re.compile(
     r"(?:https://(?:[^/@]+@)?github\.com/|(?:ssh://)?git@github\.com[:/])"
     r"(?P<name>\S+?)(?:\.git)?/?"
 )
-
-
-def git_says(folder: Path, *args: str) -> str | None:
-    """What git prints for `args` in `folder`; None when git fails or is missing."""
-    try:
-        result = subprocess.run(
-            ["git", "-C", str(folder), *args],
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            check=False,
-        )
-    except FileNotFoundError:
-        return None
-    return result.stdout.strip() if result.returncode == 0 else None
 
 
 def release_of(tool: Path, ref: str | None, version: str | None) -> tuple[str, str]:
@@ -406,7 +394,8 @@ def install(
     """Write the workflows and the firewall policy of the templates into a repository.
 
     Each workflow from its template, or from its variant where a key of config.toml
-    chooses one (VARIANT_KEYS). The workflow of the discussions only when
+    chooses one (VARIANT_KEYS), with the default branch of the repository in its
+    filters (filter_branch). The workflow of the discussions only when
     config.toml names categories whose discussions get a first answer, as the
     starter does, or when it is there already. The starters are only written when they are missing: labels,
     project.md, config.toml, findings.toml, and, with the starter labels, the forms of
@@ -421,14 +410,17 @@ def install(
     done = settings_for(root, engine) if engine else []
     # The keys of config.toml that choose a variant of a template (VARIANT_KEYS).
     variants = variant_settings(root)
+    branch = filter_branch(root)
 
     def write(name: str) -> None:
         target = root / WORKFLOWS / name
         target.parent.mkdir(parents=True, exist_ok=True)
-        content = pinned(template_text(name, variants), ref, version)
-        target.write_text(content, encoding="utf-8", newline="\n")
+        template = template_text(name, variants)
+        text = on_branch(template, branch)
+        target.write_text(pinned(text, ref, version), encoding="utf-8", newline="\n")
         key = chosen_variant(name, variants)
         form = f" for {key}" if key else ""
+        form += f" on the default branch {branch}" if text != template else ""
         done.append(f"wrote {WORKFLOWS / name}{form}")
 
     for name in TEMPLATE_WORKFLOWS:

@@ -44,14 +44,14 @@ sample = "De kaart toont niets als ik een pijl gooi, en dat is niet goed."
 "thanks.feedback" = "Bedankt voor het testen en voor je feedback, @{author}!"
 "thanks.maintenance" = "Bedankt voor je melding, @{author}!"
 intro = """\
-  Ik ben de issue-assistent van deze repository en heb er een eerste blik op geworpen. \
-  De maintainers lezen ook elk issue."""
+  Ik ben de issue-assistent van deze repository en heb een eerste blik op je issue \
+  geworpen. De maintainers lezen ook elk issue."""
 summary = "Samenvatting"
 analysis = "Eerste analyse"
-next_steps = "Het proberen waard"
+next_steps = "Wat je kunt proberen"
 missing = "Benodigde informatie"
 "missing.intro" = """\
-  Vul om verder te kunnen het volgende aan, in een reactie of door het issue te \
+  Voeg om verder te kunnen het volgende toe, in een reactie of door het issue te \
   bewerken:"""
 "missing.outro" = """\
   Zonder antwoord volgt na {remind_days} een herinnering en wordt het issue na \
@@ -59,10 +59,10 @@ missing = "Benodigde informatie"
 duplicate = "Mogelijk duplicaat"
 "duplicate.text" = "Dit lijkt een duplicaat van #{number}: {reason}"
 "duplicate.close" = """\
-  Als dat klopt, hoef je niets te doen: het issue wordt over {grace_days} gesloten als \
-  duplicaat van #{number}, zodat het gesprek op één plek blijft. Een 👍 op #{number} \
-  laat zien dat meer mensen getroffen zijn. Gaat het om iets anders, schrijf dan een \
-  reactie of reageer op deze reactie met 👎, dan blijft het open."""
+  Als dat klopt, hoef je niets te doen: het issue wordt over {grace_days} gesloten \
+  als duplicaat van #{number}, zodat het gesprek op één plek blijft. Een 👍 op \
+  #{number} laat zien dat meer mensen er last van hebben. Gaat het om iets anders, \
+  schrijf dan een reactie of reageer op deze reactie met 👎, dan blijft het open."""
 "duplicate.named" = """\
   @{author}, een maintainer heeft dit issue gemarkeerd als duplicaat van #{number}."""
 related = "Gerelateerd"
@@ -70,8 +70,8 @@ discussion = "discussie"
 "belongs_in" = """\
   Dit hoort mogelijk eerder bij {repository}; in dat geval kan een maintainer het \
   issue daarheen overzetten."""
-references = "Waar te kijken"
-links = "Waar te kijken: {count} links"
+references = "Waar je kunt kijken"
+links = "Waar je kunt kijken: {count} links"
 maintainers = "Voor de maintainers, in het Nederlands"
 "sensitive.secret" = """\
   > [!WARNING]\n> Dit issue lijkt een geheim te tonen, zoals een token, een sleutel of \
@@ -83,30 +83,30 @@ maintainers = "Voor de maintainers, in het Nederlands"
   openbaar IP-adres of het adres van een privéserver. Wil je ze liever niet tonen, \
   bewerk dan het bericht en verwijder de eerdere versie uit de bewerkingsgeschiedenis."""
 security = """\
-  > [!CAUTION]\n> Dit kan een beveiligingslek beschrijven. Meld het vertrouwelijk, \
-  zoals beschreven in het [beveiligingsbeleid]({policy}), en verwijder de details \
-  hier."""
+  > [!CAUTION]\n> Dit beschrijft mogelijk een beveiligingslek. Meld het \
+  vertrouwelijk, zoals beschreven in het [beveiligingsbeleid]({policy}), en verwijder \
+  hier de details."""
 footer = """\
   <sub>🤖 Automatische eerste analyse door {engine}, op basis van de code, de \
-  documentatie en eerdere issues. Ze kan fout zijn; de maintainers beslissen.{labels} \
-  {feedback}</sub>"""
+  documentatie en eerdere issues. Ze kan fouten bevatten; de maintainers \
+  beslissen.{labels} {feedback}</sub>"""
 labels = " Labels: {labels}."
 about = "[Hoe de assistent werkt]({notice})"
 credit = "[issue-assistent]({project})"
-feedback = "Een 👍 of 👎 op deze reactie laat de maintainers weten of ze geholpen heeft."
+feedback = "Een 👍 of 👎 laat de maintainers weten of deze reactie nuttig was."
 "feedback.duplicate" = """\
-  Een 👍 of 👎 op deze reactie laat de maintainers weten of ze geholpen heeft; een 👎 \
-  houdt het issue ook open."""
+  Een 👍 of 👎 laat de maintainers weten of deze reactie nuttig was; een 👎 houdt het \
+  issue ook open."""
 "follow-up.thanks" = "Bedankt voor je antwoord, @{author}!"
 "follow-up.missing" = "Nog nodig"
-"follow-up.missing.intro" = "Vul ook nog aan:"
+"follow-up.missing.intro" = "Voeg ook nog toe:"
 "follow-up.footer" = """\
-  <sub>🤖 Automatische opvolging door {engine}. Ze kan fout zijn; de maintainers \
-  beslissen. {feedback}</sub>"""
+  <sub>🤖 Automatische vervolgreactie van {engine}. Ze kan fouten bevatten; de \
+  maintainers beslissen. {feedback}</sub>"""
 "answer.intro" = "@{asker}, hier is mijn antwoord op [je vraag]({question}):"
 "answer.footer" = """\
-  <sub>🤖 Automatisch antwoord door {engine}, op basis van de code, de documentatie en \
-  dit issue. Het kan fout zijn; controleer het voordat je erop vertrouwt. \
+  <sub>🤖 Automatisch antwoord door {engine}, op basis van de code, de documentatie \
+  en dit issue. Het kan fouten bevatten; controleer het voordat je erop vertrouwt. \
   {feedback}</sub>"""
 "discussion.intro" = """\
   Bedankt voor je vraag, @{author}! Ik ben de issue-assistent van deze repository en \
@@ -119,7 +119,7 @@ feedback = "Een 👍 of 👎 op deze reactie laat de maintainers weten of ze geh
   Dit klinkt als een verzoek om een nieuwe functie. Stel die voor door [een issue te \
   openen]({form}), zodat de maintainers het kunnen volgen."""
 "discussion.missing.intro" = """\
-  Vul om nauwkeuriger te kunnen antwoorden het volgende aan in een reactie:"""
+  Voeg voor een nauwkeuriger antwoord het volgende toe in een reactie:"""
 "discussion.sensitive.secret" = """\
   > [!WARNING]\n> Deze discussie lijkt een geheim te tonen, zoals een token, een \
   sleutel of een wachtwoord. Verwijder het door het bericht te bewerken, verwijder de \
@@ -131,8 +131,8 @@ feedback = "Een 👍 of 👎 op deze reactie laat de maintainers weten of ze geh
   bewerk dan het bericht en verwijder de eerdere versie uit de bewerkingsgeschiedenis."""
 "discussion.footer" = """\
   <sub>🤖 Automatisch eerste antwoord door {engine}, op basis van de code, de \
-  documentatie en eerdere issues en discussies. Het kan fout zijn; controleer het \
-  voordat je erop vertrouwt.{answerable} {feedback}</sub>"""
+  documentatie en eerdere issues en discussies. Het kan fouten bevatten; controleer \
+  het voordat je erop vertrouwt.{answerable} {feedback}</sub>"""
 "discussion.answerable" = " Als het je vraag beantwoordt, kun je het als antwoord markeren."
 reminder = """\
   @{author}, een vriendelijke herinnering: dit issue wacht nog op je antwoord op \
@@ -145,10 +145,13 @@ reminder = """\
   Bedankt voor je melding!"""
 "closed-duplicate" = """\
   Gesloten als duplicaat van #{number}, zoals {grace_days} geleden aangekondigd. Ga \
-  daar verder; een 👍 op #{number} laat zien dat meer mensen getroffen zijn. Was dit \
-  een vergissing, schrijf dan een reactie en de maintainers heropenen het."""
+  daar verder; een 👍 op #{number} laat zien dat meer mensen er last van hebben. Was \
+  dit een vergissing, schrijf dan een reactie en de maintainers heropenen het."""
 "let-in" = "Bedankt, @{author}: de AI mag dit issue nu lezen, zoals je vroeg, en de analyse volgt. Je kunt dit één keer per issue vragen."
-unread = "Bedankt, @{author}. GitHubs pagina van dit issue kon niet worden gelezen, dus blijft de AI erbuiten, alsof je het vakje hebt aangevinkt dat hem buiten houdt. Om hem toe te laten, reageer je met `/assistant again`."
+unread = """\
+  Bedankt, @{author}. GitHubs pagina van dit issue kon niet worden gelezen, dus \
+  blijft de AI erbuiten, alsof je het vakje hebt aangevinkt dat hem buitenhoudt. Wil \
+  je hem toelaten, reageer dan met `/assistant again`."""
 reopened = """\
   Bedankt voor je antwoord, @{author}! Ik heb het issue heropend; de maintainers \
   kijken er opnieuw naar."""
@@ -156,11 +159,11 @@ fixed = """\
   Opgelost door #{pull}, die nu op `{branch}` staat. De oplossing komt mee met de \
   volgende release; dan wordt dit issue gesloten, met een link ernaar."""
 released = """\
-  🎉 Uitgebracht in [{tag}]({url}){fixes}. @{author}, werk bij naar deze versie. Blijft \
-  het probleem bestaan, schrijf dan binnen {reopen_days} hier een reactie en het issue \
-  wordt heropend, of open een nieuw issue."""
+  🎉 Uitgebracht in [{tag}]({url}){fixes}. @{author}, update naar deze versie. Blijft \
+  het probleem bestaan, schrijf dan binnen {reopen_days} hier een reactie en het \
+  issue wordt heropend, of open een nieuw issue."""
 "released.muted" = """\
-  🎉 Uitgebracht in [{tag}]({url}){fixes}. @{author}, werk bij naar deze versie. Blijft \
+  🎉 Uitgebracht in [{tag}]({url}){fixes}. @{author}, update naar deze versie. Blijft \
   het probleem bestaan, schrijf dan hier een reactie voor de maintainers, of open een \
   nieuw issue."""
 "released.fixes" = " met de oplossing uit {pulls}"
@@ -168,11 +171,11 @@ released = """\
   Geïmplementeerd door #{pull}, die nu op `{branch}` staat. Het komt mee met de \
   volgende release; dan wordt dit issue gesloten, met een link ernaar."""
 "released.enhancement" = """\
-  🎉 Uitgebracht in [{tag}]({url}){fixes}. @{author}, werk bij naar deze versie om het \
+  🎉 Uitgebracht in [{tag}]({url}){fixes}. @{author}, update naar deze versie om het \
   te gebruiken. Ontbreekt er nog iets, schrijf dan binnen {reopen_days} hier een \
   reactie en het issue wordt heropend, of open een nieuw issue."""
 "released.muted.enhancement" = """\
-  🎉 Uitgebracht in [{tag}]({url}){fixes}. @{author}, werk bij naar deze versie om het \
+  🎉 Uitgebracht in [{tag}]({url}){fixes}. @{author}, update naar deze versie om het \
   te gebruiken. Ontbreekt er nog iets, schrijf dan hier een reactie voor de \
   maintainers, of open een nieuw issue."""
 "released.fixes.enhancement" = " met {pulls}"
@@ -180,9 +183,9 @@ released = """\
   Bedankt dat je het laat weten, @{author}, en jammer dat het nog niet is opgelost. Ik \
   heb het issue heropend; de maintainers kijken er opnieuw naar."""
 locked = """\
-  Dit issue is al meer dan {lock_days} gesloten, dus heb ik het vergrendeld. Zie je \
-  het probleem, of iets vergelijkbaars, nog steeds, open dan een nieuw issue met een \
-  link naar dit issue."""
+  Dit issue is al meer dan {lock_days} gesloten, daarom heb ik het vergrendeld. Zie \
+  je het probleem, of iets vergelijkbaars, nog steeds, open dan een nieuw issue met \
+  een link naar dit issue."""
 "days.one" = "{count} dag"
 "days.other" = "{count} dagen"
 line = "{file}, regel {line}"

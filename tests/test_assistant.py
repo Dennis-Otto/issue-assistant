@@ -3255,6 +3255,73 @@ def test_each_stopword_counts_for_one_language():
             assert owners.setdefault(word, code) == code, word
 
 
+# Another word for an issue than the one of the catalog, which a text beside the
+# others would leave the reporter to take for something else: the English word where
+# the language has its own, or a second one.
+OTHER_ISSUE_WORDS = {
+    "es": "issue",
+    "fr": "issue",
+    "it": "issue",
+    "ko": "issue",
+    "pl": "issue",
+    "ru": "обращени",
+    "tr": "issue",
+    "uk": "звернен",
+    "zh": "issue",
+}
+
+
+@pytest.mark.parametrize(
+    ("code", "other"),
+    sorted(OTHER_ISSUE_WORDS.items()),
+    ids=sorted(OTHER_ISSUE_WORDS),
+)
+def test_a_catalog_has_one_word_for_an_issue(code, other):
+    for key, text in assistant.TEXT[code].items():
+        assert other not in text.lower(), key
+
+
+# Words of the other form of address than the one of the catalog: a reporter whom one
+# comment calls "siz" and the next one "sen" hears two writers.
+OTHER_ADDRESS = {
+    "de": r"\bIhr(?:e[mnrs]?)?\b|\bIhnen\b",
+    "es": r"\busted(?:es)?\b",
+    "fr": r"\b(?:tu|te|toi|ton|ta|tes)\b",
+    "it": r"\b(?:Lei|Suo|Sua|voi|vostr[aeio])\b",
+    "nl": r"\b(?:u|uw)\b",
+    "pl": r"\bPa(?:n|ni|ństw\w*)\b",
+    "pt": r"\b(?:tu|teu|tua|vós)\b",
+    "ru": r"\b(?:ты|тебя|тебе|тво\w+)\b",
+    "tr": r"\b(?:sen|senin|yaz)\b|\w(?:[td][iıuü]ğ[iıuü]n|m[iıuü]şs[iıuü]n|bilirsin)\b",
+    "uk": r"\b(?:ти|тебе|тобі|тво\w+|твій)\b",
+    "zh": "你",
+}
+
+
+@pytest.mark.parametrize(
+    ("code", "other"), sorted(OTHER_ADDRESS.items()), ids=sorted(OTHER_ADDRESS)
+)
+def test_a_catalog_addresses_a_reporter_in_one_way(code, other):
+    assert assistant.LOCALES[code].address
+    for key, text in assistant.TEXT[code].items():
+        assert not re.search(other, text), key
+
+
+@pytest.mark.parametrize("code", assistant.LANGUAGES)
+def test_github_links_every_reference_of_a_catalog(code):
+    """GitHub links no `#12` that a letter follows, in any script, as in the Korean
+    `#12의` (`gh api markdown`, 2026-12-22): a reporter whom a comment sends to
+    another issue would find no way there, and that issue no mention of theirs."""
+    for key, text in assistant.TEXT[code].items():
+        assert not re.search(r"\{(?:number|pulls?)\}\w", text), key
+
+
+def test_french_writes_a_space_that_never_breaks_before_its_high_marks():
+    """Before `!`, `?`, `;` and `:`; not in the name of an alert, such as [!NOTE]."""
+    for key, text in assistant.TEXT["fr"].items():
+        assert not re.search(r"(?<![\u00a0\[])[!?;:]", text), key
+
+
 def test_a_catalog_takes_what_it_lacks_from_english(tmp_path, monkeypatch):
     (tmp_path / "en.toml").write_bytes((LOCALES / "en.toml").read_bytes())
     (tmp_path / "xx.toml").write_text('name = "Example"\n[text]\nsummary = "Gist"\n')
@@ -17451,6 +17518,15 @@ def test_a_pull_request_that_denies_the_fix_is_neither_awaited_nor_named(config)
         ("Doesn't try to fix #12", True),
         ("It is not really going to fully fix #12", True),
         ("Remember not to close #12", True),
+        # Other words of a negation, as of a pull request whose scope changed.
+        ("This no longer fixes #12", True),
+        ("It no longer fully resolves #12", True),
+        ("No longer meant to close #12", True),
+        ("This neither fixes #12 nor closes #13", True),
+        ("It changes no text, nor fixes #12", True),
+        ("The card stays empty no longer: fixes #12", False),
+        ("No fix #12", False),
+        ("Any longer fix #12", False),
         ("The job didn't start and this is meant to fix #12", False),
         ("It didn't work, so this tries to fix #12", False),
         ("Nothing is to close #12", False),

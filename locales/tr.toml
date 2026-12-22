@@ -60,7 +60,7 @@ duplicate = "Olası kopya"
 "duplicate.text" = "Bu, #{number} numaralı konunun kopyası gibi görünüyor: {reason}"
 "duplicate.close" = """\
   Doğruysa yapmanız gereken bir şey yok: konuşma tek bir yerde kalsın diye bu konu \
-  {grace_days} içinde #{number} numaralı konunun kopyası olarak kapanacak. #{number} \
+  {grace_days} sonra #{number} numaralı konunun kopyası olarak kapanacak. #{number} \
   numaralı konuya verilen bir 👍, daha fazla kişinin etkilendiğini gösterir. Farklı \
   bir şeyse bir yorum yazın veya bu yoruma 👎 ile tepki verin; konu açık kalır."""
 "duplicate.named" = """\
@@ -103,8 +103,8 @@ feedback = """\
 "follow-up.missing" = "Hâlâ gerekenler"
 "follow-up.missing.intro" = "Lütfen şunları da ekleyin:"
 "follow-up.footer" = """\
-  <sub>🤖 {engine} tarafından otomatik takip. Yanlış olabilir; kararı bakımcılar \
-  verir. {feedback}</sub>"""
+  <sub>🤖 {engine} tarafından yazılan otomatik takip yanıtı. Yanlış olabilir; kararı \
+  bakımcılar verir. {feedback}</sub>"""
 "answer.intro" = "@{asker}, [sorunuza]({question}) yanıtım şöyle:"
 "answer.footer" = """\
   <sub>🤖 {engine} tarafından kod, belgeler ve bu konuya dayanarak verilen otomatik \
@@ -148,8 +148,13 @@ reminder = """\
   kapatıldı. Lütfen orada devam edin; #{number} numaralı konuya verilen bir 👍, daha \
   fazla kişinin etkilendiğini gösterir. Bu bir hataysa bir yorum yazın, bakımcılar \
   konuyu yeniden açar."""
-"let-in" = "Teşekkürler @{author}: istediğin gibi yapay zekâ artık bu konuyu okuyabilir, analizi birazdan gelecek. Bunu konu başına bir kez isteyebilirsin."
-unread = "Teşekkürler @{author}. Bu konunun GitHub sayfası okunamadı; bu yüzden yapay zekâ, onu dışarıda tutan kutuyu işaretlemişsin gibi bu konuya karışmıyor. Onu içeri almak için `/assistant again` yorumunu yaz."
+"let-in" = """\
+  Teşekkürler, @{author}: istediğiniz gibi yapay zekâ artık bu konuyu okuyabilir, \
+  analizi birazdan gelecek. Bunu konu başına bir kez isteyebilirsiniz."""
+unread = """\
+  Teşekkürler, @{author}. Bu konunun GitHub sayfası okunamadı; bu yüzden yapay zekâ, \
+  onu dışarıda tutan kutuyu işaretlemişsiniz gibi bu konuya karışmıyor. Onu içeri \
+  almak için `/assistant again` yorumunu yazın."""
 reopened = """\
   Yanıtınız için teşekkürler, @{author}! Konuyu yeniden açtım; bakımcılar bir kez \
   daha bakacak."""
@@ -181,8 +186,8 @@ released = """\
   Bize bildirdiğiniz için teşekkürler, @{author}; sorun henüz çözülmediği için \
   üzgünüz. Konuyu yeniden açtım; bakımcılar bir kez daha bakacak."""
 locked = """\
-  Bu konu kapanalı {lock_days} geçtiği için kilitlendi. Sorunu veya benzerini hâlâ \
-  görüyorsanız lütfen yeni bir konu açın ve bu konuya bağlantı verin."""
+  Bu konu kapanalı {lock_days}den fazla olduğu için kilitlendi. Sorunu veya benzerini \
+  hâlâ görüyorsanız lütfen yeni bir konu açın ve bu konuya bağlantı verin."""
 "days.one" = "{count} gün"
 "days.other" = "{count} gün"
 line = "{file}, satır {line}"

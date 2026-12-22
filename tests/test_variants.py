@@ -341,7 +341,8 @@ def test_check_wants_main_as_the_default_branch_for_the_variant(
     write_event(tmp_path, monkeypatch, {"repository": {"default_branch": "trunk"}})
     assert assistant.findings_variant_problems(config) == [
         f"{SETTINGS}: [findings] pull_requests = false runs Findings after the scans "
-        "of main alone, and the default branch is trunk; take the key out"
+        "of the default branch alone, which is trunk, and findings.yml names main; "
+        f"{assistant.reinstall()}, or take the key out"
     ]
     write_event(tmp_path, monkeypatch, {"repository": {"default_branch": "main"}})
     assert assistant.findings_variant_problems(config) == []
@@ -371,6 +372,116 @@ def test_the_default_branch_comes_from_the_event_or_from_origin(
     assert assistant.default_branch_name(root) == "trunk"
     write_event(tmp_path, monkeypatch, {"repository": {"default_branch": "main"}})
     assert assistant.default_branch_name(root) == "main"
+
+
+def test_a_branch_main_beside_the_head_of_the_clone_leaves_the_default_unknown(
+    tmp_path,
+):
+    """git keeps the origin/HEAD of the clone when GitHub renames master to main, so
+    install would write a branch that is gone."""
+    git(tmp_path, "init", "-q", "--template=", "-b", "work")
+    git(tmp_path, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/old")
+    assert assistant.filter_branch(tmp_path) == "old"
+    who = ("-c", "user.name=x", "-c", "user.email=x@example.com")
+    unsigned = ("-c", "commit.gpgsign=false")
+    git(tmp_path, *who, *unsigned, "commit", "-q", "--allow-empty", "-m", "x")
+    git(tmp_path, "update-ref", "refs/remotes/origin/main", "HEAD")
+    assert assistant.default_branch_name(tmp_path) == ""
+    assert assistant.filter_branch(tmp_path) == "main"
+
+
+# The filters of labels.yml and findings.yml, which name main in the templates
+
+
+def on_trunk(tmp_path, monkeypatch, settings="", branch="trunk"):
+    write_event(tmp_path, monkeypatch, {"repository": {"default_branch": branch}})
+    return project(tmp_path, settings)
+
+
+@pytest.mark.parametrize("settings", ["", FINDINGS_OFF], ids=["template", "variant"])
+@pytest.mark.parametrize("branch", ["trunk", "release/1.x", "1.0"])
+def test_install_writes_the_default_branch_into_the_filters(
+    tmp_path, monkeypatch, settings, branch
+):
+    """A repository whose default branch isn't main: a change of labels.toml or of
+    findings.toml there starts its workflow, as on main."""
+    root = on_trunk(tmp_path, monkeypatch, settings, branch)
+    done = assistant.install(root, REF, "v1.0.0", REPOSITORY)
+    add_caller(root)
+    config = assistant.load_config(root, REPOSITORY)
+    for name in assistant.TEMPLATE_WORKFLOWS:
+        path = root / assistant.WORKFLOWS / name
+        if not path.is_file():
+            continue
+        written, source = load(path), load(assistant.template_of(name, config))
+        said = f"{assistant.WORKFLOWS / name}"
+        if name in ("labels.yml", FINDINGS):
+            assert written["on"]["push"]["branches"] == [branch]
+            assert any(
+                line.startswith(f"wrote {said}")
+                and line.endswith(f" on the default branch {branch}")
+                for line in done
+            )
+        else:
+            assert not any(said in line and branch in line for line in done)
+        # Nothing but the filters and the pins differs from the template.
+        for event in source["on"].values():
+            if isinstance(event, dict) and event.get("branches") == ["main"]:
+                event["branches"] = [branch]
+        assert written["on"] == source["on"], name
+    assert assistant.check(config) == []
+    assert assistant.branch_missed(root) == ""
+
+
+def test_check_warns_of_filters_from_before_and_passes(tmp_path, monkeypatch, capsys):
+    """An earlier release wrote main into every repository: its set-up still passes,
+    and the warning says what never starts and how to change it."""
+    root = project(tmp_path)
+    assistant.install(root, REF, "v1.0.0", REPOSITORY)
+    monkeypatch.setenv("ISSUE_ASSISTANT_ROOT", str(root))
+    write_event(tmp_path, monkeypatch, {"repository": {"default_branch": "trunk"}})
+    assert assistant.check(assistant.load_config(root, REPOSITORY)) == []
+    missed = assistant.branch_missed(root)
+    assert missed == (
+        f"labels.yml and findings.yml in {assistant.WORKFLOWS} wait for a push to "
+        "main, and the default branch is trunk, so a change of their files there "
+        "starts nothing: run `git remote set-head origin --auto`, then "
+        f"{assistant.reinstall()}"
+    )
+    capsys.readouterr()
+    assert assistant.check_command(root, REPOSITORY) == 0
+    assert "::warning::labels.yml and findings.yml in " in capsys.readouterr().out
+    # Without a workflow, and with a branch that a filter can't name, nothing.
+    for name in ("labels.yml", FINDINGS):
+        (root / assistant.WORKFLOWS / name).unlink()
+    assert assistant.branch_missed(root) == ""
+
+
+def test_a_branch_that_a_filter_reads_as_a_pattern_keeps_main(tmp_path, monkeypatch):
+    root = on_trunk(tmp_path, monkeypatch, branch="c++")
+    done = assistant.install(root, REF, "v1.0.0", REPOSITORY)
+    assert load(root / assistant.WORKFLOWS / "labels.yml")["on"]["push"][
+        "branches"
+    ] == ["main"]
+    assert not any("c++" in line for line in done)
+    assert assistant.branch_missed(root) == ""
+
+
+def test_check_takes_only_the_default_branch_in_a_filter(tmp_path, monkeypatch):
+    root = on_trunk(tmp_path, monkeypatch)
+    assistant.install(root, REF, "v1.0.0", REPOSITORY)
+    config = assistant.load_config(root, REPOSITORY)
+    path = root / assistant.WORKFLOWS / "labels.yml"
+    text = path.read_text("utf-8")
+    for filters in ('["next"]', '["trunk", "main"]', "trunk"):
+        path.write_text(text.replace('["trunk"]', filters), "utf-8")
+        (problem,) = assistant.check_workflows(config)
+        assert problem.startswith(f"{assistant.WORKFLOWS / 'labels.yml'} differs from")
+    # Where nobody names the default branch, as in a checkout without a remote, one
+    # name of any kind passes: the CI, whose event names it, judges it.
+    path.write_text(text, "utf-8")
+    monkeypatch.delenv("GITHUB_EVENT_PATH")
+    assert assistant.check_workflows(config) == []
 
 
 def test_the_default_branch_is_unknown_without_git(tmp_path, monkeypatch):

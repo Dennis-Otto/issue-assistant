@@ -44,17 +44,18 @@ sample = "La scheda non mostra niente quando lancio una freccetta: non è normal
 "thanks.question" = "Grazie per la domanda, @{author}!"
 "thanks.documentation" = "Grazie per la nota sulla documentazione, @{author}!"
 "thanks.compatibility" = "Grazie per il resoconto sulla compatibilità, @{author}!"
-"thanks.feedback" = "Grazie per aver provato e per il feedback, @{author}!"
+"thanks.feedback" = "Grazie per i test e per il feedback, @{author}!"
 "thanks.maintenance" = "Grazie per la segnalazione, @{author}!"
 intro = """\
   Sono l'assistente delle segnalazioni di questo repository e ho dato una prima \
-  occhiata. Anche i manutentori leggono ogni segnalazione."""
+  occhiata alla tua. Anche i manutentori leggono ogni segnalazione."""
 summary = "Riepilogo"
 analysis = "Prima analisi"
 next_steps = "Da provare"
 missing = "Informazioni necessarie"
 "missing.intro" = """\
-  Per proseguire, aggiungi quanto segue, in un commento o modificando la segnalazione:"""
+  Per favore, aggiungi quanto segue per proseguire, in un commento o modificando la \
+  segnalazione:"""
 "missing.outro" = """\
   Senza risposta, dopo {remind_days} arriva un promemoria e dopo {close_days} la \
   segnalazione viene chiusa. Se viene chiusa, una risposta la riapre."""
@@ -66,7 +67,7 @@ duplicate = "Possibile duplicato"
   #{number} mostra che sono coinvolte più persone. Se si tratta di altro, scrivi un \
   commento o reagisci a questo commento con 👎, e resterà aperta."""
 "duplicate.named" = """\
-  @{author}, un manutentore ha segnato questa segnalazione come duplicato di \
+  @{author}, un manutentore ha contrassegnato questa segnalazione come duplicato di \
   #{number}."""
 related = "Correlati"
 discussion = "discussione"
@@ -78,40 +79,40 @@ links = "Dove guardare: {count} link"
 maintainers = "Per i manutentori, in italiano"
 "sensitive.secret" = """\
   > [!WARNING]\n> Questa segnalazione sembra mostrare un segreto, come un token, una \
-  chiave o una password. Rimuovilo modificando il messaggio, elimina la versione \
-  precedente dalla cronologia delle modifiche e sostituisci il segreto, perché altri \
-  potrebbero averlo visto."""
+  chiave o una password. Per favore, rimuovilo modificando il messaggio, elimina la \
+  versione precedente dalla cronologia delle modifiche e sostituisci il segreto, \
+  perché altri potrebbero averlo visto."""
 "sensitive.personal" = """\
   > [!NOTE]\n> Questa segnalazione sembra mostrare dati personali, come un indirizzo \
   e-mail, un indirizzo IP pubblico o l'indirizzo di un server privato. Se preferisci \
   non mostrarli, modifica il messaggio ed elimina la versione precedente dalla \
   cronologia delle modifiche."""
 security = """\
-  > [!CAUTION]\n> Questo potrebbe descrivere una vulnerabilità di sicurezza. Segnalala \
-  in privato, come descritto nella [politica di sicurezza]({policy}), e rimuovi qui i \
-  dettagli."""
+  > [!CAUTION]\n> Questo potrebbe descrivere una vulnerabilità di sicurezza. Per \
+  favore, segnalala in privato, come descritto nella [politica di \
+  sicurezza]({policy}), e rimuovi qui i dettagli."""
 footer = """\
-  <sub>🤖 Prima analisi automatica di {engine}, basata sul codice, sulla documentazione \
-  e sulle segnalazioni precedenti. Può sbagliare; decidono i manutentori.{labels} \
-  {feedback}</sub>"""
+  <sub>🤖 Prima analisi automatica di {engine}, basata sul codice, sulla \
+  documentazione e sulle segnalazioni precedenti. Può contenere errori; decidono i \
+  manutentori.{labels} {feedback}</sub>"""
 labels = " Etichette: {labels}."
 about = "[Come funziona l'assistente]({notice})"
-credit = "[assistente per le segnalazioni]({project})"
+credit = "[assistente delle segnalazioni]({project})"
 feedback = "Un 👍 o un 👎 su questo commento dice ai manutentori se è stato utile."
 "feedback.duplicate" = """\
   Un 👍 o un 👎 su questo commento dice ai manutentori se è stato utile; un 👎 tiene \
   anche aperta la segnalazione."""
 "follow-up.thanks" = "Grazie per la risposta, @{author}!"
 "follow-up.missing" = "Manca ancora"
-"follow-up.missing.intro" = "Aggiungi anche:"
+"follow-up.missing.intro" = "Aggiungi anche, per favore:"
 "follow-up.footer" = """\
-  <sub>🤖 Riscontro automatico di {engine}. Può sbagliare; decidono i manutentori. \
-  {feedback}</sub>"""
+  <sub>🤖 Riscontro automatico di {engine}. Può contenere errori; decidono i \
+  manutentori. {feedback}</sub>"""
 "answer.intro" = "@{asker}, ecco la mia risposta alla [tua domanda]({question}):"
 "answer.footer" = """\
-  <sub>🤖 Risposta automatica di {engine}, basata sul codice, sulla documentazione e su \
-  questa segnalazione. Può sbagliare; verificala prima di farci affidamento. \
-  {feedback}</sub>"""
+  <sub>🤖 Risposta automatica di {engine}, basata sul codice, sulla documentazione e \
+  su questa segnalazione. Può contenere errori; verificala prima di farci \
+  affidamento. {feedback}</sub>"""
 "discussion.intro" = """\
   Grazie per la domanda, @{author}! Sono l'assistente delle segnalazioni di questo \
   repository e ho scritto una prima risposta. Anche i manutentori e la comunità la \
@@ -123,12 +124,13 @@ feedback = "Un 👍 o un 👎 su questo commento dice ai manutentori se è stato
   Sembra la richiesta di una nuova funzionalità. Per proporla, [apri una \
   segnalazione]({form}), così che i manutentori possano seguirla."""
 "discussion.missing.intro" = """\
-  Per rispondere con più precisione, aggiungi quanto segue in un commento:"""
+  Per favore, aggiungi quanto segue in un commento, così posso rispondere con più \
+  precisione:"""
 "discussion.sensitive.secret" = """\
   > [!WARNING]\n> Questa discussione sembra mostrare un segreto, come un token, una \
-  chiave o una password. Rimuovilo modificando il messaggio, elimina la versione \
-  precedente dalla cronologia delle modifiche e sostituisci il segreto, perché altri \
-  potrebbero averlo visto."""
+  chiave o una password. Per favore, rimuovilo modificando il messaggio, elimina la \
+  versione precedente dalla cronologia delle modifiche e sostituisci il segreto, \
+  perché altri potrebbero averlo visto."""
 "discussion.sensitive.personal" = """\
   > [!NOTE]\n> Questa discussione sembra mostrare dati personali, come un indirizzo \
   e-mail, un indirizzo IP pubblico o l'indirizzo di un server privato. Se preferisci \
@@ -136,9 +138,9 @@ feedback = "Un 👍 o un 👎 su questo commento dice ai manutentori se è stato
   cronologia delle modifiche."""
 "discussion.footer" = """\
   <sub>🤖 Prima risposta automatica di {engine}, basata sul codice, sulla \
-  documentazione e su segnalazioni e discussioni precedenti. Può sbagliare; verificala \
-  prima di farci affidamento.{answerable} {feedback}</sub>"""
-"discussion.answerable" = " Se risponde alla tua domanda, puoi segnarla come risposta."
+  documentazione e su segnalazioni e discussioni precedenti. Può contenere errori; \
+  verificala prima di farci affidamento.{answerable} {feedback}</sub>"""
+"discussion.answerable" = " Se risponde alla tua domanda, puoi contrassegnarla come risposta."
 reminder = """\
   @{author}, un promemoria: questa segnalazione aspetta ancora la tua risposta a \
   {questions}. Senza risposta, verrà chiusa automaticamente il {date}. Basta un breve \
@@ -149,11 +151,16 @@ reminder = """\
   {close_days}. @{author}, appena rispondi qui, verrà riaperta automaticamente. Grazie \
   per la segnalazione!"""
 "closed-duplicate" = """\
-  Chiusa come duplicato di #{number}, come annunciato {grace_days} fa. Continua lì; un \
-  👍 su #{number} mostra che sono coinvolte più persone. Se è stato un errore, scrivi \
-  un commento e i manutentori la riapriranno."""
-"let-in" = "Grazie, @{author}: ora l'IA può leggere questa issue, come hai chiesto, e la sua analisi arriverà a breve. Puoi chiederlo una volta per issue."
-unread = "Grazie, @{author}. Non è stato possibile leggere la pagina GitHub di questa issue, quindi l'IA resta fuori, come se avessi spuntato la casella che la tiene fuori. Per farla entrare, commenta `/assistant again`."
+  Chiusa come duplicato di #{number}, come annunciato {grace_days} fa. Per favore, \
+  prosegui lì la conversazione; un 👍 su #{number} mostra che sono coinvolte più \
+  persone. Se è stato un errore, scrivi un commento e i manutentori la riapriranno."""
+"let-in" = """\
+  Grazie, @{author}: ora l'IA può leggere questa segnalazione, come hai chiesto, e la \
+  sua analisi arriverà a breve. Puoi chiederlo una volta per segnalazione."""
+unread = """\
+  Grazie, @{author}. Non è stato possibile leggere la pagina GitHub di questa \
+  segnalazione, quindi l'IA resta fuori, come se avessi spuntato la casella che la \
+  esclude. Per farla entrare, commenta `/assistant again`."""
 reopened = """\
   Grazie per la risposta, @{author}! Ho riaperto la segnalazione; i manutentori le \
   daranno un'altra occhiata."""

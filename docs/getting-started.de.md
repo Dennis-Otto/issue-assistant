@@ -80,7 +80,7 @@ Unter Windows führst du die Befehle in Git Bash aus; Pythons Starter `py` tritt
 
 | Datei | Wann | Was du tust |
 | --- | --- | --- |
-| `.github/workflows/issue-assistant.yml`, `issue-lifecycle.yml`, `labels.yml`, `findings.yml` | immer, mit dem Pin des Releases | nichts: die Prüfung stellt sicher, dass sie den Vorlagen gleichen; `findings.yml` nimmt nur die Scans von `main` mit [`[findings] pull_requests = false`](configuration.md#findings), wenn ein anderer Workflow die Befunde von Pull Requests verwirft |
+| `.github/workflows/issue-assistant.yml`, `issue-lifecycle.yml`, `labels.yml`, `findings.yml` | immer, mit dem Pin des Releases | nichts: die Prüfung hält sie gleich den Vorlagen, mit deinem Standard-Branch; `findings.yml` nimmt nur dessen Scans mit [`[findings] pull_requests = false`](configuration.md#findings), wenn ein anderer Workflow die Befunde von Pull Requests verwirft |
 | `.github/workflows/discussion-assistant.yml` | mit dem Pin des Releases, wenn `[discussions] answer_categories` in `config.toml` eine Kategorie nennt, wie die Vorlage, oder wenn er schon da ist | nichts: die Prüfung stellt sicher, dass er seiner Vorlage gleicht, und verlangt ihn, solange eine Kategorie genannt ist |
 | `.github/egress-firewall.yaml` | wenn sie fehlt | die Hosts ergänzen, die die Engine über die der Vorlage hinaus braucht, falls es welche gibt |
 | `.github/issue-assistant/project.md` | wenn sie fehlt | das Projekt beschreiben, wie Schritt 2 sagt |

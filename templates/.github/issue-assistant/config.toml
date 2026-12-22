@@ -69,8 +69,9 @@ answer_categories = ["Q&A"]
 
 [maintainers]
 # The language that the maintainers read, as the code of a catalog of the assistant
-# in its locales/ folder, such as de or en. An analysis, a follow-up or a first answer in another
-# language, such as Japanese, folds a summary in it for them below its text.
+# in its locales/ folder, such as de or en. An analysis, a follow-up or a first
+# answer in another language, such as Japanese, folds a summary in it for them below
+# its text.
 language = "en"
 
 [links]
@@ -108,8 +109,7 @@ sweep_after_release_workflow = true
 [findings]
 # The Findings workflow also runs after the scans of pull requests and dismisses
 # their accepted alerts. Set to false when another workflow of the repository calls
-# its reusable workflow for that, and run install again; only for a default branch
-# named main.
+# its reusable workflow for that, and run install again.
 pull_requests = true
 
 [failures]
@@ -135,7 +135,8 @@ reopen_after_release_days = 30
 max_follow_ups = 2
 # Issues that the sweep never reminds, closes or locks: with one of these labels,
 # assigned to someone when exempt_assignees is true, or with at least exempt_upvotes
-# thumbs up; 0 exempts none for their thumbs up.
+# thumbs up; 0 exempts none for their thumbs up. The starter of labels.toml has
+# neither pinned nor security: add those that you want to use there.
 exempt_labels = ["pinned", "security"]
 exempt_assignees = false
 exempt_upvotes = 0

@@ -87,6 +87,7 @@ from .running import (
 )
 from .settings import Config, load_config, opens_images, task_run
 from .setup_check import (
+    branch_missed,
     check,
     firewall_endpoints,
     opt_out_options,
@@ -494,9 +495,10 @@ def check_command(root: Path, repository: str) -> int:
         command("error", problem)
     if not problems and runner not in ("", FIREWALL_RUNNER):
         command("notice", runner_trade_off(runner))
-    # A warning that doesn't fail: Renovate may run from elsewhere.
-    if missing := updates_missing(root):
-        command("warning", missing)
+    # Warnings that don't fail: Renovate may run from elsewhere, and the set-up of a
+    # release before install wrote the default branch passed.
+    for warning in filter(None, (updates_missing(root), branch_missed(root))):
+        command("warning", warning)
     summary("Issue assistant set-up", problems or ["Everything fits."], False)
     return 1 if problems else 0
 

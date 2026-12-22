@@ -25,3 +25,5 @@ A change of a template is a change for every repository that uses the action, wh
 [Decision 0015](0015-reusable-workflows.md) amends it again: the templates call the jobs as reusable workflows of a release, so only a change of a template needs `install` again, and an update is otherwise a move of the pins.
 
 [Decision 0035](0035-a-key-of-config-toml-chooses-a-variant-of-a-template.md) amends it once more: a boolean key of `config.toml` may choose a variant of a template, a second form that differs from it in one thing, and `check` compares the workflow exactly with the form that the settings choose.
+
+The filters of `labels.yml` and `findings.yml` name `main` in the templates. In a repository with another default branch, such as `master`, a change of `labels.toml` or `findings.toml` there started nothing, so `install` writes the name of the default branch into them, and `check` takes that name as well as `main`. For a set-up from before, which names `main` elsewhere, it warns and doesn't fail, so that an update of the pins needs no `install`.

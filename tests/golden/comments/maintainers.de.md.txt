@@ -1,6 +1,6 @@
 <!-- issue-assistant:analysis lang=pt maint=de questions=1 engine=claude -->
 
-Obrigado pelo relato, @alex_demo! Sou o assistente de issues deste repositório e dei uma primeira olhada. Os mantenedores também leem cada issue.
+Obrigado pelo relato, @alex_demo! Sou o assistente de issues deste repositório e dei uma primeira olhada na sua. Os mantenedores também leem cada issue.
 
 ### Resumo
 
@@ -12,7 +12,7 @@ O gráfico assina o fluxo do histórico uma única vez. Depois de uma reconexão
 
 ### Informações necessárias
 
-Para continuar, adicione o seguinte, em um comentário ou editando a issue:
+Por favor, adicione o seguinte para continuar, em um comentário ou editando a issue:
 
 - A versão do firmware do sensor.
 
