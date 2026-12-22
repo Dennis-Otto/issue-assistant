@@ -4006,6 +4006,64 @@ def test_an_objection_to_a_duplicate_closing_waits_on_the_maintainers(config):
     assert "**Waiting on the maintainers: 0**" in sections
 
 
+@pytest.mark.parametrize("author", ["reporter", "maintainer"])
+def test_a_missed_not_duplicate_keeps_the_issue_open(config, author):
+    """The event job carries the command out and takes `possible-duplicate` away. Where
+    it never ran, as in an outage, the sweep closed the issue against the very words of
+    its reporter: no other command says anything about the duplicate."""
+    association = "NONE" if author == "reporter" else "OWNER"
+    said = make_comment(60, author, "/assistant not-duplicate", 2, association)
+    github = possible_duplicate(config, 3, said)
+    assert assistant.sweep(github, NOW) == [
+        "#12: stays open, the duplicate notice was objected to or is outdated."
+    ]
+    assert github.store[12]["state"] == "open" and github.posted(12) == []
+    # Any other command says nothing of it.
+    said["body"] = "/assistant again"
+    github = possible_duplicate(config, 3, said)
+    assert assistant.sweep(github, NOW) == ["#12: closed as a duplicate of #7."]
+
+
+def test_the_reporter_s_not_duplicate_after_the_closing_waits_on_the_maintainers(
+    config,
+):
+    """The closing comment asks for a comment if it was a mistake, and the command is
+    one: refused as a command on a closed issue, it reached nobody."""
+    github = possible_duplicate(config)
+    assistant.sweep(github, NOW)
+    github.clock = NOW + timedelta(days=1)
+
+    def said(author, association, number):
+        comment = make_comment(
+            number, author, "/assistant not-duplicate", -1, association
+        )
+        github.comment_store[12].append(comment)
+        plan = assistant.handle_event(
+            github,
+            "issue_comment",
+            event("created", github.issue(12), author, comment),
+            config,
+        )
+        return plan.notes, [item["content"] for item in github.reaction_store[number]]
+
+    refused = ["#12 is closed; only mute and unmute work on a closed issue."]
+    # A maintainer reopens it by hand.
+    assert said("maintainer", "OWNER", 60) == (refused, ["confused"])
+    assert "needs-triage" not in github.labels_of(12)
+    assert said("reporter", "NONE", 61) == (OBJECTED, ["eyes"])
+    assert github.store[12]["state"] == "closed"
+    assert "needs-triage" in github.labels_of(12)
+    _, sections = assistant.report(github, config, NOW + timedelta(days=4), "schedule")
+    assert "the reporter objected to the closing as a duplicate 3 days ago" in sections
+    # The lock waits with it.
+    locking = assistant.Lifecycle(lock_closed_after_days=30)
+    assert assistant.lock_issue(github, github.issue(12), locking) == []
+    # Not on a locked issue, nor on one that was closed as anything else.
+    for change in ({"locked": True}, {"locked": False, "state_reason": "completed"}):
+        github.store[12].update(change)
+        assert said("reporter", "NONE", 62 + len(change)) == (refused, ["confused"])
+
+
 def closed_duplicate(**changes):
     """#12, which the assistant closed as a duplicate of #7 three days ago; an
     objection gave it `needs-triage`."""

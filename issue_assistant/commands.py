@@ -23,7 +23,7 @@ from .constants import (
     UNREAD_PAGE,
 )
 from .decisions import form_labels, issue_language, offered_box, read_box
-from .digests import CLOSINGS
+from .digests import CLOSINGS, wrote_after_closing
 from .github import GitHub
 from .issues import (
     Command,
@@ -51,6 +51,9 @@ DAY = timedelta(days=1)
 # The tasks that reporters start, which the limits of the AI runs apply to; a
 # maintainer starts the others.
 LIMITED = {"triage", "follow-up", "release-reply", "discussion-answer"}
+
+# The note of a run on a comment of the reporter after a closing as a duplicate.
+OBJECTED = "The reporter objected to the closing as a duplicate: needs triage."
 
 
 def original_number(argument: str, repository: str) -> int | None:
@@ -154,6 +157,15 @@ def carry_out(
         github.remove_label(number, MUTED)
         return Plan(number, notes=[f"Unmuted on #{number}."])
     if issue["state"] != "open":
+        if (
+            name == "not-duplicate"
+            and not maintainer
+            and not issue.get("locked")
+            and issue.get("state_reason") == "duplicate"
+            and wrote_after_closing(issue, github.comments(number), "closed-duplicate")
+        ):
+            # The closing comment asks for a comment if it was a mistake: this is one.
+            return to_maintainers(github, issue, OBJECTED)
         return f"#{number} is closed; only mute and unmute work on a closed issue."
     if issue.get("locked") and name in ("again", "ask", "duplicate"):
         # Their answer or closing never comes: apply_answer posts nothing on a
@@ -565,11 +577,7 @@ def reopen_if_answered(
             answers=released,
         )
     if closings and kind_of(closings[-1]) == "closed-duplicate":
-        return to_maintainers(
-            github,
-            issue,
-            "The reporter objected to the closing as a duplicate: needs triage.",
-        )
+        return to_maintainers(github, issue, OBJECTED)
     # Whatever its labels say: the reporter's answer can come in while the sweep
     # closes the issue, end the waiting, and remove them.
     if not closings:

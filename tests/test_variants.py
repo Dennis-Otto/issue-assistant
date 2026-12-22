@@ -273,8 +273,10 @@ def test_install_and_check_follow_findings_pull_requests(tmp_path):
             "on:\n  workflow_run:\n    workflows: [CodeQL]\n    types: [completed]",
             "on: workflow_run",
         ).replace("jobs:\n", "jobs:\n  other: none\n  lint:\n    runs-on: x\n"),
+        # yq, without PyYAML, reads the key on as "on".
+        CALLER.replace("\non:", '\n"on":'),
     ],
-    ids=["mapping", "list", "string"],
+    ids=["mapping", "list", "string", "on-as-a-string"],
 )
 def test_check_finds_the_workflow_that_dismisses_in_pull_requests(root, caller):
     config = dataclasses.replace(

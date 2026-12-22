@@ -150,7 +150,7 @@ def test_closed_issues_come_the_newest_first_with_the_original_of_a_duplicate(
     assert by_number[22]["duplicate_of"] == {"number": 7, "created_at": at(40)}
     assert by_number[21]["duplicate_of"] == {"number": 27, "created_at": at(1)}
     assert by_number[20]["duplicate_of"] is None
-    assert by_number[26]["user"] == {"login": "renovate[bot]", "type": "User"}
+    assert by_number[26]["user"] == {"login": "renovate[bot]", "type": "Bot"}
     assert by_number[20] == {
         key: value
         for key, value in closed(20, 30, labels=("bug", "area: cards")).items()
@@ -245,7 +245,7 @@ def test_a_closed_issue_of_a_deleted_account_or_a_bot_without_labels(config):
     bot = assistant.closed_as_rest(
         node(author={"__typename": "Bot", "login": "renovate"}), github.owns
     )
-    assert bot["user"] == {"login": "renovate", "type": "Bot"}
+    assert bot["user"] == {"login": "renovate[bot]", "type": "Bot"}
     assert bot["state_reason"] == "duplicate"
 
 

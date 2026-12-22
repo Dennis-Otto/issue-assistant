@@ -5,6 +5,7 @@ The fake answers the REST and GraphQL calls of the script, so the real request c
 runs; only `gh` itself is replaced. tests/README.md explains all three.
 """
 
+import ast
 import dataclasses
 import difflib
 import functools
@@ -171,6 +172,12 @@ def changed_since(item, query):
     return assistant.moment(changed) >= assistant.moment(query["since"][0])
 
 
+def account(name):
+    """An account as the REST API gives it: an app, whose login ends in [bot], is of
+    the type Bot."""
+    return {"login": name, "type": "Bot" if name.endswith("[bot]") else "User"}
+
+
 def make_issue(
     number=12,
     *,
@@ -186,7 +193,7 @@ def make_issue(
         "number": number,
         "node_id": f"I_{number}",
         "title": f"Issue {number}",
-        "user": {"login": author, "type": "User"},
+        "user": account(author),
         "author_association": association,
         "labels": [{"name": name} for name in labels],
         "state": state,
@@ -207,10 +214,9 @@ def make_comment(
     """A comment of an issue as the REST API gives it; `minimized` as it sends it for
     a comment that GitHub shows collapsed, such as {"reason": "spam"} or null, and
     without it, the comment has no such key, as an older fixture."""
-    user = BOT_USER if author == "bot" else {"login": author, "type": "User"}
     comment = {
         "id": comment_id,
-        "user": user,
+        "user": BOT_USER if author == "bot" else account(author),
         "body": body,
         "created_at": at(days_ago),
         "author_association": association,
@@ -238,10 +244,7 @@ def event(action, issue, sender="reporter", comment=None, changes=None):
     payload = {
         "action": action,
         "issue": issue,
-        "sender": {
-            "login": sender,
-            "type": "Bot" if sender.endswith("[bot]") else "User",
-        },
+        "sender": account(sender),
     }
     if comment:
         payload["comment"] = comment
@@ -251,12 +254,15 @@ def event(action, issue, sender="reporter", comment=None, changes=None):
 
 
 def author_node(name):
-    """An author as GitHub's GraphQL gives it: the bot github-actions for "bot", a
-    deleted account for None, and otherwise a person."""
+    """An author as GitHub's GraphQL gives it: the bot github-actions for "bot", an
+    app, whose login has no [bot] there, for a name with it, a deleted account for
+    None, and otherwise a person."""
     if name is None:
         return None
     if name == "bot":
-        return {"__typename": "Bot", "login": "github-actions"}
+        name = BOT_USER["login"]
+    if name.endswith("[bot]"):
+        return {"__typename": "Bot", "login": name.removesuffix("[bot]")}
     return {"__typename": "User", "login": name}
 
 
@@ -346,10 +352,7 @@ def discussion_event(discussion, action="created", sender=None):
             "locked": rest["locked"],
             "category": rest["category"],
         },
-        "sender": {
-            "login": name,
-            "type": "Bot" if name.endswith("[bot]") else "User",
-        },
+        "sender": account(name),
     }
 
 
@@ -608,7 +611,8 @@ def paged(items, query, pages):
 
 # The most characters that GitHub takes of the text of an issue or a comment, of the
 # rationale of a label or a closing, as its GraphQL schema says of each, and of the
-# title of an issue.
+# comment on a dismissed alert, as its OpenAPI description says, and of the title of
+# an issue.
 MOST_OF_A_BODY = 65_536
 MOST_OF_A_RATIONALE = 280
 MOST_OF_A_TITLE = 256
@@ -627,8 +631,7 @@ def has_keys(data, required, optional=()):
 
 def issue_author(issue):
     """The author of an issue of the fake as GitHub's GraphQL gives it."""
-    name = issue["user"]["login"]
-    return author_node("bot" if name == BOT_USER["login"] else name)
+    return author_node(issue["user"]["login"])
 
 
 def as_graphql(issue):
@@ -1057,6 +1060,8 @@ class FakeGitHub(assistant.GitHub):
                     {"state", "state_reason", "milestone", "labels", "title", "body"},
                 )
                 assert data, "a change of an issue changes something"
+                assert len(data.get("title", "")) <= MOST_OF_A_TITLE, data
+                assert len(data.get("body", "")) <= MOST_OF_A_BODY, len(data["body"])
                 assert data.get("state", "open") in {"open", "closed"}, data
                 assert data.get("state_reason", "completed") in {
                     "completed",
@@ -1076,6 +1081,7 @@ class FakeGitHub(assistant.GitHub):
                 return issue
             if match := re.fullmatch(r"issues/comments/(\d+)", route):
                 has_keys(data, {"body"})
+                assert 0 < len(data["body"]) <= MOST_OF_A_BODY, len(data["body"])
                 comment = next(
                     item
                     for comments in self.comment_store.values()
@@ -1086,6 +1092,7 @@ class FakeGitHub(assistant.GitHub):
                 return comment
             if match := re.fullmatch(r"code-scanning/alerts/(\d+)", route):
                 has_keys(data, {"state"}, {"dismissed_reason", "dismissed_comment"})
+                assert len(data.get("dismissed_comment", "")) <= MOST_OF_A_RATIONALE
                 alert = next(
                     item
                     for item in self.alert_store or []
@@ -1368,7 +1375,6 @@ class FakeGitHub(assistant.GitHub):
             if marked is None
             else [{"canonical": reference(marked)} if marked else {}]
         )
-        user = issue["user"]
         return {
             "number": issue["number"],
             "title": issue["title"],
@@ -1377,10 +1383,7 @@ class FakeGitHub(assistant.GitHub):
             "closedAt": issue["closed_at"],
             "stateReason": (issue["state_reason"] or "").upper() or None,
             "authorAssociation": issue["author_association"],
-            "author": {
-                "__typename": user["type"] if user["type"] == "Bot" else "User",
-                "login": user["login"],
-            },
+            "author": issue_author(issue),
             "labels": {"nodes": [{"name": label["name"]} for label in issue["labels"]]},
             "duplicateOf": reference(issue["original"])
             if "original" in issue
@@ -2026,6 +2029,13 @@ def package_source() -> str:
     return "\n".join(
         path.read_text(encoding="utf-8") for path in sorted(PACKAGE.glob("*.py"))
     )
+
+
+@functools.cache
+def package_tree() -> ast.Module:
+    """The code of package_source() as ast reads it, which takes seconds: once for all
+    the tests of a process that look for a call in it. No test may change it."""
+    return ast.parse(package_source())
 
 
 def blueprint_files() -> frozenset[str]:

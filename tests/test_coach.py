@@ -171,9 +171,13 @@ def test_the_explanation_of_a_part_shows_how_to_run_its_steps(key, part):
 
 @pytest.mark.parametrize(
     ("key", "parts"),
+    # Without a part, with its first alone and with all of them at once, which shows
+    # the explanation of each: every case starts the coach anew.
     [(key, []) for key in JOBS]
-    + [(key, [part]) for key in JOBS for part in parts_of(JOBS[key])]
-    + [(key, list(parts_of(JOBS[key]))) for key in JOBS if parts_of(JOBS[key])],
+    + [(key, list(parts_of(JOBS[key]))[:1]) for key in JOBS if parts_of(JOBS[key])]
+    + [
+        (key, list(parts_of(JOBS[key]))) for key in JOBS if len(parts_of(JOBS[key])) > 1
+    ],
 )
 def test_the_coach_explains_each_job_and_each_part_that_failed(key, parts, tmp_path):
     """The command of the step writes each explanation into the summary of the job
@@ -184,6 +188,8 @@ def test_the_coach_explains_each_job_and_each_part_that_failed(key, parts, tmp_p
     assert result.returncode == 0, result.stderr
     written = summary.read_text(encoding="utf-8")
     assert "has no explanation" not in result.stdout + written
+    # Those that failed, and no other one.
+    assert written.count("### PR coach: ") == len(parts or [name])
     for part in parts or [name]:
         entry = CATALOG[part]
         heading = f"PR coach: {entry['title']}" + (f" (in {name})" if parts else "")
