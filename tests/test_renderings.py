@@ -13,6 +13,7 @@ import json
 import re
 import string
 import subprocess
+import sys
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
@@ -22,6 +23,7 @@ import pytest
 import issue_assistant as assistant
 from support import (
     PRIMARY,
+    REAL_RUN,
     SECONDARY,
     SHAPES,
     GitHubOfRenderings,
@@ -130,6 +132,7 @@ FIELDS = [
     pattern_of(assistant.ISSUE_FIELD, alias=r"i(\d+)", number=r"\1"),
     pattern_of(assistant.DISCUSSION_FIELD, alias=r"d(\d+)", number=r"\1"),
     pattern_of(assistant.ANSWER_FIELD, alias=r"a(\d+)", number=r"\1"),
+    pattern_of(assistant.PULL_FIELD, alias=r"p(\d+)", number=r"\1"),
     pattern_of(
         assistant.COMMENTS_FIELD,
         alias=r"c(\d+)",
@@ -144,8 +147,8 @@ DOCUMENT = pattern_of(
 
 def test_renderings_are_read_by_number():
     """Every request is built from the closed list of documents, each of which reads
-    its texts by the number of their issue or discussion, under an alias of that
-    number, and asks for nothing else."""
+    its texts by the number of their issue, discussion or pull request, under an alias
+    of that number, and asks for nothing else."""
     github = GitHubOfRenderings()
     texts = [
         issue(github, 12),
@@ -156,8 +159,10 @@ def test_renderings_are_read_by_number():
     texts += [
         assistant.Text(REPOSITORY, assistant.DISCUSSION, 3, "A discussion."),
         assistant.Text(REPOSITORY, assistant.ANSWER, 3, "Its answer."),
+        assistant.Text(REPOSITORY, assistant.PULL, 9, "A description."),
         issue(github, 5, repository=OTHER),
     ]
+    github.pulls[(REPOSITORY, 9)] = "A description."
     renderings = read(github, texts)
     assert len(renderings.html) == len(texts) - 1
     assert github.requests[0]["query"] == assistant.CURSORS
@@ -165,7 +170,7 @@ def test_renderings_are_read_by_number():
     for request in github.requests[1:]:
         document = re.fullmatch(DOCUMENT, request["query"])
         assert document, request["query"]
-        for part in re.split(r" (?=[icda]\d+: )", document[1]):
+        for part in re.split(r" (?=[icdap]\d+: )", document[1]):
             assert any(re.fullmatch(field, part) for field in FIELDS), part
         assert set(request["variables"]) - {"owner", "name"} <= {
             f"w{n}" for n in range(100)
@@ -284,7 +289,7 @@ def test_the_cursors_are_read_after_a_window_failed():
     assert renderings.failed == 1 and not renderings.fallbacks
 
 
-def test_a_failed_cursor_read_leaves_its_windows_to_their_cleaned_source():
+def test_a_failed_cursor_read_leaves_its_windows_out():
     github = GitHubOfRenderings()
     texts = [
         issue(github, 12),
@@ -314,7 +319,7 @@ def test_a_comment_that_its_cursors_do_not_know_changed():
     assert renderings.fallbacks == {assistant.CHANGED: 1}
 
 
-def test_a_text_estimated_too_large_is_read_from_its_cleaned_source():
+def test_a_text_estimated_or_rendered_too_large_is_left_out():
     github = GitHubOfRenderings()
     small, large = issue(github, 1), issue(github, 2, "[^1]" * 3000)
     arriving = issue(github, 3, "Short, but rendered large.")
@@ -362,14 +367,6 @@ def test_a_call_that_runs_past_its_time_is_split_too():
 def test_a_window_is_split_at_its_middle_comment():
     github = GitHubOfRenderings()
     texts = comments(github, 12, ["a", "b", "c", "bad", "e"])
-    github.failing = lambda aliases, request: (
-        SHAPES["a 504 with an HTML page"]
-        if (
-            request["query"] != assistant.CURSORS
-            and any("bad" in body for body in [str(request)])
-        )
-        else None
-    )
 
     def failing(aliases, request):
         if request["query"] == assistant.CURSORS:
@@ -389,7 +386,7 @@ def test_a_window_is_split_at_its_middle_comment():
     ]
 
 
-def test_a_text_that_fails_alone_is_read_from_its_cleaned_source():
+def test_a_text_that_fails_alone_is_left_out():
     github = GitHubOfRenderings()
     text = issue(github, 1)
     github.failing = lambda aliases, request: SHAPES["errors and no data"]
@@ -715,7 +712,7 @@ def test_an_answer_is_taken_by_its_alias_or_its_comment():
     assert rendered(renderings, texts) == [html_of(text.body) for text in texts]
 
 
-def test_a_text_edited_between_the_two_readings_is_read_from_its_cleaned_source():
+def test_a_text_edited_between_the_two_readings_is_left_out():
     github = GitHubOfRenderings()
     texts = [issue(github, 1), *comments(github, 1, ["x", "y"])]
     github.discussions[(REPOSITORY, 4)] = "A discussion."
@@ -751,6 +748,23 @@ def test_a_rendering_failure_never_fails_the_run(monkeypatch, tmp_path):
         assert [command for command, _ in calls] == [
             ["gh", "api", "graphql", "--input", "-"]
         ]
+
+
+def test_an_answer_cut_within_a_character_is_a_failed_call(monkeypatch):
+    """An answer whose connection breaks off can end within the bytes of a character:
+    its request fails like any other that is cut off, and so does a read of the
+    sources, never with an error of the decoding."""
+    cut = 'import sys; sys.stdout.buffer.write(b\'{"data": "Gr\\xc3\'); sys.exit(1)'
+
+    def run(command, **options):
+        return REAL_RUN([sys.executable, "-I", "-c", cut], **options)
+
+    monkeypatch.setattr(assistant.subprocess, "run", run)
+    github = assistant.GitHub(REPOSITORY)
+    text = assistant.Text(REPOSITORY, assistant.ISSUE, 1, "Issue 1.")
+    assert github.renderings([text], LIMITS).fallbacks == {assistant.FAILED: 1}
+    with pytest.raises(assistant.GitHubError):
+        github.issue(1)
 
 
 def test_github_s_answers_to_requests_by_number(monkeypatch, tmp_path):
@@ -887,7 +901,7 @@ def test_a_text_given_twice_is_asked_for_once():
     assert asked(github) == [1] and renderings.of(text) == html_of("Issue 1.")
 
 
-def test_the_comments_of_an_issue_that_went_are_read_from_their_cleaned_source():
+def test_the_comments_of_an_issue_that_went_are_left_out():
     github = GitHubOfRenderings()
     texts = [issue(github, 1), *comments(github, 12, ["a", "b"])]
     github.gone.add(12)
@@ -1416,6 +1430,61 @@ def test_the_aligned_cells_of_every_table_weigh_more():
         + 2 * assistant.ALIGNED_CELL_BYTES
         + 2 * assistant.COLON_BYTES
     )
+
+
+# A log as a reporter pastes it, of 100 bytes a row, and the largest text of an issue.
+LOG_ROW = (
+    f"{'2026-12-01 10:00:00.123 ERROR (MainThread) [demo.sensor] KeyError: value':99}\n"
+)
+LARGEST = 65_536
+
+
+@pytest.mark.parametrize("language", ["text", "log", "python", "js"])
+def test_a_log_of_any_length_in_a_fence_with_a_language_is_asked_for(language):
+    """GitHub renders 65 kB of a log to 65 kB in `text` and `log`, and to 281 and 366 kB
+    in `python` and `js`: the cap takes its bytes as ordinary code, while a request
+    still counts each as dense code."""
+    head, tail = f"It crashes:\n\n```{language}\n", "```\n"
+    body = head + LOG_ROW * ((LARGEST - len(head + tail)) // len(LOG_ROW)) + tail
+    estimate = assistant.rendering_estimate(body, REPOSITORY)
+    assert estimate.size > 2 * assistant.CAP and estimate.likely <= assistant.CAP
+    github = GitHubOfRenderings()
+    text = task(issue(github, 12, body))
+    renderings = read(github, [text])
+    assert renderings.of(text) == html_of(body) and not renderings.fallbacks
+
+
+def test_dense_code_that_arrives_above_the_cap_is_not_taken():
+    github = GitHubOfRenderings()
+    body = "```js\n" + "v=1+1+1;\n" * 7000 + "```\n"
+    github.html[body] = "<p>" + "x" * assistant.CAP + "</p>"
+    renderings = read(github, [issue(github, 12, body)])
+    assert renderings.fallbacks == {assistant.ARRIVED_TOO_LARGE: 1}
+
+
+def test_only_the_code_of_a_fence_with_a_language_is_likely_smaller():
+    """A byte of highlighted code weighs ORDINARY_BYTE for the cap, one of any other
+    text what it weighs for the requests."""
+    code = "a = 1\n" * 3
+    for source, highlighted in (
+        (f"```py\n{code}```\nafter", len(code)),
+        (f"```\n{code}```\nafter", 0),
+        (f"{code}#1 [^1]", 0),
+        (f"~~~js\n{code}~~~\n\n```py\n{code}```", 2 * len(code)),
+    ):
+        estimate = assistant.rendering_estimate(source, REPOSITORY)
+        assert estimate.highlighted == highlighted, source
+        assert estimate.size - estimate.likely == highlighted * (
+            assistant.HIGHLIGHTED_BYTE - assistant.ORDINARY_BYTE
+        )
+
+
+def test_the_likely_size_is_above_each_rendering_of_ordinary_code():
+    """The planted code of #521 that is as dense as people write it renders below its
+    likely size, and the cap still takes a text of any length of it."""
+    source, size = PLANTED["js, ordinary"]
+    estimate = assistant.rendering_estimate(source, MEASURED_IN)
+    assert size < estimate.likely <= assistant.CAP
 
 
 def test_a_shortcode_weighs_an_emoji_besides_its_colons():

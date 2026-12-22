@@ -102,6 +102,9 @@ class GitHub:
                 input=None if data is None else json.dumps(data),
                 text=True,
                 encoding="utf-8",
+                # An answer that breaks off within a character is a failed call, not
+                # a traceback.
+                errors="replace",
                 capture_output=True,
                 check=False,
             )
@@ -230,6 +233,7 @@ class GitHub:
             input=json.dumps(request),
             text=True,
             encoding="utf-8",
+            errors="replace",
             capture_output=True,
             check=False,
             timeout=timeout,
@@ -396,7 +400,11 @@ class GitHub:
                             timelineItems(itemTypes: [CLOSED_EVENT], last: 1) {
                               nodes {
                                 ... on ClosedEvent {
-                                  closer { ... on PullRequest { number } }
+                                  closer {
+                                    ... on PullRequest {
+                                      number repository { nameWithOwner }
+                                    }
+                                  }
                                 }
                               }
                             }
