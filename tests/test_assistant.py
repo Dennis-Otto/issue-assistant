@@ -1717,6 +1717,32 @@ def test_the_search_for_the_end_of_a_comment_reads_no_part_twice():
     assert [search.comment_end(0), search.comment_end(4)] == [9, 9]
 
 
+def test_the_search_for_the_end_of_an_inline_comment_reads_no_part_twice(monkeypatch):
+    """Comments that end at a `--->` for GitHub's HTML parser share the next `-->`
+    without a `-` before it, at which CommonMark ends them: the search finds it once
+    for all of them, also that none follows, and reads the text again only from a
+    position of which that says nothing."""
+    real, read = assistant.markup.plain_comment_close, []
+
+    def counted(text, position):
+        read.append(position)
+        return real(text, position)
+
+    monkeypatch.setattr(assistant.markup, "plain_comment_close", counted)
+    text = "<!-- a ---> <!-- b ---> c --> <!-- d --->"
+    end = text.index(" c -->") + len(" c ")
+    search = assistant.Searches(text)
+    # After the `--->` of the first comment and of the second, and at the end itself.
+    assert [search.plain_close(at) for at in (11, 23, end)] == [end] * 3
+    assert read == [11]
+    # No `-->` without a `-` before it follows, neither here nor up to the end.
+    assert [search.plain_close(at) for at in (end + 1, len(text))] == [-1, -1]
+    assert read == [11, end + 1]
+    # An earlier position again: what was found after it says nothing about it.
+    assert search.plain_close(11) == end
+    assert read == [11, end + 1, 11]
+
+
 def test_the_cleaning_reads_tags_as_before_where_it_was_right():
     assert assistant.shown_text('x\n\n<div data-x="hidden words"></div>\n\nshown') == (
         "x\n\n\n\nshown",
