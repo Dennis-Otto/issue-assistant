@@ -4,6 +4,22 @@ All notable changes of the issue assistant. The complete notes of every version,
 
 ## Unreleased
 
+## [1.20.0](https://github.com/Dennis-Otto/issue-assistant/compare/v1.19.8...v1.20.0) (2026-12-22)
+
+
+### Features
+
+* **install:** set up with the AI of your choice, and pages that say first what counts ([#731](https://github.com/Dennis-Otto/issue-assistant/issues/731)) ([e4e0d34](https://github.com/Dennis-Otto/issue-assistant/commit/e4e0d34e05271edbcb65e9ab68ae45c36bfd3cc2))
+* read Windows logs and the end of long ones, and keep a maintainer's labels ([#727](https://github.com/Dennis-Otto/issue-assistant/issues/727)) ([cd2e6c5](https://github.com/Dennis-Otto/issue-assistant/commit/cd2e6c5760a8a3153331a4d0e655e59f4b191794))
+
+
+### Bug fixes
+
+* an issue with a long log in a code fence gets its analysis ([#725](https://github.com/Dennis-Otto/issue-assistant/issues/725)) ([c36dea4](https://github.com/Dennis-Otto/issue-assistant/commit/c36dea4a2ee355a1e7ece753423ba0bed283e88e))
+* **attachments:** bring the reporter's screenshots to the AI ([#726](https://github.com/Dennis-Otto/issue-assistant/issues/726)) ([70294a1](https://github.com/Dennis-Otto/issue-assistant/commit/70294a188357f0d504c14c05d26a297c29590699))
+* comments read naturally in every language, and labels sync on any default branch ([#729](https://github.com/Dennis-Otto/issue-assistant/issues/729)) ([2a7c5ff](https://github.com/Dennis-Otto/issue-assistant/commit/2a7c5ff4e6172601662409f87adc0468849c38e1))
+* **reading:** answers by mail, closing keywords and HTML with attributes reach the AI ([#728](https://github.com/Dennis-Otto/issue-assistant/issues/728)) ([bed52b5](https://github.com/Dennis-Otto/issue-assistant/commit/bed52b57e8a70a7d25bd6efcb93c491ace9775dc))
+
 ## [1.19.8](https://github.com/Dennis-Otto/issue-assistant/compare/v1.19.7...v1.19.8) (2026-12-21)
 
 ### Bug fixes
