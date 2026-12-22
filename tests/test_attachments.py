@@ -642,10 +642,11 @@ def test_on_rendered_an_address_counts_as_the_page_links_it_or_its_code_shows_it
     assert got == case["counts"]
 
 
-def test_on_rendered_the_safe_side_has_its_price():
+def test_on_rendered_the_safe_side_has_its_price(monkeypatch):
     """What `rendered` gives up where it can't tell, and `cleaned` finds: the text
     that an HTML block shows, and a link past the budget of the converter's reads
-    of the source, here after 17 links whose `href` the source doesn't hold."""
+    of the source, here of 15 to 17 reads of it, one for each link whose `href` the
+    source doesn't hold."""
     block = f"<div>\nSee {LOG}\n</div>"
     html = f'<div dir="auto">\nSee {LOG}\n</div>'
     assert [item[0] for item in found(block)] == [LOG]
@@ -663,6 +664,7 @@ def test_on_rendered_the_safe_side_has_its_price():
         )
 
     text, html = links(17)
+    monkeypatch.setattr(assistant.converter.Holdings, "BUDGET", 16 * len(text))
     assert [item[0] for item in found(text)] == [LOG]
     assert rendered_found(text, html) == []
     # With fewer, the link counts.

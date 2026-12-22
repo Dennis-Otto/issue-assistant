@@ -1333,7 +1333,7 @@ def test_cleaned_leaves_nothing_out():
 # A rendering of each kind that the converter takes out, with MARKER in a tag the
 # converter doesn't know, in a value it refuses and in what the page hides.
 TAKING_OUT = (
-    f'<p dir="auto">Shown <foo>{MARKER}</foo> and <span align="x">{MARKER}</span> '
+    f'<p dir="auto">Shown <foo>{MARKER}</foo> and <span hidden="x">{MARKER}</span> '
     f"<ruby>a<rp>{MARKER}</rp><rt>b</rt><rp>)</rp></ruby> "
     f'<a href="https://example.com/{MARKER}">see</a></p>'
     f'<p dir="{MARKER} words">{MARKER}</p>'
@@ -1341,7 +1341,7 @@ TAKING_OUT = (
 )
 TAKEN_LINE = (
     "What the converter took out of the renderings: {} converted; unknown: 3 "
-    "(attribute span[align]: 1, tag <foo>: 1, value p[dir]: 1); hidden: 2 (rp: 2); "
+    "(attribute span[hidden]: 1, tag <foo>: 1, value p[dir]: 1); hidden: 2 (rp: 2); "
     "drawings: 1 (mermaid: 1); math: 0; references: 0; targets: 1 (link: 1); "
     "depth: 0; cut: 0."
 )

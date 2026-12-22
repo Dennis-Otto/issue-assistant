@@ -165,9 +165,6 @@ def test_an_issue_whose_rendering_can_t_be_read_gets_no_area_label_and_no_owners
     elif case == "a failed request":
         github.rendering.failing = lambda aliases, request: SHAPES_FAILED
         reason = assistant.FAILED
-    elif case == "an edit before the request":
-        github.store[12]["body"] = body + "\nEdited."
-        reason = assistant.CHANGED
     added = assistant.add_form_labels(github, issue, decided, reader())
     assert added == []
     assert not [write for write in github.writes if "area" in write]

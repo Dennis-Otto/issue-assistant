@@ -29,13 +29,30 @@ from bisect import bisect_left
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from html.parser import HTMLParser
 from itertools import accumulate
 from typing import Any
 from urllib.parse import unquote
 
 from .code_languages import CODE_LANGUAGES
 from .constants import MAX_TEXT
+from .github_html import (
+    ALERTS,
+    BLOCK_ELEMENTS,
+    CHIP,
+    HEADINGS,
+    HIDDEN_TAGS,
+    HIGHLIGHT,
+    INLINE_TAGS,
+    MAIL_CLASSES,
+    MARKS,
+    REFERENCES,
+    HtmlElement,
+    descendant,
+    hidden_by_github,
+    tree_of,
+    unknown_part,
+    whole_number,
+)
 from .structures import DRAWING_NOTE, DRAWN, MATH_NOTE
 
 # Content inside more open elements than this gives no text: half of GitHub's own
@@ -54,6 +71,12 @@ CUT_NOTE = "(the rest of the text removed: it is longer than the assistant reads
 # gives no text and counts as `hidden`.
 LONGEST_ALT = 125
 PICTURE_IN_CODE = "picture in code"
+# What stands beside the name of a video that a reporter uploaded, in whose place the
+# page shows its player.
+VIDEO_NOTE = "(a video, whose content isn't read)"
+# The code that GitHub shows below the address of lines of a file of the repository:
+# the AI reads the address, whose file it can open.
+CODE_OF_AN_ADDRESS = "embedded-code"
 # How D reads a mermaid diagram is still open (#520): with False, as here, every
 # drawing gives DRAWING_NOTE; True isn't built.
 DIAGRAM_SOURCE = False
@@ -94,280 +117,8 @@ class Converted:
         return sum(self.counts[kind].values())
 
 
-# The elements that hold no content, and those that hold blocks.
-VOID_TAGS = frozenset({"br", "hr", "img", "input", "source", "wbr"})
-HEADINGS = {f"h{level}": level for level in range(1, 7)}
-BLOCK_ELEMENTS = frozenset(
-    {
-        "p",
-        "ul",
-        "ol",
-        "li",
-        "blockquote",
-        "pre",
-        "div",
-        "hr",
-        "table",
-        "details",
-        "summary",
-        "markdown-accessiblity-table",
-        "thead",
-        "tbody",
-        "tfoot",
-        "tr",
-        "th",
-        "td",
-        "section",
-        "dl",
-        "dt",
-        "dd",
-        *HEADINGS,
-    }
-)
-# The inline elements and their marks; the others of INLINE_TAGS give their text.
-MARKS = {
-    "strong": "**",
-    "b": "**",
-    "em": "_",
-    "i": "_",
-    "del": "~~",
-    "s": "~~",
-    "strike": "~~",
-    "q": '"',
-}
-INLINE_TAGS = frozenset(
-    {
-        *MARKS,
-        "sub",
-        "sup",
-        "tt",
-        "kbd",
-        "ins",
-        "mark",
-        "var",
-        "samp",
-        "span",
-        "ruby",
-        "rt",
-        "picture",
-        "themed-picture",
-        "g-emoji",
-        "a",
-        "code",
-    }
-)
-
-# A rule for the value of an attribute: any value, a set of values or a test.
-ANY_VALUE = None
-Rule = frozenset[str] | Callable[[str], bool] | None
-ALIGNS = frozenset({"left", "right", "center", "justify"})
-ALERTS = ("note", "tip", "important", "warning", "caution")
-CHIP = frozenset({"ml-1", "d-inline-block", "border", "circle", "color-border-subtle"})
-CHIP_STYLE = re.compile(
-    r"background-color: #[0-9a-fA-F]{3,8}; height: 8px; width: 8px;"
-)
-PICTURE_STYLE = re.compile(
-    r"max-width: 100%;(?: height: auto; max-height: [0-9]+px;)?"
-    r"(?:; aspect-ratio: [0-9]+ / [0-9]+; background-color: var\(--bgColor-muted\);"
-    r" border-radius: 6px)?"
-)
-REFERENCE_CLASSES = frozenset(
-    {"issue-link", "js-issue-link", "user-mention", "commit-link", "notranslate"}
-)
-REFERENCES = frozenset({"issue-link", "js-issue-link", "user-mention", "commit-link"})
-CODE_CLASSES = frozenset(
-    {
-        "highlight",
-        "notranslate",
-        "position-relative",
-        "overflow-auto",
-        "snippet-clipboard-content",
-        "markdown-alert",
-        *(f"markdown-alert-{kind}" for kind in ALERTS),
-    }
-)
-HIGHLIGHT = re.compile(r"highlight-(?:source|text)-([\w.+-]+)")
-NUMBER = re.compile(r"-?[0-9]{1,9}")
-# A decimal reference to a character: html.parser reads its digits with int(),
-# which refuses more than 4,300 of them. Past 7 digits, without the zeros before
-# them, it stands for no character, which HTML shows as U+FFFD.
-DECIMAL_REFERENCE = re.compile(r"&#(0*+)([0-9]*+)")
-# A `<` before another is text, which html.parser hands on by itself, one `<` at a
-# time; as a reference it comes in one piece with the text around it. Not inside
-# an element whose text html.parser reads raw, nor after where one may start.
-LESS_THAN_RUN = re.compile(r"<(?=<)")
-RAW_TEXT_START = re.compile(
-    r"<(?i:script|style|xmp|iframe|noembed|noframes|noscript|textarea|title|plaintext)"
-)
-
-
-def classes(allowed: frozenset[str], pattern: re.Pattern[str] | None = None) -> Rule:
-    """The rule of a class attribute: each of its classes allowed or matched."""
-    return lambda value: all(
-        one in allowed or (pattern is not None and pattern.fullmatch(one) is not None)
-        for one in value.split()
-    )
-
-
-def matches(pattern: re.Pattern[str]) -> Rule:
-    return lambda value: pattern.fullmatch(value) is not None
-
-
-def prefixed(value: str) -> bool:
-    """An id or a name that GitHub's sanitizer wrote, with its prefix."""
-    return value.startswith("user-content-")
-
-
-def rel(value: str) -> bool:
-    return set(value.split()) <= {"noopener", "noreferrer", "nofollow"}
-
-
-# Allowed on every element of the list, and never read, but the `lang` of a `pre`.
-GLOBAL: dict[str, Rule] = {
-    "dir": frozenset({"auto", "ltr", "rtl"}),
-    "id": prefixed,
-    "title": ANY_VALUE,
-    "lang": ANY_VALUE,
-}
-SIZE = matches(re.compile(r"[0-9]+%?"))
-DIGITS = matches(NUMBER)
-# The attributes of GitHub's references and footnote links, never read.
-LINK_DATA = dict.fromkeys(
-    (
-        "data-hovercard-type",
-        "data-hovercard-url",
-        "data-error-text",
-        "data-id",
-        "data-permission-text",
-        "data-url",
-        "data-octo-click",
-        "data-octo-dimensions",
-        "data-footnote-ref",
-        "data-footnote-backref",
-        "aria-describedby",
-        "aria-label",
-    ),
-    ANY_VALUE,
-)
-PLAIN = (
-    "strong",
-    "b",
-    "em",
-    "i",
-    "s",
-    "strike",
-    "sub",
-    "sup",
-    "tt",
-    "kbd",
-    "mark",
-    "var",
-    "samp",
-    "br",
-    "hr",
-    "summary",
-    "thead",
-    "tbody",
-    "tfoot",
-    "tr",
-    "markdown-accessiblity-table",
-    "ruby",
-    "rt",
-    "dl",
-    "dt",
-    "dd",
-    "picture",
-)
-# For each tag of the list, the attributes that it may carry besides GLOBAL.
-LISTED_ATTRIBUTES: dict[str, dict[str, Rule]] = {
-    **{tag: {} for tag in PLAIN},
-    "p": {"align": ALIGNS, "class": frozenset({"markdown-alert-title"})},
-    **{tag: {"align": ALIGNS} for tag in HEADINGS},
-    "h2": {
-        "align": ALIGNS,
-        "class": frozenset({"sr-only"}),
-        "id": lambda value: value == "footnote-label" or prefixed(value),
-    },
-    "ul": {"class": frozenset({"contains-task-list"})},
-    "ol": {
-        "start": DIGITS,
-        "type": frozenset({"1", "a", "A", "i", "I"}),
-        "class": frozenset({"contains-task-list"}),
-    },
-    "li": {"class": frozenset({"task-list-item"}), "value": DIGITS},
-    "input": {
-        "type": frozenset({"checkbox"}),
-        "id": frozenset({""}),
-        "disabled": ANY_VALUE,
-        "checked": ANY_VALUE,
-        "class": frozenset({"task-list-item-checkbox"}),
-        "aria-label": frozenset({"Completed task", "Incomplete task"}),
-    },
-    "blockquote": {"cite": ANY_VALUE},
-    "q": {"cite": ANY_VALUE},
-    "del": {"cite": ANY_VALUE, "datetime": ANY_VALUE},
-    "ins": {"cite": ANY_VALUE, "datetime": ANY_VALUE},
-    "div": {
-        "align": ALIGNS,
-        "itemprop": ANY_VALUE,
-        "class": classes(CODE_CLASSES, HIGHLIGHT),
-        "data-snippet-clipboard-copy-content": ANY_VALUE,
-    },
-    "section": {"class": frozenset({"footnotes"}), "data-footnotes": frozenset({""})},
-    # The first word of an info string and the words after it: `fence` keeps only
-    # a word of CODE_LANGUAGES, so any value of them is known, and the code stays.
-    "pre": {
-        "class": frozenset({"notranslate"}),
-        "lang": ANY_VALUE,
-        "data-meta": ANY_VALUE,
-    },
-    "code": {"class": frozenset({"notranslate"})},
-    "span": {
-        "class": lambda value: (
-            set(value.split()) in ({"sr-only"}, CHIP)
-            or all(one.startswith("pl-") for one in value.split())
-        ),
-        "style": matches(CHIP_STYLE),
-    },
-    "table": {"role": frozenset({"table"})},
-    "th": {"align": ALIGNS, "colspan": DIGITS, "rowspan": DIGITS},
-    "td": {"align": ALIGNS, "colspan": DIGITS, "rowspan": DIGITS},
-    "details": {"open": frozenset({""})},
-    "a": {
-        "href": ANY_VALUE,
-        "rel": rel,
-        "target": frozenset({"_blank"}),
-        "name": prefixed,
-        "class": classes(REFERENCE_CLASSES | {"data-footnote-backref"}),
-        **LINK_DATA,
-    },
-    "img": {
-        "src": ANY_VALUE,
-        "alt": ANY_VALUE,
-        "data-canonical-src": ANY_VALUE,
-        "width": SIZE,
-        "height": SIZE,
-        "align": ALIGNS,
-        "data-animated-image": ANY_VALUE,
-        "class": frozenset({"js-gh-image-fallback"}),
-        "style": matches(PICTURE_STYLE),
-    },
-    "g-emoji": {
-        "class": frozenset({"g-emoji"}),
-        "alias": ANY_VALUE,
-        "fallback-src": ANY_VALUE,
-    },
-    "themed-picture": {"data-catalyst-inline": frozenset({"true"})},
-    "source": dict.fromkeys(("media", "srcset", "data-canonical-src"), ANY_VALUE),
-    "math-renderer": {
-        "class": frozenset({"js-inline-math", "js-display-math"}),
-        "style": frozenset({"display: inline-block", "display: block"}),
-        "data-run-id": ANY_VALUE,
-    },
-}
-# What the page never shows, and those of it that leave no space in their place.
-HIDDEN_TAGS = frozenset({"rp", "relative-time", "video"})
-HIDDEN_IN_CODE = HIDDEN_TAGS | {"span.sr-only", PICTURE_IN_CODE}
+# What code shows none of, and what of the hidden leaves no space in its place.
+HIDDEN_IN_CODE = HIDDEN_TAGS | {"span.sr-only", "h2.sr-only", PICTURE_IN_CODE}
 LEAVE_NOTHING = frozenset({"rp"})
 BACK_LINK = re.compile(r"↩(?:<sup>[0-9]+</sup>)?")
 # A row of text that would start a block in Markdown, and a number of a list. A
@@ -414,146 +165,10 @@ ESCAPED = re.compile(r"\\([\[\]`<~\\])")
 # and `>`, and one with a control character or a line break isn't written.
 BARE_DESTINATION = re.compile(r"[^\s()<>\\\x00-\x1f\x7f]*+")
 CONTROL = re.compile(r"[\x00-\x1f\x7f]")
-
-
-class HtmlElement:
-    """An element of GitHub's HTML: its tag, attributes and content, and whether its
-    end came. A comment, a declaration, an instruction and an end tag that closes
-    nothing are elements of a tag of their own that never ends."""
-
-    __slots__ = ("tag", "attributes", "children", "ended")
-
-    def __init__(self, tag: str, attributes: dict[str, str], ended: bool = False):
-        self.tag = tag
-        self.attributes = attributes
-        self.children: list[HtmlElement | str] = []
-        self.ended = ended
-
-    def classes(self) -> set[str]:
-        return set(self.attributes.get("class", "").split())
-
-
-class TreeBuilder(HTMLParser):
-    """The tree of GitHub's HTML, built with a stack of open elements."""
-
-    def __init__(self) -> None:
-        super().__init__(convert_charrefs=True)
-        self.root = HtmlElement("", {}, ended=True)
-        self.open = [self.root]
-        self.names: Counter[str] = Counter()
-
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        attributes: dict[str, str] = {}
-        for name, value in attrs:
-            attributes.setdefault(name, value or "")
-        element = HtmlElement(tag, attributes, ended=tag in VOID_TAGS)
-        self.open[-1].children.append(element)
-        if tag not in VOID_TAGS:
-            self.open.append(element)
-            self.names[tag] += 1
-
-    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        # `<div/>` opens a div in HTML: only a void element ends in its tag.
-        self.handle_starttag(tag, attrs)
-
-    def handle_endtag(self, tag: str) -> None:
-        if not self.names[tag]:
-            self.open[-1].children.append(HtmlElement(f"</{tag}>", {}))
-            return
-        while True:
-            element = self.open.pop()
-            self.names[element.tag] -= 1
-            if element.tag == tag:
-                element.ended = True
-                return
-
-    def handle_data(self, data: str) -> None:
-        self.open[-1].children.append(data.replace("\x00", "\ufffd"))
-
-    def handle_comment(self, data: str) -> None:
-        self.open[-1].children.append(HtmlElement("<!-- -->", {}))
-
-    def handle_decl(self, decl: str) -> None:
-        self.open[-1].children.append(HtmlElement("<!>", {}))
-
-    def handle_pi(self, data: str) -> None:
-        self.open[-1].children.append(HtmlElement("<?>", {}))
-
-    def unknown_decl(self, data: str) -> None:
-        self.handle_decl(data)
-
-    def close(self) -> None:
-        # A tag, a comment or other markup that the text leaves unfinished is no
-        # text: html.parser would hand some of it on as text, in a way that differs
-        # between the releases of Python, and a browser shows none of it.
-        if self.rawdata.startswith("<"):
-            self.rawdata = ""
-            self.open[-1].children.append(HtmlElement("<markup without end>", {}))
-        super().close()
-
-
-def short_reference(found: re.Match[str]) -> str:
-    """A decimal reference to the same character in at most 7 digits."""
-    zeros, digits = found[1], found[2]
-    if len(digits) > 7:
-        return "&#65533"
-    return "&#" + (digits or zeros[:1])
-
-
-def tree_of(html: str) -> HtmlElement:
-    builder = TreeBuilder()
-    if "&#" in html:
-        html = DECIMAL_REFERENCE.sub(short_reference, html)
-    if "<<" in html:
-        raw = RAW_TEXT_START.search(html)
-        end = raw.start() if raw else len(html)
-        html = LESS_THAN_RUN.sub("&lt;", html[:end]) + html[end:]
-    builder.feed(html)
-    builder.close()
-    # html.parser hands on a run of text in pieces, such as each `<` of `<<<` by
-    # itself; a browser makes one text node of them, and so does the tree, so that
-    # the walk reads each run once.
-    elements = [builder.root]
-    while elements:
-        element = elements.pop()
-        children: list[HtmlElement | str] = []
-        texts: list[str] = []
-        for child in element.children:
-            if isinstance(child, str):
-                texts.append(child)
-                continue
-            if texts:
-                children.append("".join(texts))
-                texts = []
-            children.append(child)
-            elements.append(child)
-        if texts:
-            children.append("".join(texts))
-        element.children = children
-    return builder.root
-
-
-def unknown_part(element: HtmlElement) -> str | None:
-    """What the converter doesn't know of the element, by name, or None when it
-    knows its tag and each of its attributes, classes and values."""
-    tag = element.tag
-    if not element.ended:
-        return f"element without end <{tag}>" if tag[:1].isalpha() else tag
-    allowed = LISTED_ATTRIBUTES.get(tag)
-    if allowed is None:
-        return f"tag <{tag}>"
-    for name, value in element.attributes.items():
-        if name in allowed:
-            rule = allowed[name]
-        elif name in GLOBAL:
-            rule = GLOBAL[name]
-        else:
-            return f"attribute {tag}[{name}]"
-        if rule is None:
-            continue
-        if not (value in rule if isinstance(rule, frozenset) else rule(value)):
-            return f"value {tag}[{name}={value[:40]!r}]"
-    return None
+# The blank rows between the paragraphs of a mail.
+MAIL_BREAK = re.compile(r"\n[ \t]*+\n\s*+")
+# The mention in the name that GitHub may write for one, as `Ann Example (@ann)`.
+NAMED_MENTION = re.compile(r"\((@[A-Za-z0-9-]+)\)\Z")
 
 
 def ticks(text: str, least: int) -> str:
@@ -609,17 +224,21 @@ def escaped(row: str) -> str:
 
 
 class Holdings:
-    """Whether the source holds a text, in time linear in the source over a whole
-    conversion: each search starts where the last one found its text, and once the
-    searches have read the source BUDGET times over, the source holds nothing more,
-    which is the safe side for a link and a reference."""
+    """Whether the source holds a text, in a bounded time over a whole conversion:
+    each search starts where the last one found its text, and once the searches have
+    read BUDGET characters, some hundredths of a second, the source holds nothing
+    more, which is the safe side for a link and a reference.
 
-    BUDGET = 16
+    A search that finds nothing reads the whole source, and each reference written
+    as an address costs one, since GitHub shows it as `#12`: a list of a hundred of
+    them stays far below the bound, which only thousands in a long text reach."""
+
+    BUDGET = 256 * MAX_TEXT
 
     def __init__(self, source: str):
         self.texts = {False: source, True: source.lower()}
         self.cursor = {False: 0, True: 0}
-        self.left = self.BUDGET * (len(source) + 1)
+        self.left = self.BUDGET
         self.known: dict[tuple[str, bool], bool] = {}
 
     def holds(self, text: str, ignore_case: bool = False) -> bool:
@@ -905,6 +524,8 @@ class HtmlWalk:
         self.held = Holdings(source)
         self.addresses: list[str] = []
         self.table: TableRows | None = None
+        # How many parts of a mail are open.
+        self.mail = 0
         self.stack: list[list[Any]] = []
 
     def run(self, root: HtmlElement) -> None:
@@ -938,7 +559,14 @@ class HtmlWalk:
             if data.strip():
                 table.loose.append(data)
             return
-        self.out.text(data)
+        if not self.mail:
+            self.out.text(data)
+            return
+        # The page keeps the blank rows of a mail, each of which ends a paragraph.
+        for number, paragraph in enumerate(MAIL_BREAK.split(data)):
+            if number:
+                self.out.end_block()
+            self.out.text(paragraph)
 
     def unknown(self, name: str) -> None:
         self.counts["unknown"][name] += 1
@@ -954,8 +582,7 @@ class HtmlWalk:
         if element.ended and tag in HIDDEN_TAGS:
             self.hidden(tag, tag not in LEAVE_NOTHING)
             return
-        if tag == "section" and "js-render-needs-enrichment" in element.classes():
-            self.drawing(element.attributes.get("data-type", "drawing"))
+        if self.added_by_github(element):
             return
         problem = unknown_part(element)
         if problem is not None:
@@ -969,6 +596,68 @@ class HtmlWalk:
             self.enter_block(element, parent)
         else:
             self.enter_inline(element, parent)
+
+    def added_by_github(self, element: HtmlElement) -> bool:
+        """Reads what GitHub's page puts in the place of a part of a text, or adds to
+        it: a drawing, the player of a video, the code of an address, a label as a
+        chip, and what it shows only after a click or on hover. False for any other
+        element. GitHub's sanitizer keeps no class that a text writes, so no text can
+        pass for one of these."""
+        tag, classes = element.tag, element.classes()
+        if tag == "section" and "js-render-needs-enrichment" in classes:
+            self.drawing(element.attributes.get("data-type", "drawing"))
+            return True
+        if not element.ended:
+            return False
+        if name := hidden_by_github(element):
+            self.hidden(name, False)
+            return True
+        if tag == "details" and "details-reset" in classes:
+            return self.video(element)
+        if tag == "div" and "Box--condensed" in classes:
+            return self.code_of_an_address(element)
+        if tag == "a" and "IssueLabel" in classes:
+            self.reference(element, element.attributes.get("href", ""))
+            return True
+        return False
+
+    def video(self, element: HtmlElement) -> bool:
+        """The name of an uploaded video as a link to its address, where the source
+        holds that, with VIDEO_NOTE; False for a player without a name."""
+        player = descendant(element, lambda node: node.tag == "video")
+        named = descendant(element, lambda node: "m-1" in node.classes())
+        if player is None or named is None:
+            return False
+        name = "".join(child for child in named.children if isinstance(child, str))
+        out = self.out
+        if out.cell is None:
+            out.flush()
+        place = out.mark()
+        out.text(name.strip())
+        self.end_link(place, player.attributes.get("src", ""))
+        self.counts["hidden"]["video"] += 1
+        out.space()
+        out.note(VIDEO_NOTE)
+        if out.cell is None:
+            out.end_block()
+        return True
+
+    def code_of_an_address(self, element: HtmlElement) -> bool:
+        """The address of lines of a file, as the source holds it, in place of the
+        code that the page shows below it; False for a box without an address."""
+        link = descendant(element, lambda node: "href" in node.attributes)
+        held = self.held.address(link.attributes["href"]) if link is not None else ""
+        if not held:
+            return False
+        out = self.out
+        if out.cell is None:
+            out.flush()
+        out.add(bare(literal(held)))
+        self.linked(held)
+        self.counts["references"][CODE_OF_AN_ADDRESS] += 1
+        if out.cell is None:
+            out.end_block()
+        return True
 
     def drawing(self, kind: str) -> None:
         self.counts["drawings"][kind] += 1
@@ -987,9 +676,9 @@ class HtmlWalk:
             out.flush()
             if parent.tag == "li":
                 out.blank = False
-            start = element.attributes.get("start", "1")
+            start = whole_number(element.attributes.get("start"))
             footnotes = parent.tag == "section" and "footnotes" in parent.classes()
-            self.descend(element, out.end_block, [tag, int(start), footnotes, 0])
+            self.descend(element, out.end_block, [tag, start, footnotes, 0])
         elif tag == "li":
             self.item(element, parent)
         elif tag == "blockquote":
@@ -1023,9 +712,30 @@ class HtmlWalk:
         elif tag in ("dt", "dd"):
             out.flush()
             self.descend(element, self.end_row)
+        elif tag == "div" and element.classes() & MAIL_CLASSES:
+            self.part_of_a_mail(element)
         else:
             out.flush()
             self.descend(element, out.end_block)
+
+    def part_of_a_mail(self, element: HtmlElement) -> None:
+        """A part of a comment that its author sent by mail, whose rows stay rows; a
+        part of an earlier mail in it is a quote, as the page shows it."""
+        quoted = "email-quoted-reply" in element.classes()
+        if quoted:
+            self.out.push("> ", "> ")
+        else:
+            self.out.flush()
+        self.mail += 1
+
+        def end() -> None:
+            self.mail -= 1
+            if quoted:
+                self.end_container()
+            else:
+                self.out.end_block()
+
+        self.descend(element, end)
 
     def end_container(self) -> None:
         self.out.pop()
@@ -1062,8 +772,7 @@ class HtmlWalk:
             self.descend(element, self.out.end_block)
             return
         kind, number, footnotes, place = state
-        if "value" in element.attributes:
-            number = int(element.attributes["value"])
+        number = whole_number(element.attributes.get("value"), number)
         if footnotes:
             place += 1
             marker = f"[^{place}]: "
@@ -1114,6 +823,10 @@ class HtmlWalk:
         """A picture with the first address that the source holds of its own, of its
         `src` and of its link; its `alt` keeps the whole words within LONGEST_ALT."""
         attributes = element.attributes
+        if "emoji" in element.classes() and self.held.holds(attributes.get("alt", "")):
+            # An emoji of GitHub's own, such as `:octocat:`, which the source names.
+            self.out.text(attributes["alt"])
+            return
         alt = BLANK_RUN.sub(" ", attributes.get("alt", "").replace("\n", " ")).strip()
         if len(alt) > LONGEST_ALT:
             self.counts["cut"][f"alt past {LONGEST_ALT} characters"] += 1
@@ -1251,7 +964,11 @@ class HtmlWalk:
         """A reference as its text where the source holds that text, ignoring case,
         else as its address where the source holds that, else as nothing."""
         text, known = self.text_within(element, " ", count=False)
-        text = BLANK_RUN.sub(" ", text).strip()
+        text = BLANK_RUN.sub(" ", text.replace("\n", " ")).strip()
+        named = NAMED_MENTION.search(text)
+        if named and "user-mention" in element.classes():
+            # The page may show the name of a profile, which the text never held.
+            text = named[1]
         if known and self.held.holds(text, ignore_case=True):
             self.out.add(literal(text))
         elif held := self.held.address(href):
@@ -1321,17 +1038,26 @@ class HtmlWalk:
         self, element: HtmlElement, newline: str, count: bool = True
     ) -> tuple[str, bool]:
         """The text of code, or of a reference: an inline element of the list gives
-        its text without marks, a line break `newline`; a picture gives a space and
-        counts as `hidden`, as the page shows it and code has no description of it;
+        its text without marks, a block its text between line breaks, as a paragraph
+        that blank rows in a `<code>` start, and a line break `newline`; a picture gives
+        a space and counts as `hidden`, as the page shows it and code has no
+        description of it;
         anything else gives a space and counts. With `count` False, nothing counts,
         and the second part says whether all of it was known."""
         parts: list[str] = []
         known = True
         stack: list[tuple[HtmlElement, int]] = [(element, 0)]
         depth = len(self.stack)
+
+        def apart() -> None:
+            if parts and not parts[-1].endswith(("\n", newline)):
+                parts.append(newline)
+
         while stack:
             node, index = stack.pop()
             if index == len(node.children):
+                if node is not element and node.tag in BLOCK_ELEMENTS:
+                    apart()
                 continue
             stack.append((node, index + 1))
             child = node.children[index]
@@ -1343,10 +1069,12 @@ class HtmlWalk:
                 if child.tag == "br":
                     parts.append(newline)
                 elif child.classes() != CHIP:
+                    if child.tag in BLOCK_ELEMENTS:
+                        apart()
                     stack.append((child, 0))
                 continue
             known = False
-            silent = name in LEAVE_NOTHING or name == "span.sr-only"
+            silent = name in LEAVE_NOTHING or name.endswith(".sr-only")
             if not silent and (not parts or not parts[-1][-1:].isspace()):
                 parts.append(" ")
             if count:
@@ -1356,7 +1084,7 @@ class HtmlWalk:
                 if (
                     kind == "unknown"
                     and name.startswith("tag <")
-                    and name[5:-1] in (BLOCK_ELEMENTS | {"math-renderer", "input"})
+                    and name[5:-1] in ("math-renderer", "input")
                 ):
                     name = f"in code <{name[5:-1]}>"
                 self.counts[kind][name] += 1
@@ -1371,11 +1099,11 @@ class HtmlWalk:
         problem = unknown_part(child)
         if problem is not None:
             return problem
-        if child.tag == "span" and "sr-only" in child.classes():
-            return "span.sr-only"
+        if "sr-only" in child.classes():
+            return f"{child.tag}.sr-only"
         if child.tag == "img":
             return PICTURE_IN_CODE
-        if child.tag in INLINE_TAGS or child.tag == "br":
+        if child.tag in INLINE_TAGS or child.tag in BLOCK_ELEMENTS or child.tag == "br":
             return None
         return f"tag <{child.tag}>"
 
@@ -1419,11 +1147,13 @@ class HtmlWalk:
                 self.counts["cut"][f"cells past {WIDEST} columns"] += 1
                 return
             if len(table.aligns) <= column:
+                # The columns that a wide cell before it spans have no mark.
+                table.aligns += [""] * (column - len(table.aligns))
                 table.aligns.append(element.attributes.get("align", ""))
             row.append(text)
             table.shown.extend(shown)
-            span = int(element.attributes.get("colspan", "1") or 1)
-            down = int(element.attributes.get("rowspan", "1") or 1)
+            span = whole_number(element.attributes.get("colspan"))
+            down = whole_number(element.attributes.get("rowspan"))
             if span > WIDEST - column:
                 self.counts["cut"][f"spans past {WIDEST} columns"] += 1
                 span = WIDEST - column

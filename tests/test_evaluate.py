@@ -522,6 +522,21 @@ def test_a_label_that_a_person_chose_by_the_moment_counts_until_it_changes(confi
             [],
             False,
         ),
+        # The `?` of an address asks nothing, one after it does.
+        (
+            [
+                make_comment(
+                    1, "owner", "See https://e.com/?a=b (https://e.com/?c).", 5, "OWNER"
+                )
+            ],
+            [],
+            False,
+        ),
+        (
+            [make_comment(1, "owner", "Is it https://e.com/?a=b?", 5, "OWNER")],
+            [],
+            True,
+        ),
         # Not a maintainer, the reporter, a bot, or before the moment.
         ([make_comment(1, "someone", "Which version?", 5)], [], False),
         ([make_comment(1, "reporter", "Which version?", 5, "OWNER")], [], False),

@@ -504,9 +504,9 @@ class GitHub:
         found = self._gh(
             [
                 "api",
+                "search/issues",
                 "--method",
                 "GET",
-                "search/issues",
                 "-f",
                 f"q={query}",
                 "-F",

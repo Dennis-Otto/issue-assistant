@@ -607,6 +607,133 @@ def test_a_support_md_that_is_no_utf_8_is_kept_and_named(config, root):
     assert named.startswith("SUPPORT.md is no UTF-8 text: 'utf-8' codec can't decode")
 
 
+def test_install_keeps_the_ends_of_the_lines_of_the_files_that_it_adds_to(tmp_path):
+    """A file with the ends of the lines of Windows keeps them in every line, so that
+    the diff of an installation shows what install added and nothing else."""
+    ignore, support = tmp_path / ".gitignore", tmp_path / "SUPPORT.md"
+    ignore.write_bytes(b"/build/\r\n\r\n/dist/")
+    support.write_bytes("# Hilfe für alle\r\n\r\nSchreib uns.\r\n".encode())
+    done = assistant.install(tmp_path, REF, "v1.0.0")
+    assert ignore.read_bytes() == b"/build/\r\n\r\n/dist/\r\n/.issue-assistant/\r\n"
+    assert "added what happens with an issue to SUPPORT.md; adapt it" in done
+    text = support.read_bytes()
+    assert text.startswith("# Hilfe für alle\r\n\r\nSchreib uns.\r\n\r\n".encode())
+    assert text.count(b"\n") == text.count(b"\r\n") > 10
+    before = ignore.read_bytes(), text
+    assistant.install(tmp_path, REF, "v1.0.0")
+    assert (ignore.read_bytes(), support.read_bytes()) == before
+
+
+@pytest.mark.parametrize("engine", list(assistant.ENGINES))
+def test_a_new_set_up_starts_with_the_engine_that_it_is_given(tmp_path, engine):
+    """The settings, the firewall policy and the notice name it from the start, and
+    the check finds nothing of the default engine left behind."""
+    done = assistant.install(tmp_path, REF, "v1.0.0", REPOSITORY, engine)
+    where = assistant.SETTINGS / "config.toml"
+    assert done[0] == f"wrote {where} for the engine {engine}; adapt it"
+    assert f"wrote {assistant.FIREWALL} for the engine {engine}" in done
+    assert not [line for line in done if line == f"wrote {where}; adapt it"]
+    config = assistant.load_config(tmp_path, REPOSITORY)
+    assert config.engine == engine and config.answer_categories == ("Q&A",)
+    chosen = assistant.ENGINES[engine]
+    text = (tmp_path / where).read_text("utf-8")
+    support = (tmp_path / "SUPPORT.md").read_text("utf-8")
+    assert f"{chosen.name}, an AI by {chosen.vendor}" in support
+    for key, other in assistant.ENGINES.items():
+        if key != engine:
+            assert f"{other.name}, an AI" not in support
+            assert other.model == "auto" or other.model not in text, key
+    # Only the description of the project is left for the maintainer.
+    problems = assistant.check(config)
+    assert len(problems) == 1 and "project.md" in problems[0], problems
+    # Running it again with the same engine keeps the settings as they are.
+    assert "adapt it" not in " ".join(
+        assistant.install(tmp_path, REF, "v1.0.0", REPOSITORY, engine)
+    )
+    assert (tmp_path / where).read_text("utf-8") == text
+
+
+def test_the_default_engine_starts_with_the_starter_as_it_is(tmp_path):
+    where = assistant.SETTINGS / "config.toml"
+    assistant.install(tmp_path, REF, "v1.0.0", REPOSITORY, assistant.DEFAULT_ENGINE)
+    starter = (assistant.TEMPLATES / where).read_text("utf-8")
+    assert (tmp_path / where).read_text("utf-8") == starter
+
+
+def test_install_changes_no_engine_of_a_set_up_that_is_there(tmp_path):
+    """It stops before it writes anything: a new name alone would leave the hosts, the
+    secret and the notice of the engine of before."""
+    where = assistant.SETTINGS / "config.toml"
+    (tmp_path / where).parent.mkdir(parents=True)
+    (tmp_path / where).write_text("[engine]\nmax_turns = 20\n", "utf-8")
+    with pytest.raises(assistant.AssistantError) as refused:
+        assistant.install(tmp_path, REF, "v1.0.0", REPOSITORY, "gemini")
+    assert str(refused.value) == (
+        f"--engine chooses the AI of a new set-up, and {where} is there already: write "
+        f'name = "gemini" under [engine] there, as {assistant.ENGINES_GUIDE} shows'
+    )
+    assert not (tmp_path / assistant.WORKFLOWS).exists()
+    assert (tmp_path / where).read_text("utf-8") == "[engine]\nmax_turns = 20\n"
+    # The engine that the settings leave to the default is no other one.
+    assistant.install(tmp_path, REF, "v1.0.0", REPOSITORY, "claude")
+    assert (tmp_path / where).read_text("utf-8") == "[engine]\nmax_turns = 20\n"
+
+
+def test_the_install_command_takes_the_engine(monkeypatch, tmp_path, capsys):
+    package, target = tmp_path / "package", tmp_path / "target"
+    package.mkdir()
+    target.mkdir()
+    monkeypatch.setattr(assistant.cli, "TOOL", package)
+    argv = ("install", "--ref", REF, "--version", "v1.2.3")
+    code, _, _ = run_main(
+        monkeypatch, tmp_path, target, None, *argv, "--engine", "gemini"
+    )
+    assert code == 0, capsys.readouterr().out
+    assert assistant.configured_engine(target) == "gemini"
+    fresh = tmp_path / "fresh"
+    fresh.mkdir()
+    code, _, _ = run_main(monkeypatch, tmp_path, fresh, None, *argv)
+    assert code == 0 and assistant.configured_engine(fresh) == "claude"
+
+
+def test_the_notice_follows_a_change_of_the_engine(tmp_path):
+    """Before, install added a second notice below the first, which still told the
+    reporters that the engine of before reads their issue."""
+    assistant.install(tmp_path, REF, "v1.0.0", REPOSITORY)
+    settings = tmp_path / assistant.SETTINGS / "config.toml"
+    text = settings.read_text("utf-8").replace(
+        'files = ["SUPPORT.md"]', 'files = ["SUPPORT.md", "SUPPORT.de.md"]'
+    )
+    settings.write_text(text, encoding="utf-8")
+    assistant.add_notices(tmp_path)
+    support, german = tmp_path / "SUPPORT.md", tmp_path / "SUPPORT.de.md"
+    # The ends of its lines stay as they are, and so does the rest of the text.
+    support.write_bytes(support.read_bytes().replace(b"\n", b"\r\n"))
+    before = support.read_bytes().decode()
+    settings.write_text(text.replace('name = "claude"', 'name = "gemini"'), "utf-8")
+    assert assistant.add_notices(tmp_path) == [
+        "named Gemini by Google in the notice of SUPPORT.md",
+        "named Gemini by Google in the notice of SUPPORT.de.md",
+    ]
+    assert support.read_bytes().decode() == before.replace(
+        "Claude, an AI by Anthropic", "Gemini, an AI by Google"
+    )
+    assert "Gemini, eine KI von Google" in german.read_text("utf-8")
+    assert "Claude" not in german.read_text("utf-8")
+    assert assistant.add_notices(tmp_path) == []
+    # In the maintainer's own words, the line is theirs to change: still no second
+    # notice, and the check asks for the name.
+    own = "The assistant asks Claude by Anthropic."
+    support.write_text(f"# Support\n\n## What happens with your issue\n\n{own}\n")
+    assert assistant.add_notices(tmp_path) == [
+        "left for you: say in the notice of SUPPORT.md that Gemini by Google reads the "
+        "issues"
+    ]
+    assert support.read_text("utf-8").count("## What happens") == 1
+    config = assistant.load_config(tmp_path, REPOSITORY, lenient=True)
+    assert any("say that Gemini by Google" in line for line in assistant.check(config))
+
+
 def test_install_needs_a_commit_hash(tmp_path):
     with pytest.raises(assistant.AssistantError, match="commit hash"):
         assistant.install(tmp_path, "v1.0.0", "v1.0.0")

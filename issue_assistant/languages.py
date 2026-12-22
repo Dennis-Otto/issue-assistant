@@ -71,17 +71,21 @@ LETTERS = re.compile(r"[^\W\d_]+")
 # in a text with at least one kana for every ten of them, and for Chinese otherwise.
 # The languages of the Latin script share most of their letters as well, and a
 # short report has few words: ñ and the marks ¿ and ¡ are Spanish only, ß is
-# German, ã and õ are Portuguese, œ is French, and ì and ò are Italian. A letter
-# that two of them write, such as the ç of French and Portuguese or the ù of
-# Italian and of the French "où", counts for none.
+# German, ã and õ are Portuguese, œ is French, ì and ò are Italian, ł, ń, ś, ź and ż
+# are Polish, and ğ, ı and ş are Turkish. A letter that two of them write, such as the
+# ç of French and Portuguese or the ù of Italian and of the French "où", counts for
+# none, and neither does one of a neighbor without a catalog, such as the ą and the ę
+# of Lithuanian or the ć of Croatian.
 OWN_LETTERS = {
     "de": re.compile("ß"),
     "es": re.compile("[ñ¿¡]"),
     "fr": re.compile("œ"),
     "it": re.compile("[ìò]"),
     "ko": re.compile("[\u1100-\u11ff\u3131-\u318e\uac00-\ud7a3]"),
+    "pl": re.compile("[łńśźż]"),
     "pt": re.compile("[ãõ]"),
     "ru": re.compile("[ёъыэ]"),
+    "tr": re.compile("[ğış]"),
     "uk": re.compile("[ґєії]"),
 }
 # Hiragana and katakana, without the middle dot that Chinese writes too.

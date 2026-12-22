@@ -16,9 +16,7 @@ GitHub resolves the thread of an alert when the alert is dismissed, in the name 
 1. Leave it: a person resolves each such thread. Every move of an accepted finding blocks a merge until then, also in the pull requests of the bots, whose merge waits for nobody else.
 2. Accept the rule in every file. That accepts every real finding of the rule as well.
 3. Read `findings.toml` of the pull request. A pull request could then accept its own findings, before anyone reviewed the acceptance.
-4. After the scan of a pull request, dismiss the alerts of the pull request that `findings.toml` of the default branch accepts:
-   1. for every pull request, those of forks included;
-   2. for the pull requests of the repository itself alone.
+4. After the scan of a pull request, dismiss the alerts of the pull request that `findings.toml` of the default branch accepts, either for every pull request, those of forks included (4.1), or for the pull requests of the repository itself alone (4.2).
 
 ## Decision
 
