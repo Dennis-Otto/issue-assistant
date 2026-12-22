@@ -725,11 +725,15 @@ def test_the_notice_follows_a_change_of_the_engine(tmp_path):
     # notice, and the check asks for the name.
     own = "The assistant asks Claude by Anthropic."
     support.write_text(f"# Support\n\n## What happens with your issue\n\n{own}\n")
+    own = "## Was mit deinem Issue geschieht\n\nDer Assistent fragt Claude."
+    german.write_text(f"# Support\n\n{own}\n", "utf-8")
     assert assistant.add_notices(tmp_path) == [
-        "left for you: say in the notice of SUPPORT.md that Gemini by Google reads the "
+        f"left for you: say in the notice of {name} that Gemini by Google reads the "
         "issues"
+        for name in ("SUPPORT.md", "SUPPORT.de.md")
     ]
     assert support.read_text("utf-8").count("## What happens") == 1
+    assert german.read_text("utf-8").count("## Was mit") == 1
     config = assistant.load_config(tmp_path, REPOSITORY, lenient=True)
     assert any("say that Gemini by Google" in line for line in assistant.check(config))
 
@@ -1965,6 +1969,27 @@ def test_the_examples_of_the_starter_labels_work_when_uncommented(tmp_path):
     assert any(label.issue_type for label in labels)
 
 
+@pytest.mark.parametrize(
+    "name",
+    [
+        "needs-triage",
+        "needs-info",
+        "stale",
+        "possible-duplicate",
+        "duplicate",
+        "invalid",
+        "fixed-in-next-release",
+    ],
+)
+def test_check_misses_each_label_of_the_lifecycle(config, name):
+    """GitHub creates a label that an issue gets and that isn't there, in grey and
+    without its description, so the check names it before."""
+    labels = tuple(label for label in config.labels if label.name != name)
+    assert assistant.check_labels(dataclasses.replace(config, labels=labels)) == [
+        f"{LABELS}: the lifecycle label {name} is missing"
+    ]
+
+
 def test_form_problems_are_found(config, root):
     form = root / ".github/ISSUE_TEMPLATE/bug_report.yml"
     text = form.read_text("utf-8").replace(
@@ -2029,6 +2054,38 @@ def test_check_names_a_box_of_its_own_name_that_no_form_has(config):
         ".github/issue-assistant/config.toml: [forms] opt_out_field names 'No AI', "
         "which no form has"
     ]
+
+
+def test_check_reads_the_fields_that_the_settings_name(config, root):
+    """A repository in another language names the fields of its forms in its own words:
+    the check reads those, and names them in what it finds."""
+    form = root / FORM
+    text = form.read_text("utf-8").replace("label: Area\n", "label: Bereich\n")
+    text = text.replace("        - Setup\n", "        - Setup\n        - Sonstiges\n")
+    text += "  - type: textarea\n    attributes:\n      label: Ohne KI\n"
+    form.write_text(text, encoding="utf-8")
+    named = dataclasses.replace(
+        config,
+        area_field="Bereich",
+        opt_out_field="Ohne KI",
+        unmapped_options=("Other", "Sonstiges"),
+    )
+    box = f"{FORM}: the field 'Ohne KI' of [forms] opt_out_field must be checkboxes"
+    assert assistant.check_forms(named) == [f"{box} with one box"]
+    mapped = dataclasses.replace(named, unmapped_options=("Other",))
+    assert (
+        ".github/labels.toml: no label has the form option 'Sonstiges'"
+        in assistant.check_forms(mapped)
+    )
+    form.write_text(
+        "name: Feature\nbody:\n  - type: dropdown\n    attributes:\n"
+        "      label: Bereich\n      options: Online\n",
+        "utf-8",
+    )
+    assert (
+        f"{FORM}: the options of the field 'Bereich' must be a list of texts"
+        in assistant.check_forms(named)
+    )
 
 
 def test_check_reads_every_form_after_the_chooser_with_all_their_areas(config, root):

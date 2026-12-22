@@ -33,8 +33,10 @@ from support import (
     BOT_USER,
     BOX,
     BOX_TICKED,
+    BOX_TICKED_HTML,
     BOX_UNTICKED,
     BUG_BODY,
+    BUG_HTML,
     CEILING,
     CONFIG,
     ESCAPES,
@@ -50,6 +52,7 @@ from support import (
     FakeGitHub,
     Frozen,
     analysis,
+    answer_of,
     at,
     discussion_comment,
     earlier_form_fields,
@@ -57,6 +60,7 @@ from support import (
     fake_gh,
     follow_up,
     growth,
+    harmless,
     make_alert,
     make_answer,
     make_comment,
@@ -707,12 +711,13 @@ STARTER_OPTIONS = ("Don't let the AI assistant read this issue.",)
 BOX_CONFIG = dataclasses.replace(CONFIG, opt_out_options=STARTER_OPTIONS)
 
 
-# What the timing reads of a text, each on its own: as an issue, three comments and
-# one that GitHub shows collapsed, which the readers leave out after one key.
+# What the timing reads of a text, each on its own: as an issue, a comment and one that
+# GitHub shows collapsed, which the readers leave out after one key. More comments would
+# only take as many times as long, in each try.
 READINGS = {
     "form_fields": lambda text, issue, comments: assistant.form_fields(text),
-    "excerpt of 1500": lambda text, issue, comments: assistant.excerpt(text, 1500),
-    "excerpt of a quarter": lambda text, issue, comments: assistant.excerpt(
+    # The length of an excerpt only cuts what the whole text gave.
+    "excerpt": lambda text, issue, comments: assistant.excerpt(
         text, assistant.MAX_TEXT // 4
     ),
     "render_issue": lambda text, issue, comments: assistant.render_issue(
@@ -740,8 +745,10 @@ READINGS = {
 def reading(name, text):
     """A call of the reading `name` of READINGS on the text."""
     issue = make_issue(body=text)
-    comments = [make_comment(number, "reporter", text, 0) for number in (1, 2, 3)]
-    comments.append(make_comment(4, "reporter", text, 0, minimized={"reason": "spam"}))
+    comments = [
+        make_comment(1, "reporter", text, 0),
+        make_comment(2, "reporter", text, 0, minimized={"reason": "spam"}),
+    ]
     return lambda: READINGS[name](text, issue, comments)
 
 
@@ -766,7 +773,7 @@ def holds_its_growth(parts, name, text, record_property):
     """Whether the reading `name` of READINGS on the text of `parts` holds GROWTH and
     CEILING."""
     eighth, whole = reading(name, built(parts, 8)), reading(name, built(parts))
-    holds_growth(name, text, eighth, whole, record_property)
+    holds_growth(name, text, eighth, whole, len(built(parts)), record_property)
 
 
 def holds_the_growth_of(function, parts, text, record_property, *args):
@@ -781,17 +788,27 @@ def holds_the_growth_of(function, parts, text, record_property, *args):
         text,
         lambda: function(eighth, *args),
         lambda: function(whole, *args),
+        len(whole),
         record_property,
     )
 
 
-def holds_growth(name, text, eighth, whole, record_property):
+def holds_growth(name, text, eighth, whole, length, record_property):
     """Whether the reading `name` holds GROWTH and CEILING, called by `eighth` on the
-    text with an eighth of its repetitions and by `whole` on all of it.
+    text with an eighth of its repetitions and by `whole` on all of it, `length`
+    characters. One so quick that it is harmless() needs no measurement of its growth.
 
     Its figures go into the case of the report of JUnit, which the CI writes, and
     from there into the summary of the job (timing_summary of conftest.py), so that
     a run that passes shows how near each reading came to the limits."""
+    if (seconds := harmless(whole, length)) is not None:
+        for key, value in (
+            ("reading", name),
+            ("text", text),
+            ("quick", f"{seconds:.4f}"),
+        ):
+            record_property(key, value)
+        return
     measured = growth(eighth, whole)
     for key, value in (
         ("reading", name),
@@ -888,13 +905,13 @@ RENDERED_TEXTS = {
 
 
 def rendered_attachments(source, html):
-    """attachments_of on rendered of an issue and three comments of its reporter,
-    each with the text `source` and its rendering `html`, read afresh."""
+    """attachments_of on rendered of an issue and a comment of its reporter, each with
+    the text `source` and its rendering `html`, read afresh."""
     issue = make_issue(body=source)
-    comments = [make_comment(number, "reporter", source, 0) for number in (1, 2, 3)]
-    keys = {("owner/project", assistant.ISSUE, 12, ""): html} | {
-        ("owner/project", assistant.COMMENT, 12, str(number)): html
-        for number in (1, 2, 3)
+    comments = [make_comment(1, "reporter", source, 0)]
+    keys = {
+        ("owner/project", assistant.ISSUE, 12, ""): html,
+        ("owner/project", assistant.COMMENT, 12, "1"): html,
     }
 
     def read():
@@ -913,11 +930,12 @@ def rendered_attachments(source, html):
 @pytest.mark.parametrize("text", RENDERED_TEXTS)
 def test_no_rendering_makes_its_attachments_slow(text, record_property):
     source, html, found = RENDERED_TEXTS[text]
-    repeats = 1_000
+    repeats, length = 1_000, 1_000 * len(source)
     eighth = rendered_attachments(source * (repeats // 8), html * (repeats // 8))
     whole = rendered_attachments(source * repeats, html * repeats)
     assert [item.url for item in whole()] == found
-    holds_growth("attachments_of on rendered", text, eighth, whole, record_property)
+    reading_name = "attachments_of on rendered"
+    holds_growth(reading_name, text, eighth, whole, length, record_property)
 
 
 # The texts of many tags on which a reading of each tag to the end of the text, in
@@ -959,6 +977,7 @@ def test_each_case_of_the_timing_records_its_figures(monkeypatch):
     # order without timing a reading once more.
     measured = types.SimpleNamespace(times=7.5, eighth=0.001, whole=0.0075)
     monkeypatch.setitem(globals(), "growth", lambda *_: measured)
+    monkeypatch.setitem(globals(), "harmless", lambda *_: None)
     recorded = []
     text = "attached files in a row"
     holds_its_growth(
@@ -978,6 +997,7 @@ def test_a_case_that_ended_at_once_says_so(monkeypatch):
     (#543), and the case fails with that call and the bound."""
     measured = types.SimpleNamespace(times=math.inf, eighth=math.nan, whole=87.5)
     monkeypatch.setitem(globals(), "growth", lambda *_: measured)
+    monkeypatch.setitem(globals(), "harmless", lambda *_: None)
     recorded = []
     text = "attached files in a row"
     with pytest.raises(AssertionError) as failed:
@@ -992,6 +1012,43 @@ def test_a_case_that_ended_at_once_says_so(monkeypatch):
         "the eighth was not timed"
     )
     assert ("growth", "inf") in recorded and ("eighth", "nan") in recorded
+
+
+@pytest.mark.parametrize(
+    ("seconds", "length", "passes"),
+    [
+        # Of a text as long as an issue can be, and of half of one: a reading in the
+        # square of its text would take four times as long on the whole.
+        (0.0499, assistant.MAX_TEXT, True),
+        (0.0501, assistant.MAX_TEXT, False),
+        (0.0124, assistant.MAX_TEXT // 2, True),
+        (0.0126, assistant.MAX_TEXT // 2, False),
+        # A text longer than an issue can be makes no time shorter.
+        (0.0501, assistant.MAX_TEXT + 1_000, False),
+    ],
+)
+def test_a_reading_that_is_quick_on_the_longest_text_needs_no_growth(
+    monkeypatch, seconds, length, passes
+):
+    """Its one call shows that no text makes it slow; the tries of growth() would take
+    longer than it by far, and measure noise."""
+    ticks = iter([10.0, 10.0 + seconds])
+    measured = harmless(lambda: None, length, lambda: next(ticks))
+    assert (measured is not None) is passes
+    calls, recorded = [], []
+
+    def tried(*_):
+        calls.append("tries")
+        return types.SimpleNamespace(times=7.5, eighth=0.001, whole=0.0075)
+
+    monkeypatch.setitem(globals(), "harmless", lambda *_: measured)
+    monkeypatch.setitem(globals(), "growth", tried)
+    holds_growth("x", "y", None, None, length, lambda *pair: recorded.append(pair))
+    assert calls == ([] if passes else ["tries"])
+    # The report of JUnit holds the time, and the summary of the job only what was tried.
+    keys = [key for key, _ in recorded[2:]]
+    assert keys == (["quick"] if passes else ["growth", "eighth", "whole"])
+    assert (set(conftest.FIGURES) <= {key for key, _ in recorded}) is not passes
 
 
 def timed(when, reading_name, text, growth_of, whole):
@@ -1034,7 +1091,9 @@ def test_the_summary_of_the_job_shows_the_timing_of_each_reading(monkeypatch, tm
             "",
             "For each reading of an issue, how many times as long it took at most on a "
             "whole text as on an eighth of it, and its slowest reading of a whole text, "
-            "in seconds of processor time, as tests/test_assistant.py times them.",
+            "in seconds of processor time, as tests/test_assistant.py times them. A "
+            "reading too quick to be slow on any text has no row (harmless() of "
+            "tests/support.py).",
             "",
             "| Reading | Highest growth | on the text | Slowest whole | on the text |",
             "| --- | ---: | --- | ---: | --- |",
@@ -2897,7 +2956,7 @@ def test_what_the_page_shows_of_the_shapes_of_the_timing(text, shown):
     assert assistant.shown_text(text) == (shown, 0)
 
 
-SEARCH = json.loads(
+TAGS_SEARCH = json.loads(
     (Path(__file__).with_name("fixtures") / "tags-over-rows.json").read_text("utf-8")
 )
 MARKUP_SEARCH = json.loads(
@@ -2906,7 +2965,7 @@ MARKUP_SEARCH = json.loads(
 HIDDEN_SEARCH = json.loads(
     (Path(__file__).with_name("fixtures") / "hidden-content.json").read_text("utf-8")
 )
-SEARCHES = (("tags", SEARCH), ("markup", MARKUP_SEARCH), ("hidden", HIDDEN_SEARCH))
+SEARCHES = (("tags", TAGS_SEARCH), ("markup", MARKUP_SEARCH), ("hidden", HIDDEN_SEARCH))
 
 
 @pytest.mark.parametrize(
@@ -3105,6 +3164,32 @@ def test_everyday_sentences_are_guessed_as_their_language(language, text):
 def test_every_language_of_the_catalogs_is_guessed_from_its_sample(code):
     catalog = tomllib.loads((LOCALES / f"{code}.toml").read_text("utf-8"))
     assert assistant.detect_language(catalog["sample"]) == code
+
+
+@pytest.mark.parametrize(
+    ("language", "letters"),
+    [
+        ("de", "ß"),
+        ("es", "ñ¿¡"),
+        ("fr", "œ"),
+        ("it", "ìò"),
+        ("ko", "가힣ᄀㄱ"),
+        ("pl", "łńśźż"),
+        ("pt", "ãõ"),
+        ("ru", "ёъыэ"),
+        ("tr", "ğış"),
+        ("uk", "ґєії"),
+        ("ja", "ぁんゝァンー"),
+        ("zh", "漢"),
+    ],
+)
+def test_each_letter_of_one_language_alone_tells_it(language, letters):
+    """Spelled out here: a report of a few words often has one such letter and no
+    stopword. A letter that two of the languages write counts for neither."""
+    for letter in letters:
+        counted = assistant.languages.own_letters(letter * 2)
+        assert {code for code, count in counted.items() if count} == {language}, letter
+    assert not any(assistant.languages.own_letters("çùéäöüąęć").values())
 
 
 def test_the_chinese_characters_count_for_japanese_beside_kana_or_else_for_chinese():
@@ -4614,7 +4699,9 @@ def test_a_mistyped_command_still_objects_and_answers(config):
     assert assistant.conversing(github.store[12], github.comment_store[12][-1])
     # And it answers a question.
     github = FakeGitHub(config, make_issue(labels=("bug", "needs-info")))
-    plan, _ = command_event(config, github, "/assistant oops\nIt is 2.1.", "reporter")
+    plan, _ = command_event(
+        config, github, "/assistant oops\nIt is 2.1.", "reporter", "NONE"
+    )
     assert "The reporter answered." in plan.notes
     assert "needs-info" not in github.labels_of(12)
 
@@ -4795,13 +4882,63 @@ def test_the_box_of_a_maintainer_s_issue_mutes_it_too(config):
     assert "assistant-muted" in github.labels_of(12)
 
 
-def test_the_box_follows_the_name_in_the_settings(config):
+READINGS_OF_AN_EVENT = [assistant.READING_CLEANED, assistant.READING_RENDERED]
+
+
+@pytest.mark.parametrize("reading_", READINGS_OF_AN_EVENT)
+def test_the_box_follows_the_name_in_the_settings(config, reading_):
+    """A form in another language names the field in its own words: the box below that
+    heading keeps the AI out, and one below another heading doesn't."""
     named = dataclasses.replace(config, opt_out_field="Keine KI")
-    github = FakeGitHub(named, make_issue(body=BOX_TICKED))
-    payload = event("opened", github.issue(12))
-    plan = assistant.handle_event(github, "issues", payload, named)
-    assert plan.mode == "triage"
-    assert assistant.box_ticked("### Keine KI\n\n- [x] Nein\n", named)
+    for field, mode in (("Automated analysis", "triage"), ("Keine KI", "none")):
+        body = BOX_TICKED.replace("Automated analysis", field)
+        page = BOX_TICKED_HTML.replace("Automated analysis", field)
+        github = FakeGitHub(named, make_issue(body=body, body_html=page))
+        reader = assistant.TextReader(REPOSITORY, reading_)
+        payload = event("opened", github.issue(12))
+        plan = assistant.handle_event(github, "issues", payload, named, reader=reader)
+        assert plan.mode == mode, field
+        assert bool(github.rendering.requests) is reader.renders
+        if mode == "none":
+            note = TICKED_NOTE.replace("Automated analysis", field)
+            assert plan.notes == [note]
+            # Only the box that the text offers lets its reporter ask for the AI.
+            plan, _ = command_event(
+                named, github, "/assistant again", "reporter", "NONE"
+            )
+            assert plan.mode == "triage"
+
+
+def test_a_click_on_a_box_of_another_name_answers_no_question(config):
+    named = dataclasses.replace(config, opt_out_field="Keine KI")
+    ticked, unticked = (
+        body.replace("Automated analysis", "Keine KI")
+        for body in (BOX_TICKED, BOX_UNTICKED)
+    )
+    _, plan = edited_box(named, ticked, unticked)
+    assert plan.notes == ["Unticking the box alone starts nothing."]
+    # Its words alone offer it as well, below no heading of the field.
+    options = dataclasses.replace(named, opt_out_options=STARTER_OPTIONS)
+    assert assistant.offers_box(f"- [ ] {OPTION}\n", options)
+    assert not assistant.offers_box(f"- [ ] {OPTION}\n", named)
+
+
+@pytest.mark.parametrize("reading_", READINGS_OF_AN_EVENT)
+def test_the_area_follows_the_name_of_its_field_in_the_settings(config, reading_):
+    named = dataclasses.replace(config, area_field="Bereich")
+    for field, labels in (("Area", set()), ("Bereich", {"area: cards"})):
+        github = FakeGitHub(
+            named,
+            make_issue(
+                labels=(),
+                body=BUG_BODY.replace("### Area", f"### {field}"),
+                body_html=BUG_HTML.replace(">Area<", f">{field}<"),
+            ),
+        )
+        reader = assistant.TextReader(REPOSITORY, reading_)
+        payload = event("opened", github.issue(12))
+        assistant.handle_event(github, "issues", payload, named, reader=reader)
+        assert github.labels_of(12) - {"needs-triage"} == labels, field
 
 
 def test_a_ticked_box_creates_the_label_where_it_is_missing(config):
@@ -5951,6 +6088,17 @@ def test_the_reporter_s_again_lets_the_ai_in_after_the_box(config):
     assert assistant.runs_of(note) and "@reporter" in note["body"]
 
 
+def test_a_german_reporter_reads_in_german_that_the_ai_comes_in(config):
+    github = muted_by_the_box(config)
+    github.store[12]["body"] = BOX_TICKED.replace(
+        "The live card stays empty after a throw.", GERMAN_REPORT
+    )
+    command_event(config, github, "/assistant again", "reporter", "NONE")
+    assert (
+        "Danke, @reporter: Die KI darf dieses Issue jetzt lesen" in github.posted(12)[0]
+    )
+
+
 def test_the_reporter_s_again_after_the_box_is_refused_a_second_time(config):
     # Also when the first one posted no analysis: untick, tick, again gives no run.
     github = muted_by_the_box(config)
@@ -6157,8 +6305,12 @@ def test_the_text_of_an_opted_out_issue_of_a_related_repository_stays_out(config
     query = "is:issue (typeerror OR live OR card OR stays OR empty)"
     github.sibling_store[SERVER].search_store[f"repo:{SERVER} {query}"] = [found]
     assistant.write_context(github, 12, "triage", config)
-    folder = config.root / ".issue-assistant"
-    assert (folder / "related-issues.jsonl").read_text("utf-8") == ""
+    lines = config.root / ".issue-assistant" / "related-issues.jsonl"
+    assert lines.read_text("utf-8") == ""
+    # The search does find it: once the reporter lets the AI in, it is there.
+    found["labels"] = []
+    assistant.write_context(github, 12, "triage", config)
+    assert [line["number"] for line in read_lines(lines)] == [31]
 
 
 def test_a_maintainer_s_again_and_question_run_also_on_a_muted_issue(config):
@@ -6998,6 +7150,19 @@ def test_each_other_issue_has_an_excerpt_and_its_whole_text(config):
 
 # The context is written into config.root, which is then a copy of the sample.
 @pytest.mark.usefixtures("root")
+def test_the_prompt_names_how_much_of_the_repository_the_settings_let_in(config):
+    config = dataclasses.replace(
+        config, max_issues=7, max_discussions=5, max_analyzed=3
+    )
+    github = FakeGitHub(config, make_issue())
+    task = assistant.write_context(github, 12, "triage", config)["task"]
+    assert "every open issue, the 7 closed ones that changed last" in task
+    assert "the 5 GitHub Discussions that changed last" in task
+    assert "your analyses of the 3 issues analyzed last" in task
+
+
+# The context is written into config.root, which is then a copy of the sample.
+@pytest.mark.usefixtures("root")
 def test_the_engine_finds_the_words_of_other_languages_in_the_lists(config):
     """The prompt has it search the lists with Grep, also in the reporter's language:
     JSON's escapes, such as `\\u00fc` for `ü`, would hide each such word."""
@@ -7215,7 +7380,7 @@ def test_the_language_is_the_one_of_the_words_that_github_shows(
     assert assistant.issue_language(make_issue(body=github_shows), shown) == language
 
 
-# The six kinds of parts that GitHub doesn't show as they are written, each with
+# The seven kinds of parts that GitHub doesn't show as they are written, each with
 # its note, as close to the words around them as Markdown lets them stand: a
 # drawing and math within a row, the others on rows of their own.
 REMOVED = {
@@ -9834,8 +9999,6 @@ HIDDEN_DEFINITIONS = [
     ("[^n]: Xyzzy-->0\n```\n[^n]", f"{FOOTNOTE}\n```\n[^n]"),
     ("<div>\n[^n]\n\n[^n]: Xyzzy", f"\n[^n]\n\n{FOOTNOTE}"),
     ("><!A[^n]\n[^n]: Xyzzy", f">\n{FOOTNOTE}"),
-    # A line under a heading that is lazy in a list item above goes on with it.
-    ('- a\n\n  [x]:\n=\n"Xyzzy"', f"- a\n\n  {LINK}"),
     # `<!-->` and `<!--->` are whole comments, as a block and inline: the row below
     # is Markdown again, and a later `-->` ends nothing (2026-11-23).
     ("<!-->\n[Xyzzy words]: https://example.com", f"\n{LINK}"),
@@ -11747,6 +11910,130 @@ def test_an_answer_with_something_like_a_secret_is_never_posted(config, secret):
         assistant.parse_answer("triage", json.dumps(answer), config)
 
 
+# How the tokens of each vendor begin, with how many characters after it, and of which: a
+# token counts from the shortest on, and of any one of the characters alone, "a" for each
+# small letter, "A" for each capital and "0" for each digit.
+KINDS_OF_TOKENS = [
+    ("ghp_ gho_ ghu_ ghs_ ghr_", 20, "aA0"),
+    ("github_pat_", 20, "aA0_"),
+    ("sk-ant-", 8, "aA0_-"),
+    ("sk-", 20, "aA0_-"),
+    # The name of its kind counts among the 20.
+    ("sk-proj-", 15, "aA0_-"),
+    ("xoxa- xoxb- xoxp- xoxo- xoxs- xoxr-", 10, "aA0-"),
+    ("AKIA", 16, "A0"),
+    ("AIza", 35, "aA0_-"),
+    (
+        "glpat- gldt- glrt- glcbt- glptt- glft- glsoat- glagent- gloas- glimt-",
+        20,
+        "aA0_-",
+    ),
+    ("sk_live_ rk_live_", 20, "aA0"),
+    ("hf_", 30, "aA0"),
+    ("12345678: 1234567890:", 35, "aA0_-"),
+    ("MTAwMDAwMDAwMDAwMDAwMDAw.Gabcde.", 27, "aA0_-"),
+    ("dckr_pat_", 20, "aA0_-"),
+    ("shpat_ shpca_ shppa_ shpss_", 32, "aA0"),
+    ("GOCSPX-", 20, "aA0_-"),
+    ("eyJhbGciOiJ.eyJzdWIiOiI.", 8, "aA0_-"),
+    ("https://hooks.slack.com/services/T0/B0/", 20, "aA0"),
+    ("https://hooks.slack.com/triggers/T0/", 20, "aA0"),
+    ("https://hooks.slack.com/workflows/T0/A0/", 20, "aA0"),
+]
+# Those that count within a word as well.
+WITHIN_A_WORD = ("gh", "github_pat_", "xox", "AKIA", "eyJ", "https:")
+
+
+@pytest.mark.parametrize(
+    ("start", "least", "letters"),
+    [
+        (start, least, letters)
+        for starts, least, letters in KINDS_OF_TOKENS
+        for start in starts.split()
+    ],
+)
+def test_a_token_of_each_kind_is_a_secret_from_its_shortest_on(start, least, letters):
+    """One character again and again, so that nothing but the start of the token tells
+    it: a token of a vendor's own letters looks like a secret by its mixture too."""
+    for letter in letters:
+        token = start + letter * least
+        assert assistant.looks_secret(f"See {token}."), token
+        assert not assistant.looks_secret(f"See {token[:-1]}."), token[:-1]
+    # Not the end of a word, as in task-runner-configuration-for-tests.
+    # A digit more only makes the number of a bot longer.
+    for end in "xX" if start[0].isdigit() else "xX9":
+        word = f"See {end}{start}{letters[0] * least}."
+        assert assistant.looks_secret(word) is start.startswith(WITHIN_A_WORD), word
+
+
+@pytest.mark.parametrize(
+    "kind", ["", "RSA ", "EC ", "DSA ", "ENCRYPTED ", "OPENSSH ", "PGP "]
+)
+def test_the_first_row_of_a_private_key_is_a_secret(kind):
+    # Put together at runtime, as the examples below.
+    block = " BLOCK" if kind == "PGP " else ""
+    assert assistant.looks_secret(f"-----BEGIN {kind}PRIVATE " + f"KEY{block}-----")
+    assert not assistant.looks_secret(f"-----BEGIN {kind}PUBLIC " + f"KEY{block}-----")
+
+
+class OneText:
+    """The choices of answer_of() in support.py: every field and one item of each list,
+    with `special` as the text at the `place`, counted from 0, and a word in each other."""
+
+    def __init__(self, special, place):
+        self.special, self.place, self.texts = special, place, []
+
+    def text(self, key, most):
+        self.texts.append(key)
+        return self.special if len(self.texts) - 1 == self.place else "word"
+
+    def count(self, key, most):
+        return min(most, 1)
+
+    def one_of(self, key, values):
+        return values[0]
+
+    def number(self, key, least):
+        return least
+
+    def boolean(self, key):
+        return False
+
+    def present(self, key):
+        return True
+
+
+# The texts of an answer of each task, in the order of its schema.
+TEXTS_OF_AN_ANSWER = {
+    "triage": "label_rationale priority_rationale summary maintainer_summary analysis "
+    "next_steps missing_information reason reason path anchor reason reason",
+    "follow-up": "label_rationale priority_rationale reply maintainer_summary "
+    "missing_information path anchor reason",
+    "maintainer-reply": "reason",
+    "release-reply": "reason",
+    "maintainer-question": "answer path anchor reason",
+    "discussion-answer": "answer maintainer_summary missing_information path anchor "
+    "reason",
+}
+
+
+@pytest.mark.parametrize("mode", assistant.MODES)
+def test_a_secret_is_found_in_every_text_of_an_answer(config, mode):
+    """Also in the items of a list and the reasons in them: the schema gives the
+    places, so that a new field is one of them."""
+    config = offering(related(routed(config), SERVER))
+    schema = assistant.answer_schema(mode, config)
+    harmless = OneText("", -1)
+    answer = answer_of(schema, harmless)
+    assert harmless.texts == TEXTS_OF_AN_ANSWER[mode].split()
+    assert assistant.parse_answer(mode, json.dumps(answer), config)
+    for place, key in enumerate(harmless.texts):
+        raw = json.dumps(answer_of(schema, OneText("ghp_" + "a1B2" * 9, place)))
+        with pytest.raises(assistant.AssistantError, match="looks like a token"):
+            assistant.parse_answer(mode, raw, config)
+            pytest.fail(f"The secret in text {place}, {key}, was not found.")
+
+
 @pytest.mark.parametrize(
     "harmless",
     [
@@ -12016,6 +12303,90 @@ def test_no_heading_of_any_kind_is_left(config, text, cleaned):
     output = assistant.sanitize(text, config)
     assert output == cleaned
     assert headings(output) == []
+
+
+# The marks of quotes and list items in which a heading, or a line of tildes, can stand,
+# with the blanks that Markdown allows around them.
+CONTAINERS = [
+    *("", " ", "   ", ">", "> ", " > ", ">\t"),
+    *("- ", "+ ", "* ", "-\t", "1. ", "1) ", "0. ", "123456789. ", "7)\t"),
+    *("> - ", "- > ", "1. * ", "   + ", "-    "),
+]
+
+
+@pytest.mark.parametrize("marks", CONTAINERS)
+def test_no_heading_is_left_after_any_mark(config, marks):
+    for heading in (
+        *("#" * level + " a" for level in range(1, 7)),
+        "#\ta",
+        "##",
+        "# a #",
+    ):
+        text = f"{marks}{heading}"
+        assert headings(text), "GitHub shows a heading"
+        assert headings(assistant.sanitize(text, config)) == [], text
+        # As a line below another, also after the text that a comment puts before it.
+        text = f"Text\n\n{text}\n\nMore"
+        assert headings(text) and headings(assistant.sanitize(text, config)) == [], text
+    assert assistant.sanitize("####### a", config) == "####### a"
+
+
+@pytest.mark.parametrize("marks", CONTAINERS)
+@pytest.mark.parametrize("fence", ["```", "~~~", "~~~~~"])
+def test_no_drawing_is_left_after_any_mark(config, marks, fence):
+    """A block of `mermaid` in a quote or a list item is drawn as well, or read as math."""
+    for language in ("mermaid", "math"):
+        text = f"{marks}{fence}{language}\n{marks}Xyzzy"
+        assert problems(text, set(), config), "GitHub draws it"
+        assert problems(assistant.sanitize(text, config), set(), config) == [], text
+
+
+@pytest.mark.parametrize("line", ["=", "===", "---", "--- ", "=\t", " ==", "   ---"])
+def test_no_line_below_a_text_makes_it_a_heading(config, line):
+    for quote in ("", "> ", ">", " > "):
+        text = f"{quote}Text\n{quote}{line}"
+        assert headings(text), "GitHub shows a heading"
+        assert headings(assistant.sanitize(text, config)) == [], text
+
+
+@pytest.mark.parametrize(
+    "words",
+    [
+        # Every login of GitHub, of up to 39 letters, digits and hyphens in any case,
+        # and every team.
+        *(
+            "@Octocat",
+            "@OCTOCAT",
+            "@octo-cat",
+            "@0x7",
+            "@a",
+            "@A",
+            "@9",
+            "@" + "aB3-" * 9,
+        ),
+        *("@" + "a" * 39, "@Some-Org/Team_1", "@org/a-b", "@ORG/T"),
+        # An address, as people write it.
+        *(
+            "a@evil.example",
+            "First.Last+tag-1@Evil-Site.co.Example",
+            "A_B@EVIL.EXAMPLE",
+        ),
+        *("MAILTO:a@evil.example", "Xmpp:a@evil.example"),
+        # A commit elsewhere, whose hash GitHub reads in any case.
+        *("octocat@7FD1A60", "Some-Org/my.repo-2@7fd1a60", "a.b-c_d@7fd1a60b01f9"),
+        # An address of any case; of www., GitHub links only the small letters.
+        *("HTTPS://evil.example", "Http://Evil.Example/A", "www.Evil-Site.Example"),
+    ],
+)
+def test_what_github_would_link_or_mention_becomes_code_in_any_case(config, words):
+    for place in ("{}", "See {} there", "({})", "_{}_", "*{}*", "a\n{}\nb"):
+        text = place.format(words)
+        assert problems(assistant.bullets([text]), set(), config), "GitHub links it"
+        cleaned = assistant.sanitize(text, config)
+        assert problems(assistant.bullets([cleaned]), set(), config) == [], cleaned
+        # Its words stay, in one piece, but for a mailto: right after an underscore.
+        linked = words if "/" in words else words.rpartition(":")[2]
+        assert any(linked in code for code in cleaned.split("`")[1::2]), cleaned
 
 
 def test_only_links_to_known_places_stay_links(config):
@@ -13840,9 +14211,17 @@ def test_every_kind_gets_thanks(config):
 
 def test_a_german_issue_gets_a_german_analysis(config):
     github = FakeGitHub(config, make_issue())
-    answer = make_answer(language="de", missing_information=["Welche Version?"])
+    github.discussion_store = [make_discussion(104)]
+    answer = make_answer(
+        language="de",
+        missing_information=["Welche Version?"],
+        related=[{"kind": "discussion", "number": 104, "reason": "Der Aufruf."}],
+        references=[{"path": "src/app.py", "line": 4, "reason": "Der Wurf."}],
+    )
     assistant.apply_answer(github, "triage", 12, json.dumps(answer), config, "abc")
     (body,) = github.posted(12)
+    assert "- #104 (Diskussion): Der Aufruf.\n" in body
+    assert "- [`src/app.py`, Zeile 4](" in body
     assert "Danke für deine Meldung, @reporter!" in body
     assert "### Fehlende Informationen" in body
     assert "Automatische Erstanalyse von Claude" in body
@@ -16281,6 +16660,32 @@ CUSTOM = assistant.Lifecycle(
 LOCKING = assistant.Lifecycle(lock_closed_after_days=90)
 
 
+def test_a_duplicate_that_a_maintainer_named_closes_after_the_configured_days(config):
+    """The notice, the note of the run and the closing name the same days."""
+    config = dataclasses.replace(config, lifecycle=CUSTOM)
+    github = FakeGitHub(config, make_issue(7), make_issue())
+    plan, _ = command_event(config, github, "/assistant duplicate #7")
+    assert plan.notes == [
+        "Marked as a duplicate of #7; it closes in 7 days unless someone objects."
+    ]
+    (notice,) = github.posted(12)
+    assert "closes as a duplicate of #7 in 7 days" in notice
+    due = NOW + timedelta(days=7)
+    assert assistant.sweep(github, due - timedelta(hours=1), lifecycle=CUSTOM) == []
+    assert assistant.sweep(github, due, lifecycle=CUSTOM) == [
+        "#12: closed as a duplicate of #7."
+    ]
+
+
+def test_an_issue_that_a_setting_exempts_is_not_marked_as_a_duplicate(config):
+    lifecycle = assistant.Lifecycle(exempt_assignees=True)
+    config = dataclasses.replace(config, lifecycle=lifecycle)
+    issue = make_issue(assignees=[{"login": "owner"}])
+    github = FakeGitHub(config, make_issue(7), issue)
+    plan, _ = command_event(config, github, "/assistant duplicate #7")
+    assert plan.notes == ["#12 is exempt (assigned) and never closes as a duplicate."]
+
+
 def test_the_configured_periods_time_the_reminder(config):
     assert assistant.sweep(waiting(config, 19.5), NOW, lifecycle=CUSTOM) == []
     github = waiting(config, 20)
@@ -16630,7 +17035,7 @@ def closed_long_ago(number=12, days=91, labels=("bug",), **changes):
     )
 
 
-SEARCH = (
+SEARCH_FOR_LOCKING = (
     "SEARCH",
     f'repo:{REPOSITORY} is:issue is:closed is:unlocked closed:<2026-07-09 -label:"pinned" '
     '-label:"security"',
@@ -16645,7 +17050,7 @@ def test_issues_closed_long_ago_are_locked_with_one_line(config):
     assert assistant.sweep(github, NOW, lifecycle=LOCKING) == [
         "#12: locked, closed for more than 90 days."
     ]
-    assert SEARCH in github.calls
+    assert SEARCH_FOR_LOCKING in github.calls
     issue = github.store[12]
     assert (issue["locked"], issue["active_lock_reason"]) == (True, "resolved")
     (body,) = github.posted(12)
@@ -17978,6 +18383,67 @@ def test_a_pull_request_that_denies_the_fix_is_neither_awaited_nor_named(config)
 def test_words_against_a_closing_keyword_deny_the_fix(text, denies):
     # The name of the repository, as GitHub gives it, in any case.
     assert assistant.denies_closing(text, "Owner/Project", 12) is denies
+
+
+# The words of a denial in each of its places, spelled out here: a word that goes from
+# the lists of sweeps.py would close an issue that a pull request says it leaves open.
+DENIAL_WORDS = {
+    "{} fixes #12": "Not Never Neither Nor Cannot Partially Partly Doesn't isn’t WON'T",
+    "It doesn't {} fix #12": "actually alone by_itself completely entirely fully "
+    "necessarily on_its_own quite really totally yet",
+    "It isn't {} to fix #12": "able aim aims attempt attempting attempts designed "
+    "expected going intended meant planned supposed try trying",
+    "It isn't {} able to fix #12": "being be",
+    "It doesn't {} #12": "close closes closed CLOSE fix fixes fixed Fix resolve "
+    "resolves resolved close: fix:\t",
+    "It doesn't fix {}": "#12 owner/project#12 https://github.com/owner/project/issues/12",
+}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        place.format(word.replace("_", " "))
+        for place, words in DENIAL_WORDS.items()
+        for word in words.split(" ")
+    ],
+)
+def test_each_word_of_a_denial_keeps_the_issue_open(text):
+    assert assistant.denies_closing(text, "owner/project", 12)
+
+
+@pytest.mark.parametrize("mark", [*".,;:!?()[]\n–—", " - "])
+def test_each_mark_that_ends_a_clause_ends_its_denial(mark):
+    assert not assistant.denies_closing(f"Not{mark}fixes #12", "owner/project", 12)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # A part of a longer word, of another repository or of a longer number.
+        "Not prefix #12",
+        "The branch not-fix #12",
+        "The branch not_fix #12",
+        "Not re-fix #12",
+        "Not hotfix #12",
+        "Not fix my-owner/project#12",
+        "Not fix owner/project.js#12",
+        "Not fix owner/my-project#12",
+        "Not fix my.owner/project#12",
+        "Not fix https://github.com/my-owner/project/issues/12",
+        "Not fix https://github.com/owner/project.js/issues/12",
+        "Not fix #12a",
+        "Not fix #12-3",
+    ],
+)
+def test_only_a_closing_keyword_for_the_issue_can_be_denied(text):
+    assert not assistant.denies_closing(text, "owner/project", 12)
+
+
+@pytest.mark.parametrize("repository", ["my-owner/my-project.js", "o_1.x/P_2"])
+def test_a_denial_names_a_repository_of_any_name(repository):
+    for issue in (f"{repository}#12", f"https://github.com/{repository}/issues/12"):
+        assert assistant.denies_closing(f"Doesn't fix {issue}", repository, 12)
 
 
 @pytest.mark.parametrize(
@@ -19435,6 +19901,24 @@ def test_context_and_apply_judge_the_comment_of_the_event(
         **environment,
     )
     assert code == 0 and "#12 reopened: Still broken." in summary
+    # The comment is gone by the time that the answer comes: the answer about it says
+    # nothing of a newer one, which a run without the comment of the event would take.
+    github.store[12]["state"] = "closed"
+    github.comment_store[12] = [
+        comment for comment in github.comment_store[12] if comment["id"] != 9
+    ]
+    _, _, summary = run_main(
+        monkeypatch,
+        tmp_path,
+        root,
+        github,
+        "apply",
+        RESULT=release_reply(),
+        **environment,
+    )
+    gone = "- The comment judged on #12 is gone; nothing done.\n"
+    assert (gone in summary) is (judged == "Fixed")
+    assert (github.store[12]["state"] == "closed") is (judged == "Fixed")
     # Without an event, as on a computer, the newest comment of the reporter too.
     del environment["GITHUB_EVENT_PATH"]
     run_main(monkeypatch, tmp_path, root, github, "context", **environment)
@@ -19464,6 +19948,53 @@ def test_context_and_apply_need_an_issue_and_a_mode(
         )
         assert code == 1
         assert f"{command} needs an issue and a mode" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("given", "dry"),
+    [("true", True), ("TRUE", True), ("false", False), ("", False), (None, False)],
+)
+@pytest.mark.parametrize("command", ["event", "apply", "sweep", "sync-labels"])
+def test_a_dry_run_gives_the_command_a_client_that_writes_nothing(
+    monkeypatch, tmp_path, sample_root, config, command, given, dry
+):
+    """The other tests of a dry run hand over a client that is dry already; here, the
+    command makes it from DRY_RUN, as in a workflow."""
+    issue = make_issue(labels=("bug",), body_html=BUG_HTML)
+    payload = tmp_path / "event.json"
+    payload.write_text(json.dumps(event("opened", issue)), encoding="utf-8")
+    environment = {
+        "event": {"GITHUB_EVENT_NAME": "issues", "GITHUB_EVENT_PATH": str(payload)},
+        "apply": {
+            "ISSUE": "12",
+            "MODE": "triage",
+            "RESULT": json.dumps(make_answer()),
+        },
+    }.get(command, {})
+    if given is not None:
+        environment["DRY_RUN"] = given
+    clients = []
+
+    def connect(repository, dry_run):
+        github = waiting(config, 16) if command == "sweep" else FakeGitHub(config)
+        github.store.setdefault(12, issue)
+        github.label_store = [
+            label for label in github.label_store if label["name"] != "question"
+        ]
+        github.dry_run = dry_run
+        clients.append(github)
+        return github
+
+    monkeypatch.setattr(assistant.cli, "GitHub", connect)
+    code, _, summary = run_main(
+        monkeypatch, tmp_path, sample_root, None, command, **environment
+    )
+    (github,) = clients
+    assert (code, github.dry_run) == (0, dry)
+    # Each of them has something to write, and only a real run writes it.
+    assert github.writes
+    assert (github.writes_made() == []) is dry
+    assert (" (dry run)\n" in summary) is dry
 
 
 def test_the_apply_command_previews_a_dry_run(
@@ -19784,6 +20315,50 @@ def test_the_sweep_and_label_commands_report_what_they_did(
         monkeypatch, tmp_path, sample_root, FakeGitHub(config), "sync-labels"
     )
     assert code == 0 and "### Labels\n\nNothing to do." in summary
+
+
+@pytest.mark.parametrize(
+    ("settings", "asked", "line"),
+    [
+        ("", 14, "Nothing to do."),
+        ("[lifecycle]\nremind_after_days = 10\n", 10, "#12: reminded the reporter"),
+        ("[lifecycle]\nremind_after_days = 20\nclose_after_days = 40\n", 16, None),
+        ('[lifecycle]\nexempt_labels = ["bug"]\n', 16, None),
+    ],
+)
+def test_the_sweep_command_keeps_to_the_periods_of_the_settings(
+    monkeypatch, tmp_path, root, config, settings, asked, line
+):
+    """The tests of the sweep give it a Lifecycle; here, the command reads the periods
+    and the exemptions of config.toml, without which an issue would close too early."""
+    file = root / assistant.SETTINGS / "config.toml"
+    file.write_text(f"{file.read_text('utf-8')}\n{settings}", "utf-8")
+    github = waiting(config, asked)
+    code, _, summary = run_main(
+        monkeypatch,
+        tmp_path,
+        root,
+        github,
+        "sweep",
+        GITHUB_EVENT_NAME="pull_request_target",
+    )
+    assert code == 0 and (line or "Nothing to do.") in summary
+    reminded_ = bool(line) and line.startswith("#12")
+    assert bool(github.posted(12)) is reminded_
+
+
+@pytest.mark.parametrize("close", [True, False])
+def test_the_sweep_command_marks_fixes_only_where_releases_close_issues(
+    monkeypatch, tmp_path, root, config, close
+):
+    file = root / assistant.SETTINGS / "config.toml"
+    setting = f"[releases]\nclose_with_release = {str(close).lower()}\n"
+    file.write_text(f"{file.read_text('utf-8')}\n{setting}", "utf-8")
+    github = merged(config, labels=("bug",))
+    run_main(monkeypatch, tmp_path, root, github, "sweep", GITHUB_EVENT_NAME="release")
+    assert github.labels_of(12) == {"bug"} | (
+        {"fixed-in-next-release"} if close else set()
+    )
 
 
 def test_a_failure_of_github_stops_a_command_with_one_error_and_what_it_wrote(
@@ -20253,6 +20828,21 @@ def test_the_digest_lists_what_waits_on_whom(config, capsys):
     assert github.writes == []
 
 
+def test_the_digest_names_the_days_and_exemptions_of_the_settings(config):
+    """As the sweep keeps them: a digest with other days would promise what it doesn't
+    do."""
+    config = dataclasses.replace(config, lifecycle=CUSTOM)
+    github = waiting(config, 16)
+    _, sections = assistant.report(github, config, NOW, "schedule")
+    # 20 days after the question, in place of the 15 without a setting.
+    assert "asked 16 days ago; reminder on 2026-10-11" in sections
+    lifecycle = dataclasses.replace(CUSTOM, exempt_upvotes=5)
+    github.store[12]["reactions"] = {"+1": 5}
+    config = dataclasses.replace(config, lifecycle=lifecycle)
+    _, sections = assistant.report(github, config, NOW, "schedule")
+    assert "asked 16 days ago; exempt (5 👍), never closes" in sections
+
+
 def test_a_list_of_the_digest_names_the_first_issues_and_counts_the_rest(
     monkeypatch, config
 ):
@@ -20581,6 +21171,35 @@ def test_a_first_analysis_learns_from_the_maintainers_corrections(config):
         "analyses of the 30 issues analyzed last"
     ) in prompt
     assert "don't repeat a label that a maintainer removed there" in prompt
+
+
+# The context is written into config.root, which is then a copy of the sample.
+@pytest.mark.usefixtures("root")
+@pytest.mark.parametrize(
+    ("group", "chosen"),
+    [
+        ("type", True),
+        ("area", True),
+        ("topic", True),
+        ("priority", True),
+        ("contribution", False),
+        ("decision", False),
+        ("lifecycle", False),
+    ],
+)
+def test_a_first_analysis_learns_only_of_the_labels_that_the_ai_chooses(
+    config, group, chosen
+):
+    label = assistant.Label("the label", "bfdadc", "One", group)
+    config = dataclasses.replace(config, labels=(*config.labels, label))
+    github = learning_github(config)
+    github.event_store[60] = [
+        labeling("labeled", label.name, 9 - 1 / 25),
+        labeling("unlabeled", label.name, 7, OWNER),
+    ]
+    assistant.write_context(github, 12, "triage", config)
+    line = 'a maintainer removed "the label", which you chose'
+    assert (line in learned(config)) is chosen
 
 
 # The context is written into config.root, which is then a copy of the sample.
@@ -21465,6 +22084,10 @@ def test_a_new_title_in_the_settings_reaches_the_digest_issue(config):
     lines, _ = assistant.report(github, renamed, NOW, "schedule")
     assert lines[1:] == [f"Digest issue: updated {issue_link_of(13)}."]
     assert github.store[13]["title"] == "What waits"
+    # Also the first time.
+    github = FakeGitHub(config, make_issue())
+    assistant.report(github, renamed, NOW, "schedule")
+    assert github.store[13]["title"] == "What waits"
 
 
 def test_the_digest_issue_keeps_the_quality_until_the_next_numbers(config):
@@ -21790,6 +22413,24 @@ def test_commands_that_call_github_need_the_repository(
         "::error::GH_REPO or GITHUB_REPOSITORY must name the repository as "
         "owner/name.\n"
     )
+
+
+@pytest.mark.parametrize(
+    "command", ["check", "endpoints", "engine", "analyze", "usage"]
+)
+def test_commands_that_read_only_the_checkout_need_no_repository(
+    monkeypatch, tmp_path, root, capsys, command
+):
+    """On a computer, or in the job of the engine, which gets no token of GitHub."""
+
+    def connect(repository, dry_run):
+        raise AssertionError("no client of GitHub")
+
+    monkeypatch.setattr(assistant.cli, "GitHub", connect)
+    monkeypatch.setenv("GITHUB_REPOSITORY", "")
+    task = [] if command in {"check", "endpoints"} else ["--issue", "12"]
+    run_main(monkeypatch, tmp_path, root, None, command, *task, GH_REPO="")
+    assert "must name the repository" not in capsys.readouterr().out
 
 
 @pytest.mark.parametrize(

@@ -1183,6 +1183,40 @@ def test_every_feature_has_a_page_that_opens_with_its_picture():
         assert 1 <= len(summary) <= 2, page
 
 
+# A list of tests on a page, each with a word or two about it at most, up to the file
+# that holds them: "`test_a`, `test_b` and `test_c`, which pins x, in `tests/test_d.py`".
+NAMED_TESTS = re.compile(
+    r"((?:`test_\w+`(?:[^`;|\n]{0,80}))+?)\bin `tests/(test_\w+\.py)`"
+)
+
+
+def misplaced_tests(markdown: str) -> list[str]:
+    """The tests that a text says are in a file that doesn't have them."""
+    return [
+        f"{name} in {file}"
+        for tests, file in NAMED_TESTS.findall(markdown)
+        for name in re.findall(r"`(test_\w+)`", tests)
+        if f"\ndef {name}(" not in (ROOT / "tests" / file).read_text("utf-8")
+    ]
+
+
+def test_each_test_that_a_page_names_is_in_the_file_it_says():
+    """The threats name the tests that hold each defense: a maintainer who follows one
+    finds it, also after a test moved or got another name."""
+    pages = [*(ROOT / "docs").rglob("*.md"), ROOT / "CONTRIBUTING.md"]
+    text = {page: page.read_text("utf-8") for page in pages}
+    assert {
+        page.name: found for page in pages if (found := misplaced_tests(text[page]))
+    } == {}
+    named = [len(NAMED_TESTS.findall(markdown)) for markdown in text.values()]
+    assert sum(named) > 20, "the pages of the threats name their tests"
+    wrong = "`test_gone` and `test_each_letter`, which moved, in `tests/test_docs.py`"
+    assert misplaced_tests(wrong) == [
+        "test_gone in test_docs.py",
+        "test_each_letter in test_docs.py",
+    ]
+
+
 # About 40 characters of text fit a line on a phone, of 24 pixels. A picture takes
 # about 500 pixels at the width of a phone. So a page that passes these numbers is about
 # 12,000 pixels tall at most, as measured with a browser at 390 pixels.

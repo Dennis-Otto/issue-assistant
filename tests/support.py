@@ -1488,7 +1488,7 @@ class FakeGitHub(assistant.GitHub):
         return [
             call
             for call in self.calls
-            if call[0] not in {"GET", "SEARCH"}
+            if call[0] not in {"GET", "SEARCH", "SIBLING", "RENDERINGS"}
             and not (call[0] == "GRAPHQL" and "mutation" not in call[1])
         ]
 
@@ -2151,6 +2151,11 @@ CEILING = 2
 # still gets every try: the verdict on it is that of CEILING and the growth.
 HOPELESS = 5 * CEILING
 
+# One call of a whole text that takes less than this, in seconds of real time, needs no
+# tries: see harmless(). A fortieth of CEILING, so that a machine many times as slow
+# still tries what comes near it.
+QUICK = 0.05
+
 # The growth after the first three tries of each side from which three more tries of
 # each follow (#543): a reading in linear time grows 6 to 9 times, and one that a
 # busy moment lifted near GROWTH gets three more chances to show it.
@@ -2237,6 +2242,34 @@ def growth(
         if collecting:
             gc.enable()
     return Growth(best[0] * tick, best[1] * tick, best[1] / best[0])
+
+
+def harmless(
+    whole: Callable[[], object],
+    length: int,
+    clock: Callable[[], float] = time.perf_counter,
+) -> float | None:
+    """How long one call on a whole text of `length` characters takes, in seconds, where
+    it can make no reading slow whatever its growth, and None where only its growth can
+    tell: a call that grew with the square of its text would still take less than QUICK
+    on the longest text that GitHub keeps.
+
+    Two of three readings of the texts are so quick, and their tries were a quarter of
+    the time of all of them (2026-12-22): six for each, of at least 0.02 seconds, which
+    for a call of a millisecond measure the noise of the machine. The time is that of a
+    clock on the wall, which a busy machine makes longer, never shorter, so that a call
+    then gets its tries. As within a try, the tracer of the coverage pauses.
+    """
+    tracing = sys.gettrace()
+    sys.settrace(None)
+    try:
+        started = clock()
+        whole()
+        seconds = clock() - started
+    finally:
+        sys.settrace(tracing)
+    longest = max(assistant.MAX_TEXT / length, 1)
+    return seconds if seconds * longest**2 < QUICK else None
 
 
 def plain_growth(eighth: Callable[[], object], whole: Callable[[], object]) -> Growth:

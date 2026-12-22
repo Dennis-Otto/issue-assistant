@@ -12,6 +12,7 @@ import re
 import shutil
 import subprocess
 import sys
+import types
 from datetime import date, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -2078,12 +2079,18 @@ def test_gemini_without_root_is_refused(monkeypatch, tmp_path, config):
     )
 
 
+# The module os of Windows for local_engine() alone. With os.name changed for all, every
+# new Path in the process, one of pytest or of the coverage too, is one of Windows, and
+# ends the whole run on Linux.
+WINDOWS = types.SimpleNamespace(name="nt")
+
+
 @pytest.mark.parametrize("found", ["C:/npm/gemini.cmd", "C:/npm/gemini.BAT"])
 def test_an_engine_that_windows_runs_through_cmd_is_refused(
     monkeypatch, tmp_path, config, found
 ):
     monkeypatch.setattr(assistant.shutil, "which", lambda name: found)
-    monkeypatch.setattr(assistant.os, "name", "nt")
+    monkeypatch.setattr(assistant.evaluation, "os", WINDOWS)
     chosen = dataclasses.replace(config, engine="gemini")
     with pytest.raises(assistant.AssistantError, match="cmd.exe, which cuts it"):
         assistant.local_engine(chosen, tmp_path)
@@ -2091,7 +2098,7 @@ def test_an_engine_that_windows_runs_through_cmd_is_refused(
 
 def test_an_engine_that_windows_runs_as_a_program_is_run(monkeypatch, tmp_path, config):
     monkeypatch.setattr(assistant.shutil, "which", lambda name: "C:/bin/claude.exe")
-    monkeypatch.setattr(assistant.os, "name", "nt")
+    monkeypatch.setattr(assistant.evaluation, "os", WINDOWS)
     assert callable(assistant.local_engine(config, tmp_path))
 
 
