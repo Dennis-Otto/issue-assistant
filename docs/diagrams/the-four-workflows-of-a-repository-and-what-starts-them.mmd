@@ -1,6 +1,6 @@
 flowchart TB
   accTitle: The four workflows of a repository and what starts them
-  accDescr: Four workflows, each with what starts it. In issue-assistant.yml, a new issue, an edit or a comment starts event, which sets the labels of the form and chooses the next task; analyze lets the AI read the checkout and answer with JSON; apply checks the answer and is the only job that writes. In issue-lifecycle.yml, every morning, a merged pull request, a release and the end of a release run start sweep, which sends reminders, closes issues, closes duplicates and marks fixed issues. In labels.yml, a change of labels.toml on main starts sync-labels, which creates and updates the labels. In findings.yml, every morning, a scan on main and a change of findings.toml start findings, which dismisses the accepted findings and fails on the others.
+  accDescr: Four workflows, each with what starts it. In issue-assistant.yml, a new issue, an edit or a comment starts event, which sets the labels of the form and chooses the next task; analyze lets the AI read the checkout and answer with JSON; apply, which runs no AI, checks the answer before it posts it. In issue-lifecycle.yml, every morning, a merged pull request, a release and the end of a release run start sweep, which sends reminders, closes issues, closes duplicates and marks fixed issues. In labels.yml, a change of labels.toml on the default branch starts sync-labels, which creates and updates the labels. In findings.yml, every morning, a scan on main and a change of findings.toml start findings, which dismisses the accepted findings and fails on the others.
   subgraph lifecycle ["issue-lifecycle.yml"]
     direction TB
     shipped(["every morning, a merged<br>pull request, a release,<br>the end of a release run"]) --> sweep["`**sweep**<br>reminders, closing,<br>duplicates, fixed issues`"]
@@ -9,7 +9,7 @@ flowchart TB
     direction TB
     opened(["a new issue, an edit<br>or a comment"]) --> event["`**event**<br>labels from the form,<br>the next task`"]
     event --> analyze["`**analyze**<br>the AI reads the checkout<br>and answers with JSON`"]
-    analyze --> apply["`**apply**<br>checks the answer,<br>the only job that writes`"]
+    analyze --> apply["`**apply**<br>no AI: checks the answer,<br>then posts it`"]
   end
   subgraph scanning ["findings.yml"]
     direction TB
@@ -17,7 +17,7 @@ flowchart TB
   end
   subgraph labelling ["labels.yml"]
     direction TB
-    changed(["a change of<br>labels.toml on main"]) --> sync["`**sync-labels**<br>creates and updates<br>the labels`"]
+    changed(["a change of<br>labels.toml"]) --> sync["`**sync-labels**<br>creates and updates<br>the labels`"]
   end
   assistant ~~~ labelling
   lifecycle ~~~ scanning

@@ -8,8 +8,6 @@ the German pages where there are any, and to the English ones otherwise. -->
 [![Dokumentation](https://img.shields.io/badge/docs-website-blue)](https://dennis-otto.github.io/issue-assistant/de/)
 [![GitHub Marketplace](https://img.shields.io/badge/marketplace-read--only%20issue%20assistant-purple?logo=github)](https://github.com/marketplace/actions/read-only-issue-assistant)
 [![CI](https://github.com/Dennis-Otto/issue-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/Dennis-Otto/issue-assistant/actions/workflows/ci.yml)
-[![CodeQL](https://github.com/Dennis-Otto/issue-assistant/actions/workflows/codeql.yml/badge.svg)](https://github.com/Dennis-Otto/issue-assistant/actions/workflows/codeql.yml)
-[![Quick checks: Secrets und Abhängigkeiten](https://github.com/Dennis-Otto/issue-assistant/actions/workflows/quick-checks.yml/badge.svg)](https://github.com/Dennis-Otto/issue-assistant/actions/workflows/quick-checks.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Dennis-Otto/issue-assistant/badge)](https://scorecard.dev/viewer/?uri=github.com/Dennis-Otto/issue-assistant)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/15278/badge)](https://www.bestpractices.dev/projects/15278)
 [![REUSE](https://api.reuse.software/badge/github.com/Dennis-Otto/issue-assistant)](https://api.reuse.software/info/github.com/Dennis-Otto/issue-assistant)
@@ -21,7 +19,13 @@ the German pages where there are any, and to the English ones otherwise. -->
 - **Antworten, die sich zu lesen lohnen.** Die wahrscheinliche Ursache mit Links in den Code, was die meldende Person versuchen kann, die noch fehlenden Angaben, Duplikate und Labels, in ihrer Sprache.
 - **Das ganze Leben eines Issues.** Erinnerungen und Schließen für unbeantwortete Issues, Duplikate, die nach drei Tagen schließen, und behobene Issues, die mit dem Release des Fixes schließen, alles ohne KI.
 
-Im Wurzelordner deines Repositorys installieren diese Befehle die Workflows des neuesten Releases, jedes Mal aus einer frischen Kopie, und richten auf GitHub die Umgebung für das Secret der KI ein:
+**Was er nie tut:** Code ändern, den Code eines Pull Requests ausführen, auf Spam antworten, jemand anderen als die meldende Person erwähnen oder ein Issue wortlos schließen. Du liest jedes Issue und hast das letzte Wort.
+
+**Was er kostet:** Die Action ist kostenlos. Eine erste Analyse kostete mit Claude Opus 5.5 [0,20 $ zu den Preisen der API](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/faq.de.md#what-does-it-cost); ein Claude-Abo deckt sie in seinen Limits ab, und Gemini ist in den Tageslimits seiner kostenlosen Stufe gratis.
+
+## Schnellstart
+
+Du brauchst Python 3.12 oder neuer mit PyYAML (`pip install pyyaml`) oder `yq`, git, die [GitHub CLI](https://cli.github.com), angemeldet, und [ein Token oder einen API-Schlüssel der KI](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/engines.md). Im Wurzelordner deines Repositorys, unter Windows in Git Bash mit `py` statt `python3`:
 
 ```sh
 tag="$(gh release view --repo Dennis-Otto/issue-assistant --json tagName --jq .tagName)"
@@ -30,9 +34,11 @@ git clone --quiet --depth 1 --branch "$tag" https://github.com/Dennis-Otto/issue
   PYTHONPATH="$dir" python3 -P -m issue_assistant install --setup
 ```
 
-Dann beschreibst du das Projekt, leerst eine Einstellung und probierst es an einem Issue aus, wie [Ein Repository einrichten](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/getting-started.de.md#set-up-a-repository) zeigt. Die [Voraussetzungen](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/getting-started.de.md#requirements) listen, was er braucht, und die [FAQ](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/faq.de.md#what-does-it-cost), was er kostet.
+Das installiert die Workflows des neuesten Releases und fragt nach dem Secret von Claude. Für eine andere KI hänge `--engine gemini`, `codex` oder `copilot` an.
 
-Du kommst aus dem [GitHub Marketplace](https://github.com/marketplace/actions/read-only-issue-assistant)? Sein *Use latest version* bietet einen nackten Schritt mit leerem `command` an; für sich allein gib ihm `command: check`, wie in [Dauerhaft prüfen](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/getting-started.de.md#keep-it-checked); `install` oben schreibt die Workflows des Assistenten.
+Dann [beschreibst du das Projekt, leerst eine Einstellung und probierst es aus](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/getting-started.de.md#set-up-a-repository). Ein Lauf von Hand startet als Probelauf: Er zeigt den Kommentar und postet nichts.
+
+Du kommst aus dem [GitHub Marketplace](https://github.com/marketplace/actions/read-only-issue-assistant)? Sein *Use latest version* bietet einen nackten Schritt mit leerem `command` an: Gib ihm `command: check`, um [die Einrichtung in deiner CI zu prüfen](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/getting-started.de.md#keep-it-checked). `install` oben schreibt die Workflows des Assistenten.
 
 **Live ansehen:** erste Analysen [eines Fehlers](https://github.com/Dennis-Otto/homedarts-for-autodarts/issues/521#issuecomment-6547309975), bis in den Code verfolgt, [eines Funktionswunsches](https://github.com/Dennis-Otto/paperless-sync/issues/84#issuecomment-6125470710) und [einer im Chinesisch des Meldenden](https://github.com/Dennis-Otto/paperless-sync/issues/345#issuecomment-6582461804), mit Zusammenfassung für den Maintainer, gepostet 2 min 32 s, 2 min 39 s und 3 min 7 s nach dem Öffnen des Issues.
 
@@ -87,7 +93,7 @@ Vier Workflows laufen im Repository, ein fünfter für Discussions, wo `answer_c
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/diagrams/the-four-workflows-of-a-repository-and-what-starts-them.de.dark.svg">
-  <img src="docs/images/diagrams/the-four-workflows-of-a-repository-and-what-starts-them.de.svg" alt="Die vier Workflows eines Repositorys und was sie startet: Vier Workflows, jeder mit dem, was ihn startet. In issue-assistant.yml startet ein neues Issue, eine Änderung oder ein Kommentar event, das die Labels des Formulars setzt und die nächste Aufgabe wählt; analyze lässt die KI den Checkout lesen und mit JSON antworten; apply prüft die Antwort und ist der einzige Job, der schreibt. In issue-lifecycle.yml starten jeder Morgen, ein gemergter Pull Request, ein Release und das Ende eines Release-Laufs sweep, das erinnert, Issues schließt, Duplikate schließt und behobene Issues markiert. In labels.yml startet eine Änderung von labels.toml auf main sync-labels, das die Labels anlegt und aktualisiert. In findings.yml starten jeder Morgen, ein Scan auf main und eine Änderung von findings.toml findings, das die akzeptierten Befunde verwirft und an den anderen scheitert.">
+  <img src="docs/images/diagrams/the-four-workflows-of-a-repository-and-what-starts-them.de.svg" alt="Die vier Workflows eines Repositorys und was sie startet: Vier Workflows, jeder mit dem, was ihn startet. In issue-assistant.yml startet ein neues Issue, eine Änderung oder ein Kommentar event, das die Labels des Formulars setzt und die nächste Aufgabe wählt; analyze lässt die KI den Checkout lesen und mit JSON antworten; apply, das keine KI ausführt, prüft die Antwort, bevor es sie postet. In issue-lifecycle.yml starten jeder Morgen, ein gemergter Pull Request, ein Release und das Ende eines Release-Laufs sweep, das erinnert, Issues schließt, Duplikate schließt und behobene Issues markiert. In labels.yml startet eine Änderung von labels.toml auf dem Standard-Branch sync-labels, das die Labels anlegt und aktualisiert. In findings.yml starten jeder Morgen, ein Scan auf main und eine Änderung von findings.toml findings, das die akzeptierten Befunde verwirft und an den anderen scheitert.">
 </picture>
 
 ## Sicherheit
@@ -104,16 +110,16 @@ Issues kommen von jedem, also nimmt das Design an, dass ein Issue versucht, die 
 
 ## Im Vergleich mit anderen Werkzeugen
 
-Andere Werkzeuge decken Teile davon ab. GitHub Agentic Workflows und die darauf gebauten Workflows teilen sein Design, und copilot-triage und die Beispiele der Gemini CLI Action für die Triage teilen seine Trennung zwischen einer KI, die liest, und Code ohne KI, der schreibt. Geprüft am 08.11.2026:
+Andere Werkzeuge decken Teile davon ab. GitHub Agentic Workflows teilt sein Design, und copilot-triage und die Beispiele der Gemini CLI Action für die Triage teilen seine Trennung zwischen einer KI, die liest, und Code ohne KI, der schreibt. Geprüft am 22.12.2026:
 
 - **Die Beispiele der [Claude Code Action](https://github.com/anthropics/claude-code-action/tree/main/examples) für Issues** lassen die KI selbst Labels setzen und kommentieren, mit einem Token, das in Issues schreibt, und ohne Prüfung ihrer Antwort.
-- **Die [Beispiele der Gemini CLI Action für die Triage](https://github.com/google-github-actions/run-gemini-cli/tree/main/examples/workflows/issue-triage)** geben Gemini ein Token, das nur liest, und ein eigener Job setzt die Labels, die es gewählt hat, falls es sie gibt. Sie vergeben nur Labels: keine Analyse, keine Frage an die meldende Person, keine Duplikate und keine Erinnerungen.
-- **[GitHubs AI assessment labeler](https://docs.github.com/en/issues/tracking-your-work-with-issues/administering-issues/triaging-an-issue-with-ai)** bewertet ein Issue, wenn ein Maintainer ein Label setzt, und postet die Antwort des Modells ungeprüft aus einem Job, der in Issues schreibt. Er lief auf GitHub Models, das GitHub am 30.07.2026 eingestellt hat.
-- **[GitHub Agentic Workflows](https://github.github.com/gh-aw/)** (gh-aw) hat das nächstverwandte Design: einen Agenten mit einem Token, das nur liest, hinter einer Firewall, und Schreibzugriffe über begrenzte *safe outputs*, nachdem ein zweiter Durchgang einer KI nach Bedrohungen gesucht hat. Es ist ein allgemeines Framework in Version 0.x, in dem du die Triage selbst schreibst und kompilierst; Erinnerungen, das Schließen von Duplikaten und das Schließen mit dem Release fehlen ihr.
-- **[copilot-triage](https://github.com/crmne/copilot-triage)** gibt einem Modell sechs Werkzeuge, die nur lesen, und hält die Tokens aus seiner Umgebung heraus; Ruby prüft seine Entscheidung und postet sie aus demselben Job, der schreiben kann. Es kümmert sich auch um Discussions, Pull Requests und ein Projekt-Board, antwortet in unter 60 Wörtern oder gar nicht und schlägt vor oder schließt, was ein Release behoben hat oder die meldende Person gelöst nennt. Es läuft mit einem Copilot-Kontingent oder deinem eigenen Schlüssel, ohne Firewall, in Version 0.x.
-- **[Copilots Automatisierungen](https://docs.github.com/en/copilot/concepts/agent-capabilities/agent-powered-workflows-and-operations/about-automations)** führen GitHubs Cloud-Agenten auf einem neuen Issue aus, mit den schreibenden Werkzeugen, die du wählst. Der Agent gibt jedem Label, Typ, Feld, jeder Zuweisung oder Schließung Grund und Zuversicht und hält unsichere für eine Freigabe zurück, die laut GitHub keine Sicherheitskontrolle ist. Sie laufen nur in privaten und internen Repositorys und übergehen standardmäßig Issues von Personen ohne Schreibrecht.
-- **[actions/stale](https://github.com/actions/stale)** schließt inaktive Issues ohne KI, standardmäßig 60 und dann 7 Tage nach der letzten Aktivität. Es schreibt keine Analyse und braucht, um nur Issues zu treffen, die auf die meldende Person warten, ein Label wie `needs-info`, das etwas anderes setzt.
-- **[Dosu](https://dosu.dev/pricing)** ist heute ein gehosteter Dienst für Dokumentation. Seine Labels und sein Stale-Bot wurden Open-Source-Workflows auf gh-aw mit deiner eigenen Engine.
+- **Die [Beispiele der Gemini CLI Action für die Triage](https://github.com/google-github-actions/run-gemini-cli/tree/main/examples/workflows/issue-triage)** geben Gemini ein Token, das nur liest, und ein eigener Job setzt die Labels, die es gewählt hat. Sie vergeben nur Labels: keine Analyse, Frage, Duplikate oder Erinnerung.
+- **[GitHubs AI assessment labeler](https://docs.github.com/en/issues/tracking-your-work-with-issues/administering-issues/triaging-an-issue-with-ai)** bewertet ein Issue, wenn ein Maintainer ein Label setzt, und postet die Antwort des Modells ungeprüft. Er lief auf GitHub Models, das GitHub am 30.07.2026 eingestellt hat.
+- **[GitHub Agentic Workflows](https://github.github.com/gh-aw/)** (gh-aw) hat das nächstverwandte Design: einen Agenten mit einem Token, das nur liest, hinter einer Firewall, und Schreibzugriffe über begrenzte *safe outputs*, nachdem ein zweiter Durchgang einer KI nach Bedrohungen gesucht hat. Es ist ein allgemeines Framework, in dem du die Triage selbst schreibst und kompilierst; Erinnerungen, das Schließen von Duplikaten und das Schließen mit dem Release fehlen ihr.
+- **[copilot-triage](https://github.com/crmne/copilot-triage)** gibt einem Modell sechs Werkzeuge, die nur lesen; Ruby prüft seine Entscheidung und postet sie aus demselben Job, der schreiben kann. Es kümmert sich auch um Discussions, Pull Requests und ein Projekt-Board und antwortet in unter 60 Wörtern oder gar nicht. Es läuft mit einem Copilot-Kontingent oder deinem eigenen Schlüssel, ohne Firewall, in Version 0.x.
+- **[Copilots Automatisierungen](https://docs.github.com/en/copilot/concepts/agent-capabilities/agent-powered-workflows-and-operations/about-automations)** führen GitHubs Cloud-Agenten auf einem neuen Issue aus, mit den schreibenden Werkzeugen, die du wählst, und halten unsichere Änderungen für eine Freigabe zurück. Sie laufen nur in privaten und internen Repositorys und übergehen standardmäßig Issues von Personen ohne Schreibrecht.
+- **[actions/stale](https://github.com/actions/stale)** schließt inaktive Issues ohne KI, standardmäßig 60 und dann 7 Tage nach der letzten Aktivität. Ob ein Issue auf die meldende Person oder auf dich wartet, muss ihm etwas anderes mit einem Label sagen.
+- **[Dosu](https://dosu.dev/pricing)** ist heute ein gehosteter Dienst für Dokumentation. Seine Labels und sein Stale-Bot wurden Open-Source-Workflows auf gh-aw.
 - **[GitHubs Erkennung von Duplikaten](https://github.blog/changelog/2026-06-18-duplicate-detection-and-issue-fields-mcp-support-for-github-issues/)**, als öffentliche Vorschau, schlägt bis zu drei ähnliche Issues vor, während eine Person schreibt. Sie ergänzt den Assistenten, der auch Duplikate bestehender Issues findet.
 
 Der [Vergleich](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/comparison.md) hat die ganze Tabelle, mit der Quelle jeder Zelle.
@@ -137,7 +143,7 @@ Die [Website](https://dennis-otto.github.io/issue-assistant/de/) hat all das auf
 
 ## Zeig, dass du ihn nutzt
 
-Die Fußzeile jedes Kommentars der KI verlinkt den Issue-Assistenten bereits, es sei denn, `[transparency] credit = false` in `.github/issue-assistant/config.toml` lässt das weg. Ein Badge in deiner README sagt es den Leuten, bevor sie ein Issue öffnen, und hilft anderen, das Werkzeug zu finden:
+Ein Badge in deiner README sagt es den Leuten, bevor sie ein Issue öffnen, und hilft anderen, das Werkzeug zu finden, wie die Fußzeile jedes Kommentars der KI:
 
 [![issues: triaged by issue assistant](https://img.shields.io/badge/issues-triaged%20by%20issue%20assistant-blue)](https://dennis-otto.github.io/issue-assistant/)
 

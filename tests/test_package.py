@@ -8,6 +8,7 @@ code as text, so the Mutation workflow leaves them out.
 import ast
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -55,6 +56,15 @@ def modules() -> list[str]:
 
 def test_the_package_hands_on_every_module_once():
     assert sorted(layers()) == modules()
+
+
+def test_the_diagram_of_the_layers_shows_every_module_in_their_order():
+    """The picture of docs/architecture/modules.md: each box holds the modules of a
+    layer, in the order of __init__.py from the ground up."""
+    source = ROOT / "docs" / "diagrams" / "the-layers-of-the-package.mmd"
+    boxes = re.findall(r'^  \w+[\[(]+"`(.*)`"[\])]+$', source.read_text("utf-8"), re.M)
+    shown = [name for box in reversed(boxes) for name in re.findall(r"\*\*(\w+)", box)]
+    assert shown == layers()
 
 
 def test_a_module_imports_only_from_those_before_it():

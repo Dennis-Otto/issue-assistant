@@ -13,7 +13,7 @@ from pathlib import Path
 from .actionlint import add_to_actionlint
 from .cleaning import notice_link
 from .constants import ACTION, REPOSITORY_NAME
-from .engines import ENGINES, Engine, engine_named
+from .engines import DEFAULT_ENGINE, ENGINES, Engine, engine_named
 from .errors import AssistantError, GitHubError
 from .github import GitHub
 from .paths import (
@@ -21,10 +21,12 @@ from .paths import (
     CHOOSER_REPOSITORY,
     CONTEXT,
     DISCUSSION_WORKFLOW,
+    ENGINES_GUIDE,
     FIREWALL,
     FORM_STARTERS,
     FORMS,
     LABELS_FILE,
+    SETTINGS,
     STARTERS,
     TEMPLATE_WORKFLOWS,
     TEMPLATES,
@@ -298,11 +300,29 @@ def updated_notice(text: str, config: Config, name: str) -> tuple[str, list[str]
     return "".join(lines), said
 
 
+def line_end(text: str) -> str:
+    """The end of the lines of a file as it has them, so that what install adds
+    changes no other line of it."""
+    return "\r\n" if "\r\n" in text else "\n"
+
+
+def renamed_engine(text: str, config: Config, engine: Engine, language: str) -> str:
+    """A text whose line of the notice that still reads as that of the template, but
+    names another engine, names `engine`, as after a change of [engine] name; else a
+    reporter would read that the AI of before reads their issue."""
+    template = notice_template(language)
+    line = next(line for line in template.splitlines() if "{engine}" in line)
+    named = filled(line, config, engine, language)
+    for other in ENGINES.values():
+        text = text.replace(filled(line, config, other, language), named)
+    return text
+
+
 def add_notices(root: Path) -> list[str]:
     """Tell reporters what happens with their issue, and which AI reads it, in each
     file of [transparency] that doesn't name the engine yet, as `check` asks; in a
-    file that names it, bring the lines of the notice that still read as those of
-    the template in line with the settings."""
+    file that has the notice, bring the lines that still read as those of the
+    template in line with the settings, never a second notice below the first."""
     config = load_config(root, "", lenient=True)
     engine = ENGINES.get(config.engine)
     if engine is None or lifecycle_problems(config.lifecycle):
@@ -316,31 +336,37 @@ def add_notices(root: Path) -> list[str]:
             done.append(f"kept {name}, which is outside the repository")
             continue
         try:
-            text = path.read_text(encoding="utf-8") if path.is_file() else "# Support\n"
+            # As the file has it, with the ends of its lines.
+            text = (
+                path.read_bytes().decode("utf-8") if path.is_file() else "# Support\n"
+            )
         except UnicodeDecodeError:
             done.append(f"kept {name}, which is no UTF-8 text")
             continue
+        end = line_end(text)
         language = notice_language(name)
-        if engine.name in text and engine.vendor in text:
-            # As the file has it, with the ends of its lines.
-            raw = path.read_bytes().decode("utf-8")
-            end = "\r\n" if "\r\n" in raw else "\n"
-            updated, changes = updated_notice(raw, config, name)
+        updated = renamed_engine(text, config, engine, language)
+        reader = f"{engine.name} by {engine.vendor}"
+        if updated != text:
+            done.append(f"named {reader} in the notice of {name}")
+        if engine.name in updated and engine.vendor in updated:
+            updated, changes = updated_notice(updated, config, name)
             done += changes
             line = discussions_line(updated, config, engine, language)
             if line:
                 updated = f"{updated.rstrip()}{end}{end}{line}{end}"
                 done.append(f"added the answers in Discussions to {name}; adapt it")
-            if updated != raw:
-                path.write_bytes(updated.encode("utf-8"))
-            continue
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(
-            f"{text.rstrip()}\n\n{notice(config, engine, language)}",
-            encoding="utf-8",
-            newline="\n",
-        )
-        done.append(f"added what happens with an issue to {name}; adapt it")
+        elif notice_template(language).splitlines()[0] in updated.splitlines():
+            done.append(
+                f"left for you: say in the notice of {name} that {reader} reads the issues"
+            )
+        else:
+            added = notice(config, engine, language).replace("\n", end)
+            updated = f"{text.rstrip()}{end}{end}{added}"
+            done.append(f"added what happens with an issue to {name}; adapt it")
+        if updated != text:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(updated.encode("utf-8"))
     return done
 
 
@@ -349,7 +375,34 @@ def pinned(template: str, ref: str, version: str) -> str:
     return ACTION_PIN.sub(lambda pin: f"{pin['uses']}@{ref} # {version}", template)
 
 
-def install(root: Path, ref: str, version: str, repository: str = "") -> list[str]:
+def settings_for(root: Path, engine: str) -> list[str]:
+    """Write the starter config.toml with `engine` as the AI of a new set-up, before
+    the firewall policy, the secret and the notice, which follow it.
+
+    Of a repository with settings of its own, install changes none: another engine
+    also needs its secret, its hosts and its name in the notice, as the guide says."""
+    where = SETTINGS / "config.toml"
+    target = root / where
+    if target.is_file():
+        if configured_engine(root) == engine:
+            return []
+        raise AssistantError(
+            f"--engine chooses the AI of a new set-up, and {where} is there already: "
+            f'write name = "{engine}" under [engine] there, as {ENGINES_GUIDE} shows'
+        )
+    text = (TEMPLATES / where).read_text(encoding="utf-8")
+    if engine != DEFAULT_ENGINE:
+        # The examples are models and a level of effort of the default engine.
+        text = re.sub(r"(?m)^# (?:model|light_model|effort) = .*\n", "", text)
+        text = text.replace(f'name = "{DEFAULT_ENGINE}"', f'name = "{engine}"')
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(text, encoding="utf-8", newline="\n")
+    return [f"wrote {where} for the engine {engine}; adapt it"]
+
+
+def install(
+    root: Path, ref: str, version: str, repository: str = "", engine: str = ""
+) -> list[str]:
     """Write the workflows and the firewall policy of the templates into a repository.
 
     Each workflow from its template, or from its variant where a key of config.toml
@@ -360,11 +413,12 @@ def install(root: Path, ref: str, version: str, repository: str = "") -> list[st
     a bug report and a feature request with their chooser, whose links name
     `repository`, in a repository without issue forms. The notice to reporters, the
     entry of .gitignore and what actionlint needs are added where they are missing,
-    so that running it again changes nothing but the workflows.
+    so that running it again changes nothing but the workflows. `engine` is the AI of
+    a new set-up; without it, the starter names the default one.
     """
     if not SHA.fullmatch(ref):
         raise AssistantError("Give the commit hash of the issue assistant's release.")
-    done = []
+    done = settings_for(root, engine) if engine else []
     # The keys of config.toml that choose a variant of a template (VARIANT_KEYS).
     variants = variant_settings(root)
 
@@ -403,18 +457,14 @@ def install(root: Path, ref: str, version: str, repository: str = "") -> list[st
     entry = f"/{CONTEXT}/"
     # A byte that is no UTF-8, as in a comment of an old file, stays as it is.
     text = (
-        ignore.read_text(encoding="utf-8", errors="surrogateescape")
+        ignore.read_bytes().decode("utf-8", "surrogateescape")
         if ignore.is_file()
         else ""
     )
-    lines = text.splitlines()
-    if entry not in lines:
-        ignore.write_text(
-            "\n".join([*lines, entry]) + "\n",
-            encoding="utf-8",
-            errors="surrogateescape",
-            newline="\n",
-        )
+    if entry not in text.splitlines():
+        end = line_end(text)
+        before = text if not text or text.endswith("\n") else text + end
+        ignore.write_bytes(f"{before}{entry}{end}".encode("utf-8", "surrogateescape"))
         done.append(f"added {entry} to .gitignore")
     # Last, as the chooser links the notice.
     return [

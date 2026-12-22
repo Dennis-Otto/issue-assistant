@@ -133,3 +133,6 @@ RENOVATE_PACKAGE = PurePosixPath("package.json")
 UPDATES_GUIDE = (
     "https://dennis-otto.github.io/issue-assistant/getting-started.html#turn-on-updates"
 )
+ENGINES_GUIDE = (
+    "https://dennis-otto.github.io/issue-assistant/engines.html#change-the-engine"
+)

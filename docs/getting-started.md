@@ -9,10 +9,10 @@ What a repository needs for the issue assistant, how to set it up there, and how
 ## Requirements
 
 - **A repository on GitHub.com with issues turned on,** public or private. Issue forms are optional; their answers choose labels when the repository has them.
-- **GitHub-hosted runners.** The jobs without AI run on `ubuntu-24.04`, the AI on `ubuntu-24.04-firewall`, the runner with GitHub's [native egress firewall](https://github.com/github-early-access/actions-native-egress-firewall). That runner is a **technical preview**: it exists for Linux only, and GitHub expects a workflow on it to take roughly 15 to 20 % longer. The analysis runs on this runner, so that the AI reaches no host but those of `.github/egress-firewall.yaml`, unless the repository variable `ISSUE_ASSISTANT_AI_RUNNER` names one of GitHub's runners of Ubuntu with a fixed version in its place, such as `ubuntu-24.04`, where Harden-Runner blocks the other hosts: [What if the firewall runner is gone?](faq.md#what-if-the-firewall-runner-is-gone)
-- **An engine and its secret,** in the environment `issue-assistant`: for Claude, the default engine, a token of a Claude subscription, which `claude setup-token` creates, as `CLAUDE_CODE_OAUTH_TOKEN`, or an API key as `ANTHROPIC_API_KEY`; for Codex, Gemini or Copilot, the secret that [Engines](engines.md) names. Gemini starts for free, in the daily limits of the Gemini API's free tier. Without the secret, everything that needs the AI pauses: the first analysis, the follow-ups, and deciding whether a comment waits for the reporter or says that a fix didn't help. Labels from the forms, reminders, closing and the closing of fixed issues with the release keep working, and each run notes that no credentials are configured.
+- **GitHub-hosted runners.** The AI runs on `ubuntu-24.04-firewall`, whose [native egress firewall](https://github.com/github-early-access/actions-native-egress-firewall) lets it reach only the hosts of `.github/egress-firewall.yaml`; the other jobs run on `ubuntu-24.04`. The firewall runner is a **technical preview** for Linux only, on which GitHub expects a workflow to take roughly 15 to 20 % longer. Should it be gone, the repository variable `ISSUE_ASSISTANT_AI_RUNNER` [names another runner](faq.md#what-if-the-firewall-runner-is-gone).
+- **An engine and its secret.** For Claude, the default engine: a token of a Claude subscription, which `claude setup-token` creates, or an API key. For Codex, Gemini or Copilot: the secret that [Engines](engines.md) names. Gemini starts for free, in the daily limits of the Gemini API's free tier. Without a secret, everything that needs the AI pauses, while the labels of the forms, the reminders and the closing with the release go on.
 - **Dependabot or Renovate,** whose pull requests bring each new release: [Turn on updates](#turn-on-updates).
-- **For the set-up:** Python 3.12 or newer with PyYAML (`pip install pyyaml`) or `yq`, git and the GitHub CLI on your computer, and the right to manage environments and secrets of the repository.
+- **For the set-up:** Python 3.12 or newer with PyYAML (`pip install pyyaml`) or `yq`, git and the GitHub CLI, logged in with `gh auth login`, on your computer, and the right to manage environments and secrets of the repository.
 
 ## Set up a repository
 
@@ -34,9 +34,15 @@ A set-up has three parts: what `install` writes, what you edit, and what you set
       PYTHONPATH="$dir" python3 -P -m issue_assistant install --setup
     ```
 
-    `install` pins the workflows to the commit and the tag of its checkout, and writes the settings and the starters that the repository lacks. `--setup` creates the environment `issue-assistant`, which only the default branch may use, and asks for the engine's secret. For Claude, `claude setup-token` creates the token of a Claude subscription, `CLAUDE_CODE_OAUTH_TOKEN`; an API key goes into `ANTHROPIC_API_KEY` instead. For another engine, set its `name` in `config.toml` first, as [Change the engine](engines.md#change-the-engine) shows, and `--setup` asks for its secret. Each step looks first, so running it again changes nothing but the workflows.
+    `install` pins the workflows to the commit and the tag of its checkout, and writes the settings and the starters that the repository lacks. Each step looks first, so running it again changes nothing but the workflows.
 
-2. **Describe the project** in `.github/issue-assistant/project.md`: what it does, where the code, documentation, troubleshooting guide and changelog are, which versions and logs matter in a bug report, and how to address reporters if not as the [catalogs of the languages](features/languages.md) do, such as with *Sie* in German. The AI reads it before every task. Then adapt the starters to the project, its labels and its issue forms, until the check passes:
+    `--setup` creates the environment `issue-assistant`, which only the default branch may use, and asks for the engine's secret. For Claude, that is `CLAUDE_CODE_OAUTH_TOKEN`, the token of a subscription, which `claude setup-token` creates; an API key goes into `ANTHROPIC_API_KEY` of the same environment instead.
+
+    **For another AI,** add `--engine gemini`, `--engine codex` or `--engine copilot`. The settings, the hosts of the firewall policy, the secret and the notice to reporters then are those of this engine from the start; [Change the engine](engines.md#change-the-engine) switches later.
+
+2. **Describe the project** in `.github/issue-assistant/project.md`, which the AI reads before every task: what it does, where the code, the documentation, the troubleshooting guide and the changelog are, and which versions and logs matter in a bug report. Say there too how to address reporters, if not as the [catalogs of the languages](features/languages.md) do, such as with *Sie* in German.
+
+    Then adapt the starters to the project, its labels and its issue forms, until the check passes:
 
     ```sh
     PYTHONPATH="$dir" python3 -P -m issue_assistant check
@@ -61,6 +67,9 @@ On Windows, run the commands in Git Bash; Python's launcher `py` takes the place
 
 ### What install writes
 
+<details markdown="1">
+<summary>Each file, when `install` writes it and what you do with it</summary>
+
 | File | When | What you do |
 | --- | --- | --- |
 | `.github/workflows/issue-assistant.yml`, `issue-lifecycle.yml`, `labels.yml`, `findings.yml` | always, with the pin of the release | nothing: the check makes sure that they equal the templates; `findings.yml` takes only the scans of `main` with [`[findings] pull_requests = false`](configuration.md#findings), when another workflow dismisses the findings of pull requests |
@@ -75,6 +84,8 @@ On Windows, run the commands in Git Bash; Python's launcher `py` takes the place
 | `SUPPORT.md`, or the files of `[transparency]` | when they don't name the engine; in a notice that they have, the days of `[lifecycle]` in each line that still reads as the template's | the section *What happens with your issue*, which the footer of every analysis and follow-up links, tells reporters which AI reads their issue, in German for a file such as `SUPPORT.de.md` |
 | `.github/actionlint.yaml` | when it exists | nothing: it ignores the `queue` of `issue-assistant.yml`, which actionlint 1.7.12 doesn't know yet |
 | `.gitignore` | when the entry is missing | nothing: `/.issue-assistant/` keeps the context of the AI out of commits |
+
+</details>
 
 The chooser is what GitHub shows on *New issue*. It turns blank issues off, so every issue starts from a form, and its links take the rest to where it belongs: the first category of `answer_categories`, a link that it leaves out when none is named, private vulnerability reporting, and the first file of `[transparency]`. `install` takes the owner and the name in these links from `GH_REPO`, from `GITHUB_REPOSITORY` or from the remote `origin`; without any of them, it writes `OWNER/NAME`, and the check asks you to replace it; running `install` again does so once the remote names the repository.
 

@@ -20,7 +20,7 @@ An analysis often names the file and the line involved and what to try, which is
 
 ## What the digest lists
 
-The fourth part of the [digest of the morning sweep](digest.md), *Good first issue candidates*, has the open issues whose last analysis of the last 30 days has the mark and that a maintainer has opened or triaged, which means that they no longer have `needs-triage`. Each is a link with the day of its analysis, as in every list of the digest:
+The last part of the [digest of the morning sweep](digest.md), *Good first issue candidates*, has the open issues whose last analysis of the last 30 days has the mark and that a maintainer has opened or triaged, which means that they no longer have `needs-triage`. Each is a link with the day of its analysis, as in every list of the digest:
 
 ```markdown
 **Good first issue candidates: 1**

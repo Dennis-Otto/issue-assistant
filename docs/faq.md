@@ -26,7 +26,7 @@ With the token of a Claude subscription instead of an API key, an analysis count
 | Claude Sonnet 5.5, `claude-sonnet-5-5` | $2.00 | $10.00 | repositories with many issues: half the price per token |
 | Claude Haiku 5.5, `claude-haiku-5-5` | $0.10, up to 100K tokens per prompt; $0.50 beyond | $0.50, up to 100K tokens per prompt; $2.50 beyond | the replies to one comment, at the least cost |
 
-For a repository with many issues, `model = "claude-sonnet-5-5"` halves the price of every token, and `light_model` lets the replies to one comment, which only say yes or no, run on a cheaper model than the analyses. These are the prices of Anthropic's API in October 2026; [its page of prices](https://platform.claude.com/docs/en/about-claude/pricing) has today's.
+For a repository with many issues, `model = "claude-sonnet-5-5"` halves the price of every token, and `light_model` lets the replies to one comment, which only say yes or no, run on a cheaper model than the analyses. These are the prices of Anthropic's API in December 2026; [its page of prices](https://platform.claude.com/docs/en/about-claude/pricing) has today's.
 
 The other engines bill their own way. Codex runs at the prices of OpenAI's API. Gemini costs nothing within the daily limits of the free tier of the Gemini API, which suit a repository with a few issues a day, and its paid tier bills by the token. Copilot uses the GitHub AI Credits of the Copilot plan of the account that owns its token, by model and tokens ([usage-based billing](https://docs.github.com/en/copilot/concepts/billing-and-usage/individuals/billing)); premium requests only on an annual Pro or Pro+ plan that stayed on the legacy billing. Only Claude stops at the dollars of `max_budget_usd`; Gemini stops at its turns, and Codex and Copilot at the time of the job, 20 minutes.
 
@@ -66,7 +66,11 @@ It finds candidates, and the label stays yours. Where `.github/labels.toml` has 
 
 ## Which data leaves GitHub?
 
-The job *Analyze with the AI engine* (`analyze`) sends the vendor of the engine, Anthropic for Claude, OpenAI for Codex, Google for Gemini and GitHub for Copilot, what the AI reads: the issue and its comments, at most 20,000 characters of each text, short excerpts of the other issues and of the discussions, the labels, `.github/issue-assistant/project.md` and the files of the default branch that the AI opens. The engine runs with its telemetry and error reports turned off. What the vendor may do with the data follows your agreement with it: for Claude, the terms of your API account or of your subscription, and the privacy settings of that account. Google may use what reaches the free tier of the Gemini API to improve its products, so a private repository is better served by its paid tier. The jobs without AI tell StepSecurity, the maker of Harden-Runner, the repository, the run and the hosts that their steps reach, as the [security design](security.md#residual-risks) says. The action keeps no database and no service of its own, and the notice in `SUPPORT.md` tells reporters which AI reads their issue.
+The job *Analyze with the AI engine* (`analyze`) sends the vendor of the engine, Anthropic for Claude, OpenAI for Codex, Google for Gemini and GitHub for Copilot, what the AI reads: the issue and its comments, at most 20,000 characters of each text, short excerpts of the other issues and of the discussions, the labels, `.github/issue-assistant/project.md` and the files of the default branch that the AI opens. The engine runs with its telemetry and error reports turned off.
+
+What the vendor may do with the data follows your agreement with it: for Claude, the terms of your API account or of your subscription, and the privacy settings of that account. Google may use what reaches the free tier of the Gemini API to improve its products, so a private repository is better served by its paid tier.
+
+The jobs without AI tell StepSecurity, the maker of Harden-Runner, the repository, the run and the hosts that their steps reach, as the [security design](security.md#residual-risks) says. The action keeps no database and no service of its own, and the notice in `SUPPORT.md` tells reporters which AI reads their issue.
 
 ## Can a reporter say no to the AI?
 
@@ -108,7 +112,11 @@ The AI runs on `ubuntu-24.04-firewall`, GitHub's runner with the egress firewall
 gh variable set ISSUE_ASSISTANT_AI_RUNNER --body ubuntu-24.04
 ```
 
-The runner must be one of GitHub's runners of Ubuntu with a fixed version; the job `event` refuses any other, such as a self-hosted runner or `ubuntu-latest`, before the AI runs. There the job *Analyze with the AI engine on the runner in reserve* (`analyze-in-reserve`) runs the steps of `analyze` in its place, and its first step is Harden-Runner in block mode with the hosts of your `.github/egress-firewall.yaml`, and, before the engine runs, a step fails the job when requests to a host outside them still get through after a minute. That is the trade-off: the firewall blocks for the whole machine, out of reach of every step, Harden-Runner for the job, inside the machine; in a private repository it blocks only with a subscription of StepSecurity, so the AI doesn't run there without one. `gh variable delete ISSUE_ASSISTANT_AI_RUNNER` brings the AI back to the firewall runner, and [decision 0019](decisions/0019-a-runner-for-the-ai-when-the-firewall-runner-is-gone.md) explains the choice. The Canary of this repository fails when its `analyze` waits for longer than 30 minutes for the firewall runner and opens an issue at once, so a release follows a new label quickly.
+The runner must be one of GitHub's runners of Ubuntu with a fixed version; the job `event` refuses any other, such as a self-hosted runner or `ubuntu-latest`, before the AI runs. There the job *Analyze with the AI engine on the runner in reserve* (`analyze-in-reserve`) runs the steps of `analyze` in its place, and its first step is Harden-Runner in block mode with the hosts of your `.github/egress-firewall.yaml`, and, before the engine runs, a step fails the job when requests to a host outside them still get through after a minute.
+
+That is the trade-off: the firewall blocks for the whole machine, out of reach of every step, Harden-Runner for the job, inside the machine; in a private repository it blocks only with a subscription of StepSecurity, so the AI doesn't run there without one. `gh variable delete ISSUE_ASSISTANT_AI_RUNNER` brings the AI back to the firewall runner, and [decision 0019](decisions/0019-a-runner-for-the-ai-when-the-firewall-runner-is-gone.md) explains the choice.
+
+The Canary of this repository fails when its `analyze` waits for longer than 30 minutes for the firewall runner and opens an issue at once, so a release follows a new label quickly.
 
 ## Why must the workflows equal the templates?
 
@@ -116,4 +124,4 @@ The security of the assistant lives in its workflows: the permissions of each jo
 
 ## Does it need Claude?
 
-No. Claude is the default, and Codex, Gemini and Copilot are the other engines that `name` under `[engine]` chooses; Gemini starts for free, within the daily limits of the free tier of its API. [Engines](engines.md) compares them and shows how to change the engine.
+No. Claude is the default, and Codex, Gemini and Copilot are the other engines that `name` under `[engine]` chooses; Gemini starts for free, within the daily limits of the free tier of its API. A new set-up takes another one with `install --setup --engine gemini`; [Engines](engines.md) compares them and shows how to change the engine later.

@@ -15,13 +15,19 @@ Maintainers steer the assistant from the issue, and its reporter can ask for a n
 
 | Command | Who | What it does |
 | --- | --- | --- |
-| `/assistant again` | maintainers; the reporter once | A new first analysis, also when the issue has one, which decides anew whether the issue is a duplicate. The reporter may ask once per issue, while it has `needs-triage` and after its first analysis, within the [limits of the AI runs](limits.md), or to let the AI in after [the box of the form](opt-out.md), which removes `assistant-muted`, also without an analysis. |
-| `/assistant ask <question>` | maintainers | The AI answers the question from the code, the documentation and the issue, in a reply that links the files it rests on. The question may go on over more lines. |
-| `/assistant duplicate #12` | maintainers | The notice that the issue duplicates the open issue #12, also written as `owner/name#12` or with the address of the issue, and `possible-duplicate`: it closes as a duplicate after `duplicate_grace_days` (3 by default) unless someone objects, as after a duplicate that the AI found. |
-| `/assistant not-duplicate` | maintainers, the reporter | Removes `possible-duplicate`, so that the issue stays open. |
-| `/assistant waiting` | maintainers | Adds `needs-info`: the issue waits for its reporter, with the reminder and the closing. |
-| `/assistant mute`, `/assistant unmute` | maintainers | Adds or removes `assistant-muted`; the only commands that work on a closed issue too. On a muted issue, the AI starts nothing on its own: no analysis, follow-up, check of a maintainer's comment or reading of a comment after a release. A maintainer's `again` and `ask` still run, and labels, reminders and closing go on. On a locked issue, `again`, `ask` and `duplicate` are refused with 😕, since their answer or closing would never come: the assistant posts nothing there, and the sweep leaves it alone; `not-duplicate`, `waiting`, `mute` and `unmute` still change their labels. On [the issue of the digest](digest.md#the-digest-as-an-issue), no command does anything. |
+| `/assistant again` | maintainers; the reporter once | A new first analysis, which decides anew whether the issue is a duplicate |
+| `/assistant ask <question>` | maintainers | The AI answers from the code, the documentation and the issue, and links the files it rests on |
+| `/assistant duplicate #12` | maintainers | The notice that the issue duplicates the open issue #12, and `possible-duplicate` |
+| `/assistant not-duplicate` | maintainers, the reporter | Removes `possible-duplicate`, so that the issue stays open |
+| `/assistant waiting` | maintainers | Adds `needs-info`: the issue waits for its reporter, with the reminder and the closing |
+| `/assistant mute`, `/assistant unmute` | maintainers | Adds or removes `assistant-muted`, which keeps the AI from starting on its own |
 
+- **The reporter's `again`** works once per issue, while it has `needs-triage`, after its first analysis and within the [limits of the AI runs](limits.md). It also lets the AI in after [the box of the form](opt-out.md), and then removes `assistant-muted`, also without an analysis.
+- **A question may go on over more lines** below `/assistant ask`.
+- **The original may be written** as `#12`, as `owner/name#12` or with the address of the issue. The issue closes as a duplicate after `duplicate_grace_days`, 3 by default, unless someone objects, as after a duplicate that the AI found.
+- **On a muted issue,** the AI starts nothing on its own: no analysis, follow-up, check of a maintainer's comment or reading of a comment after a release. A maintainer's `again` and `ask` still run, and labels, reminders and closing go on. `mute` and `unmute` are the only commands that work on a closed issue too.
+- **On a locked issue,** `again`, `ask` and `duplicate` are refused with 😕, since their answer or closing would never come: the assistant posts nothing there, and the sweep leaves it alone. `not-duplicate`, `waiting`, `mute` and `unmute` still change their labels.
+- **On [the issue of the digest](digest.md#the-digest-as-an-issue),** no command does anything.
 - **Only maintainers and the reporter give commands.** Maintainers are the owner, the members of the organization and the collaborators, as everywhere in the assistant. The same line from anyone else is an ordinary comment, which steers nothing.
 - **A reaction tells what happened.** 👀 on the comment: the command is carried out, or its task of the AI starts. 😕: it was refused, as an unknown command or one that only maintainers may give, and the summary of the run says why, without repeating the comment. A refused line is still an ordinary comment, so a mistyped command still answers a question or objects to a duplicate notice.
 - **A command is no part of the conversation.** It answers no question of the assistant and asks the reporter none, so the waiting for an answer and its reminder go on, and it objects to no duplicate notice; `/assistant not-duplicate` does that.
