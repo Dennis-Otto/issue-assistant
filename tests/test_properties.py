@@ -1801,7 +1801,7 @@ def test_the_engine_reads_no_title_of_a_link_or_an_image(text):
     where a fence holds it, in the language of the fence: such a text counts as
     none, as one with a backslash before it, which the oracle reads as a token of
     its own. Where the oracle, which is not GitHub's parser, reads otherwise than
-    GitHub, the cases recorded from GitHub's renderer in tests/test_assistant.py
+    GitHub, the cases recorded from GitHub's renderer in tests/test_titles_and_definitions.py
     decide."""
     if not re.search(r"\]\(\s*\S*Plugh|```|\\Plugh", text):
         shown = assistant.shown_text(text)[0]

@@ -60,4 +60,4 @@ files = [
 ]
 
 [tool.ruff.lint.isort]
-known-first-party = ["issue_assistant", "oracle", "seeds", "support"]
+known-first-party = ["issue_assistant", "oracle", "scenes", "seeds", "support"]
