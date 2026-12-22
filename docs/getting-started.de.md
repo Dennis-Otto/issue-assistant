@@ -169,11 +169,30 @@ Der Cooldown wartet eine Woche auf neue Releases, wie zizmor verlangt; Sicherhei
 ## Prüfen, dass er läuft
 
 1. **Die Prüfung besteht** auf deinem Rechner und in der CI, wie oben unter *Dauerhaft prüfen*. Sie nennt jedes Problem der Labels, Issue-Formulare, Workflows, Firewall-Richtlinie und Einstellungen, jeden unbekannten Schlüssel und eine `project.md` mit der ersten Zeile der Vorlage oder unter 80 Zeichen. Die [Fehlerbehebung](troubleshooting.md) hat die Abhilfe für jedes.
-2. **Die Labels existieren**, sobald die Einrichtung im Standard-Branch gemergt ist: Der Workflow Labels legt die aus `.github/labels.toml` an, und *Issues → Labels* listet sie.
-3. **Ein Probelauf zeigt den Kommentar**: Die Zusammenfassung des Jobs *Check and post the analysis* (`apply`) zeigt die Labels und den Kommentar, die er posten würde, und schreibt nichts.
-4. **Ein neues Issue bekommt seine Analyse** innerhalb weniger Minuten. Öffne es mit einem Konto, das kein Maintainer ist: Issues des Besitzers, von Mitgliedern und Collaborators bekommen die Labels ihres Formulars, aber keine Analyse.
+2. **GitHub ist bereit**: `check --github` [nennt, was dort fehlt](#see-what-is-missing-on-github), sobald die Einrichtung gepusht ist.
+3. **Die Labels existieren**, sobald die Einrichtung im Standard-Branch gemergt ist: Der Workflow Labels legt die aus `.github/labels.toml` an, und *Issues → Labels* listet sie.
+4. **Ein Probelauf zeigt den Kommentar**: Die Zusammenfassung des Jobs *Check and post the analysis* (`apply`) zeigt die Labels und den Kommentar, die er posten würde, und schreibt nichts.
+5. **Ein neues Issue bekommt seine Analyse** innerhalb weniger Minuten. Öffne es mit einem Konto, das kein Maintainer ist: Issues des Besitzers, von Mitgliedern und Collaborators bekommen die Labels ihres Formulars, aber keine Analyse.
 
 Kommt kein Kommentar, hat die [Fehlerbehebung](troubleshooting.md) die üblichen Ursachen, jede mit Abhilfe. [Was Meldende sehen](comments.md) zeigt jeden Kommentar, den der Assistent postet.
+
+<a id="see-what-is-missing-on-github"></a>
+
+### Sehen, was auf GitHub fehlt
+
+`check` liest die Dateien des Checkouts. Was die KI am Start hindert, liegt genauso oft auf GitHub. Frag also auch dort nach, mit deiner Anmeldung der GitHub CLI, gleich nach der Einrichtung oder wann immer kein Kommentar kommt:
+
+```sh
+PYTHONPATH="$dir" python3 -P -m issue_assistant check --github
+```
+
+```text
+- fix: The secret of Claude is missing, so the AI doesn't start: gh secret set CLAUDE_CODE_OAUTH_TOKEN --env issue-assistant --repo OWNER/REPO, or ANTHROPIC_API_KEY instead
+- ready: The policy of GitHub Actions lets the workflows run.
+- ready: The environment issue-assistant is for the branch main alone.
+```
+
+Es liest nur, nie den Wert eines Secrets, und nennt zu jeder Lücke den Befehl oder die Seite, die sie schließt: abgeschaltete Issues oder Discussions, eine Richtlinie von GitHub Actions, die die Workflows ablehnt, einen Workflow, der noch nicht im Standard-Branch liegt, den GitHub abgeschaltet hat oder dessen letzter Lauf fehlschlug, die Umgebung mit ihrem Branch, ihren Reviewern und dem Secret der Engine, die Variablen, die die KI anhalten, fehlende Labels und die private Meldung von Sicherheitslücken, wo die Auswahl sie verlinkt. Es endet mit 1, wenn etwas den Assistenten von seiner Arbeit abhält. Für Secrets, Variablen und Richtlinie brauchst du die Rolle `admin`; was deine Anmeldung nicht lesen darf, nennt es als nicht geprüft.
 
 <a id="start-with-a-backlog"></a>
 

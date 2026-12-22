@@ -16,6 +16,7 @@ import json
 import re
 import shutil
 from bisect import bisect_right
+from collections import Counter
 from dataclasses import dataclass
 from functools import cached_property
 from html import unescape
@@ -27,8 +28,8 @@ from .cleaning import run, strip_definitions
 from .downloads import (
     EMAIL_NOTE,
     LINKED_AS_WRITTEN,
-    MOST_BYTES,
     MOST_CHARACTERS,
+    MOST_MEGABYTES,
     SECRET_NOTE,
     AttachmentError,
     cleaned,
@@ -75,9 +76,17 @@ from .values import command, fence, login
 ATTACHMENTS = CONTEXT / "attachments"
 # The list of the downloads, with what became of each.
 INDEX = "index.json"
-# The kinds of files whose text the AI reads: logs, and the JSON and YAML of
-# configurations and diagnostics, such as those of Home Assistant.
-TEXT_SUFFIXES = (".txt", ".log", ".json", ".yaml", ".yml")
+# The kinds of files whose text the AI reads, of those that GitHub lets anyone attach:
+# logs, the JSON, YAML and XML of configurations and diagnostics, tables, notes,
+# patches and source code. Not these, which are text as well: an e-mail (.eml), whose
+# headers name people, and a notebook, a profile or a diagram, whose text is mostly
+# data that looks like a key or says nothing.
+TEXT_SUFFIXES = (
+    *(".txt", ".log", ".debug", ".md"),
+    *(".json", ".jsonc", ".yaml", ".yml", ".xml", ".csv", ".tsv"),
+    *(".patch", ".sql", ".sh", ".c", ".cpp", ".cs", ".css", ".htm", ".html"),
+    *(".java", ".js", ".php", ".py", ".ts", ".tsx"),
+)
 # The most text files of one issue that the job downloads; the others are named.
 MOST_FILES = 5
 # The most images of one issue that the job downloads, and the most bytes of each:
@@ -171,8 +180,8 @@ UNREAD = {
         "Not read: an image, which the settings of this repository keep from the AI."
     ),
     "other": (
-        "Not read: a file that is neither a log nor JSON or YAML, such as an "
-        "archive, which the assistant never opens or unpacks."
+        "Not read: a file of a kind that the assistant doesn't read as text, such as "
+        "an archive, which it never opens or unpacks."
     ),
 }
 # The same for an image, for an engine that opens images.
@@ -215,7 +224,7 @@ class Attachment:
 
     @property
     def kind(self) -> str:
-        """text for a log, JSON or YAML; image; or other."""
+        """text for a file of TEXT_SUFFIXES; image; or other."""
         if IMAGE_LINK.fullmatch(self.url):
             return "image"
         return "text" if self.name.lower().endswith(TEXT_SUFFIXES) else "other"
@@ -1010,7 +1019,8 @@ def fetch(
     each whole and up to MOST_IMAGE_BYTES, of at most MOST_IMAGE_TRIES uploads that
     the links of images name, as a video has one too. A failed download is
     a line of the index, never a failure of the job: the attachments only add to
-    what the AI reads. The token reaches github.com only for a private repository,
+    what the AI reads. The notice in the log says how many came, and why others
+    didn't (unread_reasons). The token reaches github.com only for a private repository,
     which needs it. On the reading `rendered`, the links are those of the renderings
     of the issue and of its reporter's comments, as the context reads them, with
     those of the texts of the task first: the issue, and the comment whose REST id
@@ -1057,9 +1067,37 @@ def fetch(
     command(
         "notice",
         f"Downloaded {read['text']} of the {counts['text']} text files and "
-        f"{read['image']} of the {counts['image']} images attached to #{number}.",
+        f"{read['image']} of the {counts['image']} images attached to #{number}."
+        + unread_reasons(index),
     )
     return index
+
+
+# What the notice of the downloads says of each file that the AI doesn't read, by its
+# status in the index.
+UNREAD_IN_LOG = {
+    "not downloaded": "the download failed",
+    "not text": "no text",
+    "not an image": "no image that the assistant opens",
+    "too large": f"above {MOST_IMAGE_BYTES // 1_000_000} MB",
+    "too many": "past the first ones",
+}
+
+
+def unread_reasons(index: list[dict[str, Any]]) -> str:
+    """Why files of the index don't reach the AI, each reason once with its number:
+    a file that fails here only leaves its line in attachments.md, which nobody but
+    the AI sees, so a host that GitHub changed would go unnoticed."""
+    reasons = Counter(
+        UNREAD_IN_LOG[entry["status"]]
+        + (f" ({entry['reason']})" if "reason" in entry else "")
+        for entry in index
+        if entry["status"] in UNREAD_IN_LOG
+    )
+    if not reasons:
+        return ""
+    listed = "; ".join(f"{reason}: {count}" for reason, count in reasons.items())
+    return f" Not read: {listed}."
 
 
 def fetched(url: str, path: Path, token: str) -> dict[str, Any]:
@@ -1255,7 +1293,7 @@ def attachment_text(
     elif status == "shortened":
         notes.append(
             f"Only its first {MOST_CHARACTERS:,} characters are read, as the file has "
-            f"more than {MOST_BYTES // 1_000_000} MB."
+            f"more than {MOST_MEGABYTES} MB."
         )
     if secrets:
         notes.append(

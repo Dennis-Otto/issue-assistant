@@ -62,6 +62,7 @@ from .code_scanning import *
 from .actionlint import *
 from .setup_check import *
 from .installation import *
+from .readiness import *
 from .running import *
 from .evaluation import *
 from .pairing import *

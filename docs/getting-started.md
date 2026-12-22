@@ -153,11 +153,28 @@ The cooldown waits a week before a new release, as zizmor asks; security updates
 ## Check that it works
 
 1. **The check passes** on your computer and in the CI of the repository, as *Keep it checked* above adds it. It names every problem of the labels, the issue forms, the workflows, the firewall policy and the settings, every key that it doesn't know, and a `project.md` that still holds the starter's first line or says less than 80 characters. [Troubleshooting](troubleshooting.md) has the fix for each.
-2. **The labels exist** once the set-up is merged into the default branch: the Labels workflow creates those of `.github/labels.toml`, and *Issues → Labels* lists them.
-3. **A dry run shows the comment**: the summary of the job *Check and post the analysis* (`apply`) shows the labels and the comment that it would post, and writes nothing.
-4. **A new issue gets its analysis** in a few minutes. Open it from an account that isn't a maintainer's: issues of the owner, members and collaborators get the labels of their form, but no analysis.
+2. **GitHub is ready**: `check --github` [names what is missing there](#see-what-is-missing-on-github), once the set-up is pushed.
+3. **The labels exist** once the set-up is merged into the default branch: the Labels workflow creates those of `.github/labels.toml`, and *Issues → Labels* lists them.
+4. **A dry run shows the comment**: the summary of the job *Check and post the analysis* (`apply`) shows the labels and the comment that it would post, and writes nothing.
+5. **A new issue gets its analysis** in a few minutes. Open it from an account that isn't a maintainer's: issues of the owner, members and collaborators get the labels of their form, but no analysis.
 
 When no comment comes, [troubleshooting](troubleshooting.md) has the usual causes, each with its fix. [What reporters see](comments.md) shows every comment that the assistant posts.
+
+### See what is missing on GitHub
+
+`check` reads the files of the checkout. What keeps the AI from starting is as often on GitHub, so ask there too, with your login of the GitHub CLI, right after the set-up or whenever no comment comes:
+
+```sh
+PYTHONPATH="$dir" python3 -P -m issue_assistant check --github
+```
+
+```text
+- fix: The secret of Claude is missing, so the AI doesn't start: gh secret set CLAUDE_CODE_OAUTH_TOKEN --env issue-assistant --repo OWNER/REPO, or ANTHROPIC_API_KEY instead
+- ready: The policy of GitHub Actions lets the workflows run.
+- ready: The environment issue-assistant is for the branch main alone.
+```
+
+It only reads, never the value of a secret, and names each gap with the command or the page that closes it: issues or Discussions that are turned off, a policy of GitHub Actions that refuses the workflows, a workflow that isn't on the default branch yet, that GitHub turned off or whose last run failed, the environment with its branch, its reviewers and the engine's secret, the variables that stop the AI, labels that are missing, and private vulnerability reporting where the chooser links it. It exits with 1 when something keeps the assistant from its work. The secrets, the variables and the policy take the role `admin`; what your login may not read, it names as not checked.
 
 ## Start with a backlog
 

@@ -882,6 +882,35 @@ def policy_problems(policy: dict[str, Any], engine: str) -> list[str]:
     return problems
 
 
+def unused_hosts(config: Config) -> str:
+    """The hosts of the firewall policy that only another engine needs, for a warning
+    of `check`: after a change of the engine they stay open, each a place to which a
+    text that steers the AI could send what it read. Empty without any; a host that
+    no engine needs is the repository's own."""
+    path = config.root / FIREWALL
+    if config.engine not in ENGINES or not path.is_file():
+        return ""
+    policy = readable_yaml(path)
+    if policy_shape(policy) or not isinstance(policy, dict):
+        return ""
+    open_hosts = {str(host).lower() for host in policy.get("allow") or []}
+    needed = allowed_hosts(firewall_policy(config.engine))
+    left = {
+        host: ENGINES[key].name
+        for key in ENGINES
+        for host in sorted(allowed_hosts(firewall_policy(key)) - needed)
+        if host in open_hosts
+    }
+    if not left:
+        return ""
+    named = ", ".join(f"{host} ({name})" for host, name in left.items())
+    return (
+        f"{FIREWALL} still lets the AI reach hosts that {ENGINES[config.engine].name} "
+        f"doesn't need: {named}. Remove them from allow, unless you need them for "
+        "something else"
+    )
+
+
 def digest_problems(config: Config) -> list[str]:
     """What GitHub would refuse as the title of the issue of the digest, which only
     the morning sweep would find out."""
@@ -921,8 +950,11 @@ def check_config(config: Config) -> list[str]:
         for name, problem in category_problems(config)
     ]
     if config.maintainer_language not in LOCALES:
-        # A regional code, such as pt-BR or de_CH, means the language of its catalog.
-        code = re.split(r"[-_]", config.maintainer_language.casefold())[0]
+        # A regional code, such as pt-BR or de_CH, means the language of its catalog,
+        # and Chinese with a region that writes the traditional script that one.
+        code, *region = re.split(r"[-_]", config.maintainer_language.casefold())
+        if code == "zh" and {"hant", "tw", "hk", "mo"} & set(region):
+            code = "zh-Hant"
         problems.append(
             did_you_mean(
                 f"{SETTINGS / 'config.toml'}: [maintainers] language "

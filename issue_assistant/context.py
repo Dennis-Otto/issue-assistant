@@ -31,7 +31,7 @@ from .issues import (
     marker,
     text_of,
 )
-from .languages import COMMON_WORDS, LOCALES
+from .languages import COMMON_WORDS, LOCALES, UNSPACED, parts_of
 from .learning import plural, render_learned
 from .paths import CONTEXT, PROMPTS
 from .reading import (
@@ -65,6 +65,9 @@ MAX_RENDERED_TEXT = 20_000
 SEARCH_TERMS = 6
 # The names of errors among them, before the words of the title.
 SEARCH_ERRORS = 3
+# The phrases of Chinese and Japanese among them, which leave no blank between their
+# words, before the parts of these.
+SEARCH_PHRASES = 2
 # The longest word of it, so that the query stays within GitHub's 256 characters.
 SEARCH_WORD = 40
 # The excerpt of each other issue in issues.jsonl; issues/<number>.md has its text.
@@ -340,7 +343,11 @@ def search_terms(
 
     Words alone, in lower case, so that none is a qualifier of the search, such as
     repo:, or one of its operators, such as OR; none longer than SEARCH_WORD, so
-    that the query stays short enough for GitHub.
+    that the query stays short enough for GitHub. Of Chinese and Japanese, the words
+    of other scripts go first, which say most, then the first SEARCH_PHRASES phrases
+    as they stand and then their parts (parts_of): of 60 issues of two Chinese
+    repositories that were closed as duplicates, that found the original of 26, the
+    phrases alone that of 20 and the parts alone that of 23 (2026-12-22).
     """
     markdown = reader.issue(issue, notes=False)
     if isinstance(markdown, LeftOut):
@@ -353,10 +360,23 @@ def search_terms(
         if word.endswith(("Error", "Exception")) or ERROR_CODE.fullmatch(word)
     ]
     words = list(dict.fromkeys(errors))[:SEARCH_ERRORS] + WORD.findall(issue["title"])
+    spaced: list[str] = []
+    phrases: list[str] = []
+    parts: list[str] = []
+    for word in words:
+        if UNSPACED.search(word):
+            phrases.append(word)
+        for part in parts_of(word):
+            (parts if UNSPACED.search(part) else spaced).append(part)
     terms = [
         word.lower()
-        for word in words
-        if 2 < len(word) <= SEARCH_WORD
+        for found, least in (
+            (spaced, 3),
+            (phrases[:SEARCH_PHRASES], 3),
+            (parts, 2),
+        )
+        for word in found
+        if least <= len(word) <= SEARCH_WORD
         and not word.isdigit()
         and word.lower() not in COMMON_WORDS
     ]

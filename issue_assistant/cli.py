@@ -68,6 +68,7 @@ from .learning import plural
 from .paired_runs import evaluate_paired
 from .pairing import PAIRED_ARMS, read_paired, render_paired_report
 from .paths import FIREWALL, SETTINGS, TOOL, UPDATES_GUIDE
+from .readiness import FIX, NOTE, STATES, UNKNOWN, Finding, ready_findings
 from .reading import (
     READING_CLEANED,
     READING_RENDERED,
@@ -93,6 +94,7 @@ from .setup_check import (
     opt_out_options,
     runner_problems,
     runner_trade_off,
+    unused_hosts,
     updates_missing,
 )
 from .sweeps import sweep
@@ -236,7 +238,7 @@ SCRIPT_COMMANDS = {
     "sync-labels": "create and update the labels",
     "findings": "dismiss the accepted findings of code scanning, and fail once for "
     "each other alert, when it opens",
-    "check": "check the repository's set-up",
+    "check": "check the repository's set-up, with --github also what it needs on GitHub",
     "evaluate": "measure how often a first analysis chooses the labels, duplicates and "
     "questions of the maintainers, by replaying closed issues with the engine's "
     "command line on this computer",
@@ -313,6 +315,14 @@ SCRIPT_OPTIONS: dict[str, dict[str, dict[str, Any]]] = {
             "help": "the Markdown file of the report; by default standard output",
         },
     },
+    "check": {
+        "--github": {
+            "action": "store_true",
+            "help": "also ask GitHub, with your login of gh, whether the repository is "
+            "ready there: its features, the policy of its actions, the workflows, the "
+            "environment with the secret, the variables and the labels",
+        },
+    },
     "install": {
         "--ref": {"help": "commit hash of the release; by default the checkout's"},
         "--version": {"help": "release tag, such as v1.0.0; by default the checkout's"},
@@ -329,6 +339,9 @@ SCRIPT_OPTIONS: dict[str, dict[str, dict[str, Any]]] = {
         },
     },
 }
+
+# How the log of a runner shows what `check --github` finds, by its state.
+FINDING_COMMANDS = {FIX: "error", UNKNOWN: "warning", NOTE: "notice"}
 
 DESCRIPTION = (
     "Issue assistant: labels, a first analysis, duplicates and unanswered questions."
@@ -393,7 +406,7 @@ def main(argv: list[str] | None = None) -> int:
             return paired_report_command(arguments.files, arguments.report)
         repository = repository_of_run(needed=arguments.command not in OFFLINE_COMMANDS)
         if arguments.command == "check":
-            return check_command(root, repository)
+            return check_command(root, repository, run if arguments.github else None)
         if arguments.command == "endpoints":
             return endpoints_command(root)
         if arguments.command == "engine":
@@ -459,11 +472,8 @@ def install_command(root: Path, arguments: argparse.Namespace) -> int:
     for line in install(root, ref, version, name, arguments.engine):
         print(line)
     if arguments.setup:
-        if shutil.which("gh") is None:
-            raise AssistantError(
-                "--setup needs the GitHub CLI, gh: https://cli.github.com"
-            )
-        repository = repository_of_run(needed=False) or repository_of_checkout(root)
+        repository = repository_of_run(needed=False)
+        repository = set_up_repository(repository, root, "--setup")
         print(f"set up {repository} on GitHub:")
         # It writes, as install writes the files, also in a dry run.
         github = GitHub(repository, dry_run=False)
@@ -479,27 +489,62 @@ def install_command(root: Path, arguments: argparse.Namespace) -> int:
     print(
         f"next: describe the project in {SETTINGS / 'project.md'}, run "
         f"PYTHONPATH={TOOL.as_posix()} python3 -P -m issue_assistant check, "
-        f"{updates}commit, push, and try it under Actions > Issue assistant > Run "
-        "workflow"
+        f"{updates}commit, push, let check --github ask GitHub whether all is ready, "
+        "and try it under Actions > Issue assistant > Run workflow"
     )
     return 0
 
 
-def check_command(root: Path, repository: str) -> int:
+def set_up_repository(repository: str, root: Path, option: str) -> str:
+    """The repository on GitHub that `option` asks for: `repository`, or else that of
+    the checkout, which gh finds."""
+    if shutil.which("gh") is None:
+        raise AssistantError(
+            f"{option} needs the GitHub CLI, gh: https://cli.github.com"
+        )
+    return repository or repository_of_checkout(root)
+
+
+def check_command(root: Path, repository: str, run: CommandRun | None = None) -> int:
+    """The set-up in the checkout and, with the `run` of --github, on GitHub: what
+    keeps the assistant from its work fails the command, and the rest is a notice or
+    a warning. With `run`, a terminal shows one list, what there is to fix first, each
+    once."""
     # The variable lives on GitHub, not in the checkout: a step of the CI passes it.
     runner = os.environ.get(RUNNER_VARIABLE, "")
-    problems = check(load_config(root, repository, lenient=True)) + runner_problems(
-        runner
-    )
-    for problem in problems:
-        command("error", problem)
+    config = load_config(root, repository, lenient=True)
+    problems = check(config) + runner_problems(runner)
+    said = [("error", problem) for problem in problems]
     if not problems and runner not in ("", FIREWALL_RUNNER):
-        command("notice", runner_trade_off(runner))
-    # Warnings that don't fail: Renovate may run from elsewhere, and the set-up of a
-    # release before install wrote the default branch passed.
-    for warning in filter(None, (updates_missing(root), branch_missed(root))):
-        command("warning", warning)
-    summary("Issue assistant set-up", problems or ["Everything fits."], False)
+        said.append(("notice", runner_trade_off(runner)))
+    # Warnings that don't fail: Renovate may run from elsewhere, the set-up of a
+    # release before install wrote the default branch passed, and a host may be open
+    # on purpose.
+    warnings = (updates_missing(root), branch_missed(root), unused_hosts(config))
+    said += [("warning", warning) for warning in warnings if warning]
+    title, lines = "Issue assistant set-up", problems or ["Everything fits."]
+    if run is not None:
+        run.title, run.dry_run = title, False
+        repository = set_up_repository(repository, root, "--github")
+        title = f"{title} of {repository}"
+        # It only reads.
+        run.github = GitHub(repository, dry_run=True)
+        config = load_config(root, repository, lenient=True)
+        found = [
+            Finding(FIX if name == "error" else NOTE, text) for name, text in said
+        ] + ready_findings(run.github, config)
+        found.sort(key=lambda finding: STATES.index(finding.state))
+        lines = [f"{finding.state}: {finding.text}" for finding in found]
+        problems = [finding.text for finding in found if finding.state == FIX]
+        said = [
+            (FINDING_COMMANDS[finding.state], finding.text)
+            for finding in found
+            if finding.state in FINDING_COMMANDS
+        ]
+    if run is None or os.environ.get("GITHUB_ACTIONS") == "true":
+        for name, text in said:
+            command(name, text)
+    summary(title, lines, False)
     return 1 if problems else 0
 
 

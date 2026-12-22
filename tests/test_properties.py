@@ -633,7 +633,8 @@ SCRIPTS = {
     "pt": list("ãõÃÕ"),
     "ru": list("ёъыэЁЪЫЭ"),
     "uk": list("ґєіїҐЄІЇ"),
-    "zh": HAN,
+    "zh": [char for char in HAN if not assistant.TRADITIONAL.match(char)],
+    "zh-Hant": [char for char in HAN if assistant.TRADITIONAL.match(char)],
 }
 
 
@@ -649,7 +650,7 @@ def test_each_letter_of_a_script_of_its_own_counts_for_one_language():
     for letters, name in ((KANA, "kana"), (HAN, "han"), (HANGUL, "ko")):
         assert all(patterns[name].match(char) for char in letters), name
     # Each language with letters of its own has a catalog to answer in.
-    assert {*assistant.OWN_LETTERS, "ja", "zh"} <= set(assistant.LOCALES)
+    assert {*assistant.OWN_LETTERS, "ja", "zh", "zh-Hant"} <= set(assistant.LOCALES)
 
 
 @given(
@@ -681,7 +682,7 @@ def test_kana_make_the_chinese_characters_around_them_japanese(case):
     assert assistant.detect_language(text) == ("ja" if len(text) >= 2 else "en")
 
 
-@given(st.text(st.sampled_from(HAN), min_size=11, max_size=40))
+@given(st.text(st.sampled_from(SCRIPTS["zh"]), min_size=11, max_size=40))
 def test_a_stray_kana_makes_no_japanese_of_chinese(han):
     assert assistant.detect_language(han[:5] + "の" + han[5:]) == "zh"
 

@@ -31,9 +31,11 @@ MOST_CHARACTERS = 20_000
 # How far a part of a longer file may give way to a whole row, so that no row, and no
 # token in it, is cut in two.
 LONGEST_ROW = 1_000
-# The most bytes of a text file that the job reads. Of a larger one, the end is
-# unknown, and the AI reads its start alone.
-MOST_BYTES = 5_000_000
+# The most bytes of a text file that the job reads: the largest file, other than a
+# picture or a video, that GitHub lets anyone attach, so that the end of each is
+# known. Of one that is larger all the same, the AI reads its start alone.
+MOST_MEGABYTES = 25
+MOST_BYTES = MOST_MEGABYTES * 1024 * 1024
 # The kinds of images that the engines open, by the bytes that each starts with,
 # and the end of the name of the file that the job gives it; WebP, whose start has
 # its size in between, is in image_suffix. No SVG, which is a document that may

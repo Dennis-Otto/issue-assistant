@@ -9,7 +9,8 @@ number: `issue(number:)`, windows of the comments of an issue,
 `rendering_estimate` packs, those of the texts of the task first and in a request
 of their own. A request that fails is split in halves, a text of the task that
 fails alone and a page of the cursors that its window needs go once more after a
-pause (#598), and a text without a rendering is left out, with a reason that the
+pause (#598), a request that a secondary rate limit refused once in a command after
+a minute, and a text without a rendering is left out, with a reason that the
 notice counts (#585). The limits of a command bound the time, the requests and the
 points that the renderings take. The readers of `reading.py` take them when the
 switch `reading` says `rendered`, and so does what the assistant decides by itself
@@ -27,7 +28,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
-from .errors import GitHubError
+from .errors import RATE_LIMIT_WAIT, GitHubError
 from .values import command
 
 # The weights of the estimate, in bytes of HTML for each mark of the source. Every
@@ -373,13 +374,15 @@ class Text:
 @dataclass(frozen=True)
 class Limits:
     """What the renderings of one command may take; `lowest` is the lowest
-    `remaining` that an earlier read of the same command saw."""
+    `remaining` that an earlier read of the same command saw, and `waits` whether
+    it may still wait for a secondary rate limit, once in a command."""
 
     seconds: float
     requests: int = REQUESTS
     failures: int = FAILURES
     points: int = POINTS
     lowest: int | None = None
+    waits: bool = True
 
     @classmethod
     def of_evaluation(cls, samples: int) -> Limits:
@@ -401,6 +404,7 @@ class Limits:
             max(self.failures - spent.failed, 0),
             max(self.points - spent.points, 0),
             spent.lowest,
+            self.waits and not spent.waited,
         )
 
 
@@ -428,6 +432,8 @@ class Renderings:
     held: int = 0
     # Why the read stopped before its end, if it did: OUT_OF_TIME or OTHER_LIMIT.
     stopped: str | None = None
+    # Whether the read waited for a secondary rate limit of GitHub.
+    waited: bool = False
 
     def of(self, text: Text) -> str | None:
         """The rendering of the text; None when it has none."""
@@ -452,6 +458,7 @@ class Renderings:
             lowest = self.lowest
             self.lowest = other.lowest if lowest is None else min(lowest, other.lowest)
         self.stopped = other.stopped or self.stopped
+        self.waited = self.waited or other.waited
 
     def notice(self) -> None:
         """A notice in the log with counts alone, no text: the renderings, the texts
@@ -736,6 +743,8 @@ class Reading:
         self.start = clock()
         self.result = Renderings(lowest=limits.lowest)
         self.stop: str | None = None
+        # Whether the last request was refused by a rate limit that `call` waits for.
+        self.refused = False
         # Whether RESERVE holds the request back: not one of the texts of the task.
         self.reserved = True
         # The texts that were in a request that failed: a text of the task that
@@ -794,12 +803,48 @@ class Reading:
     def call(
         self, request: dict[str, Any]
     ) -> tuple[dict[str, Any] | None, float | None]:
+        """GitHub's answer to the request, and the seconds it took, as `sent` gives
+        them. A request that a secondary rate limit refused goes once more after the
+        minute that GitHub asks for, once in a command and only while its time holds
+        the wait and the call after it: left out for it, the text of a new issue
+        would mute the issue, and every other text would be missing for the AI. The
+        refused request counts as a failed one."""
+        body, elapsed = self.sent(request)
+        if not self.refused:
+            return body, elapsed
+        self.refused = False
+        self.counted(elapsed, False)
+        self.result.waited = True
+        command(
+            "notice",
+            "GitHub's secondary rate limit refused the renderings; trying once more "
+            f"in {RATE_LIMIT_WAIT} s",
+        )
+        self.wait(RATE_LIMIT_WAIT)
+        return (None, None) if self.stopped() else self.sent(request)
+
+    def may_wait(self, error: GitHubError) -> bool:
+        """Whether the command waits for the rate limit that refused a request: a
+        secondary one, which ends after a minute, for the first time in the command,
+        and with the time for the wait and one more call left."""
+        left = self.limits.seconds - (self.clock() - self.start)
+        return (
+            error.rate_limited()
+            and self.limits.waits
+            and not self.result.waited
+            and left >= RATE_LIMIT_WAIT + CALL_SECONDS
+        )
+
+    def sent(
+        self, request: dict[str, Any]
+    ) -> tuple[dict[str, Any] | None, float | None]:
         """GitHub's answer to the request, sent once by this call, and the seconds it
         took; None for no answer: gh failed or ran out of time, or the answer isn't
-        JSON with `data`. A rate limit, or the end of the time of the command, ends
-        the renderings of the command; the seconds are None for a request that the
-        end of the time kept from going. The one more try of a text of the task is
-        a call of its own, with the time that is left."""
+        JSON with `data`. A rate limit that the command doesn't wait for (may_wait),
+        or the end of the time of the command, ends the renderings of the command;
+        the seconds are None for a request that the end of the time kept from going.
+        The one more try of a text of the task is a call of its own, with the time
+        that is left."""
         left = self.limits.seconds - (self.clock() - self.start)
         if left <= 0:
             self.stop = OUT_OF_TIME
@@ -824,7 +869,8 @@ class Reading:
         if result.returncode or (isinstance(body, dict) and body.get("errors")):
             error = GitHubError.of(["api", "graphql"], result.stdout, result.stderr)
             if rate_limited(error):
-                self.stop = OTHER_LIMIT
+                self.refused = self.may_wait(error)
+                self.stop = None if self.refused else OTHER_LIMIT
                 return None, elapsed
         if not isinstance(body, dict) or not isinstance(body.get("data"), dict):
             return None, elapsed

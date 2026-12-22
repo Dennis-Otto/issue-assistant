@@ -412,7 +412,7 @@ check that does before a release brings them to every repository that uses the
 action."""
 fix = """Run the check again; if it fails at the same step, the log of the check says
 why."""
-docs = "docs/architecture/testing.md#how-the-names-of-the-engines-are-checked"
+docs = "docs/architecture/engine-contracts.md"
 autofix = """A step that fails before the parts needs a look at its log; each part
 says in its own explanation how it is fixed."""
 
@@ -427,7 +427,7 @@ fix = """Run the check again; GitHub's API was most likely down for a moment."""
 commands = [
   "PR=<number> GITHUB_REPOSITORY={repo} python3 scripts/engine_contract.py changes",
 ]
-docs = "docs/architecture/testing.md#how-the-names-of-the-engines-are-checked"
+docs = "docs/architecture/engine-contracts.md"
 autofix = """A failed request to GitHub needs another run, not a change of the
 repository."""
 
