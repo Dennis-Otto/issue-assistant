@@ -436,20 +436,89 @@ OUTCOMES = {
 }
 
 
-def engine_result(path: str) -> dict[str, Any] | None:
-    """The result of the engine's run: the last message of the type result in the
-    execution file of its action, a JSON list of the messages of the run; None
-    without the file or such a message."""
+# Why the engine's vendor refused a run, by the word that the engine gives an answer of
+# its API that is an error, with what a maintainer can do about it. The action of the
+# engine keeps the vendor's own words out of the log, since the output of a run can
+# hold more than they do, and fails with a message about the answer that is missing.
+REFUSALS = {
+    "authentication_failed": "secret",
+    "oauth_org_not_allowed": "secret",
+    "account_on_hold": "account",
+    "verification_required": "account",
+    "billing_error": "credit",
+    "rate_limit": "limit",
+    "model_not_found": "model",
+    "overloaded": "service",
+    "server_error": "service",
+}
+# The same by the status of that answer, for a run whose messages have no such word.
+REFUSED_STATUS = {401: "secret", 402: "credit", 404: "model", 429: "limit"}
+REFUSAL_WARNINGS = {
+    "secret": (
+        "The vendor refused the engine's secret, which is wrong, revoked or expired: "
+        "create it again, and set it in the environment issue-assistant."
+    ),
+    "account": (
+        "The vendor holds the account of the engine's secret back until its owner "
+        "acts: sign in there and follow its notice."
+    ),
+    "credit": (
+        "The account of the engine's secret has no credit left: add some in the "
+        "console of the vendor."
+    ),
+    "limit": (
+        "The account of the engine's secret reached its usage limit or its rate "
+        "limit: wait until it resets, or set a smaller model under [engine] in "
+        "{where}."
+    ),
+    "model": (
+        "The vendor doesn't know the model {model}, or the account may not use it: "
+        "correct model or light_model under [engine] in {where}, or leave it empty "
+        "for the engine's default."
+    ),
+    "service": (
+        "The vendor's service failed or had too many requests of everyone: run the "
+        "failed job again later."
+    ),
+}
+
+
+def engine_messages(path: str) -> list[dict[str, Any]]:
+    """The messages of the engine's run, from the execution file of its action, a
+    JSON list; none without the file or with anything else in it."""
     try:
         messages = json.loads(Path(path).read_text("utf-8")) if path else None
     except (OSError, ValueError):
-        return None
-    results = [
+        return []
+    return [
         message
         for message in (messages if isinstance(messages, list) else [])
-        if isinstance(message, dict) and message.get("type") == "result"
+        if isinstance(message, dict)
     ]
+
+
+def engine_result(messages: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The result of the engine's run: its last message of the type result; None
+    without one."""
+    results = [message for message in messages if message.get("type") == "result"]
     return results[-1] if results else None
+
+
+def refusal_of(messages: list[dict[str, Any]], result: dict[str, Any]) -> str | None:
+    """Why the engine's vendor refused the run, a key of REFUSAL_WARNINGS, by the
+    word of the last answer or by the status in the result; None for a run that
+    answered, or that failed otherwise. Only these fixed words and numbers of the
+    messages count, never their texts."""
+    if result.get("is_error") is not True:
+        return None
+    answers = [message for message in messages if message.get("type") == "assistant"]
+    refusal = REFUSALS.get(str(answers[-1].get("error"))) if answers else None
+    if refusal:
+        return refusal
+    status = number_of(result.get("api_error_status"))
+    if status is not None and status >= 500:
+        return "service"
+    return REFUSED_STATUS.get(int(status or 0))
 
 
 def number_of(value: object) -> float | None:
@@ -500,8 +569,10 @@ def usage_line(result: dict[str, Any], run: Run) -> str:
 
 def report_usage(path: str, run: Run, mode: str | None) -> list[str]:
     """The line of usage_line for the summary of the job, and a warning that names
-    the setting when the run stopped at a limit before it answered."""
-    result = engine_result(path)
+    the setting when the run stopped at a limit before it answered, or why the
+    engine's vendor refused it."""
+    messages = engine_messages(path)
+    result = engine_result(messages)
     if result is None:
         command(
             "notice",
@@ -522,6 +593,10 @@ def report_usage(path: str, run: Run, mode: str | None) -> list[str]:
             "model or effort there."
         ),
     }.get(str(result.get("subtype")))
+    refusal = refusal_of(messages, result)
     if stopped:
         command("warning", stopped)
+    elif refusal:
+        text = REFUSAL_WARNINGS[refusal].format(model=run.model, where=where)
+        command("warning", text)
     return [usage_line(result, run)]

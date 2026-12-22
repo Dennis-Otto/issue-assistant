@@ -101,12 +101,15 @@ IMAGE_FILE = re.compile(r"image-\d\.(?:png|jpg|gif|webp)")
 # Seconds for each download, after which it counts as failed.
 TIMEOUT = 20
 # The hosts that a download may reach: github.com, where every link of an
-# attachment points, and the hosts of GitHub's storage, to which it sends it on.
+# attachment points, and the hosts of GitHub's storage, to which it sends it on: a
+# text file to objects, and an image of a public repository to GitHub's bucket at
+# Amazon, which the Content-Security-Policy of github.com names among its own.
 START_HOST = "github.com"
 STORAGE_HOSTS = (
     "objects.githubusercontent.com",
     "private-user-images.githubusercontent.com",
     "user-images.githubusercontent.com",
+    "github-production-user-asset-6210df.s3.amazonaws.com",
 )
 MOST_REDIRECTS = 3
 
@@ -997,6 +1000,25 @@ def attachments_of(
             if match and LINKED_AS_WRITTEN.fullmatch(match[0]):
                 found.setdefault(match[0], Attachment(match[0], index))
     return list(found.values())
+
+
+def may_have_attachments(github: GitHub, number: int) -> bool:
+    """Whether the job attachments has something to look for: an address of an
+    attached file or image in the text of the issue or of a comment of its reporter,
+    as written, whatever the page shows of it, since `attachments_of` counts none that
+    no text holds. Without one, the event job leaves that job out, and the AI starts
+    without waiting for it. When GitHub fails, the answer is yes, so that no file is
+    lost for it."""
+    links = re.compile(file_link(github.repository) + "|" + IMAGE_LINK.pattern)
+    try:
+        issue, comments = github.issue(number), github.comments(number)
+    except GitHubError:
+        return True
+    reporter = login(issue.get("user"))
+    texts = [issue] + [
+        comment for comment in comments if login(comment.get("user")) == reporter
+    ]
+    return any(links.search(text_of(item)) for item in texts)
 
 
 class Redirects(urllib.request.HTTPRedirectHandler):

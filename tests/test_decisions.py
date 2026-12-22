@@ -892,7 +892,7 @@ def test_the_event_job_reads_the_renderings_of_its_reading(
         GITHUB_EVENT_PATH=str(payload),
         READING=given,
     )
-    assert (code, outputs) == (0, "issue=12\nmode=triage\n")
+    assert (code, outputs) == (0, "issue=12\nmode=triage\nattachments=false\n")
     assert "add area: cards to #12" in github.writes
     assert requests(github) == asked
     assert ("::notice::Renderings of GitHub: 1 read" in capsys.readouterr().out) is (

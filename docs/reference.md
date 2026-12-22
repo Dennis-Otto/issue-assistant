@@ -12,7 +12,7 @@ The action runs the package `issue_assistant` with one command:
 
 | Command | Job | What |
 | --- | --- | --- |
-| `event` | event | handles the event and the slash command of a comment, sets labels and names the AI's next task, within the limits of the AI runs |
+| `event` | event | handles the event and the slash command of a comment, sets labels, names the AI's next task, within the limits of the AI runs, and says whether the issue has attachments |
 | `endpoints` | event | on the runner that `ISSUE_ASSISTANT_AI_RUNNER` names for the AI, checks it and names the hosts of `.github/egress-firewall.yaml` with their ports for Harden-Runner in `analyze-in-reserve`; on the firewall runner, none |
 | `attachments` | attachments | downloads the logs, JSON, YAML and images that the reporter attached, from GitHub's hosts and within the caps, into `.issue-assistant/attachments/` with `index.json`, and outputs their `count` ([decisions 0033](decisions/0033-the-ai-reads-the-text-files-that-a-reporter-attaches.md) and [0034](decisions/0034-an-engine-that-opens-images-sees-the-screenshots-of-the-reporter.md)) |
 | `engine` | analyze | names the engine of `config.toml` and whether its secret exists, and the model, turns, dollars and effort of the task |
