@@ -85,7 +85,11 @@ CLOSING_KEYWORD = re.compile(
 # before the keyword. Any other word in between, such as "and", "which", "this" or
 # the "only" of "Not only fixes #12", belongs to another thought: "The cache didn't
 # refresh and this fixes #12" describes the bug and fixes it.
-DENIAL = re.compile(r"not|never|cannot|partially|partly|\w+n['’]t", re.IGNORECASE)
+DENIAL = re.compile(
+    r"not|never|neither|nor|cannot|partially|partly|\w+n['’]t", re.IGNORECASE
+)
+# A negation of two words, as in "This no longer fixes #12".
+NO_LONGER = ["no", "longer"]
 DENIAL_FILLERS = tuple(
     tuple(filler.split())
     for filler in (
@@ -378,6 +382,8 @@ def governs(words: list[str]) -> bool:
             words = without_fillers(words[:-1])
             if words and words[-1] in ("be", "being"):
                 words = without_fillers(words[:-1])
+    if words[-2:] == NO_LONGER:
+        return True
     return bool(words) and bool(DENIAL.fullmatch(words[-1]))
 
 
@@ -953,10 +959,11 @@ def sweep_duplicate(
             [POSSIBLE_DUPLICATE],
             line=f"#{number}: stays open, exempt ({exempt}).",
         )
-    # A comment of anyone objects, other than a command, and a thumbs down of the reporter or of anyone
-    # who may push to the repository: in the repository of an organization, the
-    # owner is the organization, which never reacts. The thumbs down of an account
-    # that no longer exists has no user and objects to nothing, as in learning.py.
+    # A comment of anyone objects, other than a command, and a thumbs down of the
+    # reporter or of anyone who may push to the repository: in the repository of an
+    # organization, the owner is the organization, which never reacts. The thumbs
+    # down of an account that no longer exists has no user and objects to nothing, as
+    # in learning.py.
     objected = any(
         created(comment) > created(notice)
         and not is_bot(comment.get("user"))

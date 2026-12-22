@@ -64,8 +64,8 @@ duplicate = "Możliwy duplikat"
   Jeśli tak jest, nie musisz nic robić: za {grace_days} zgłoszenie zostanie zamknięte \
   jako duplikat #{number}, żeby rozmowa toczyła się w jednym miejscu. 👍 przy \
   #{number} pokazuje, że problem dotyczy większej liczby osób. Jeśli chodzi o coś \
-  innego, napisz komentarz albo zareaguj na ten komentarz 👎, a zgłoszenie pozostanie \
-  otwarte."""
+  innego, napisz komentarz albo zareaguj na ten komentarz za pomocą 👎, a zgłoszenie \
+  pozostanie otwarte."""
 "duplicate.named" = """\
   @{author}, to zgłoszenie zostało oznaczone przez opiekuna jako duplikat #{number}."""
 related = "Powiązane"
@@ -107,7 +107,7 @@ feedback = "👍 lub 👎 pod tym komentarzem powie opiekunom, czy pomógł."
 "answer.intro" = "@{asker}, oto moja odpowiedź na [twoje pytanie]({question}):"
 "answer.footer" = """\
   <sub>🤖 Automatyczna odpowiedź od {engine} na podstawie kodu, dokumentacji i tego \
-  zgłoszenia. Może być błędna; sprawdź ją, zanim na niej polegasz. {feedback}</sub>"""
+  zgłoszenia. Może być błędna; sprawdź ją, zanim z niej skorzystasz. {feedback}</sub>"""
 "discussion.intro" = """\
   Dzięki za pytanie, @{author}! Jestem asystentem zgłoszeń tego repozytorium i to \
   moja pierwsza odpowiedź. Opiekunowie projektu i społeczność też czytają dyskusję i \
@@ -129,11 +129,11 @@ feedback = "👍 lub 👎 pod tym komentarzem powie opiekunom, czy pomógł."
   pokazywać, edytuj wpis i usuń wcześniejszą wersję z historii edycji."""
 "discussion.footer" = """\
   <sub>🤖 Automatyczna pierwsza odpowiedź od {engine} na podstawie kodu, dokumentacji \
-  oraz wcześniejszych zgłoszeń i dyskusji. Może być błędna; sprawdź ją, zanim na niej \
-  polegasz.{answerable} {feedback}</sub>"""
+  oraz wcześniejszych zgłoszeń i dyskusji. Może być błędna; sprawdź ją, zanim z niej \
+  skorzystasz.{answerable} {feedback}</sub>"""
 "discussion.answerable" = " Jeśli odpowiada na twoje pytanie, możesz oznaczyć ją jako odpowiedź."
 reminder = """\
-  @{author}, przyjazne przypomnienie: to zgłoszenie wciąż czeka na twoją odpowiedź na \
+  @{author}, małe przypomnienie: to zgłoszenie wciąż czeka na twoją odpowiedź na \
   {questions}. Bez odpowiedzi zostanie automatycznie zamknięte {date}. Krótki \
   komentarz pozostawi je otwarte, na przykład jeśli potrzebujesz więcej czasu."""
 "reminder.questions" = "pytania powyżej"
@@ -145,8 +145,13 @@ reminder = """\
   Zamknięte jako duplikat #{number}, jak zapowiedziano {grace_days} temu. Kontynuuj \
   proszę tam; 👍 przy #{number} pokazuje, że problem dotyczy większej liczby osób. \
   Jeśli to pomyłka, napisz komentarz, a opiekunowie otworzą je ponownie."""
-"let-in" = "Dziękuję, @{author}: AI może teraz przeczytać to zgłoszenie, tak jak prosisz, a jej analiza pojawi się wkrótce. O to można poprosić raz na zgłoszenie."
-unread = "Dziękuję, @{author}. Nie udało się odczytać strony GitHuba z tym zgłoszeniem, więc AI trzyma się z daleka, tak jakby zaznaczono pole, które ją wyłącza. Aby ją wpuścić, napisz w komentarzu `/assistant again`."
+"let-in" = """\
+  Dzięki, @{author}: AI może teraz przeczytać to zgłoszenie, zgodnie z twoją prośbą, \
+  a jej analiza pojawi się wkrótce. Można o to poprosić raz w każdym zgłoszeniu."""
+unread = """\
+  Dzięki, @{author}. Nie udało się odczytać strony GitHuba z tym zgłoszeniem, więc AI \
+  się nim nie zajmuje, tak jakby zaznaczono pole, które ją wyklucza. Aby ją dopuścić, \
+  napisz w komentarzu `/assistant again`."""
 reopened = """\
   Dzięki za odpowiedź, @{author}! Zgłoszenie zostało ponownie otwarte; opiekunowie \
   przyjrzą się mu jeszcze raz."""
@@ -181,7 +186,7 @@ released = """\
 locked = """\
   To zgłoszenie było zamknięte przez ponad {lock_days}, więc zostało zablokowane. \
   Jeśli nadal widzisz ten problem lub podobny, otwórz proszę nowe zgłoszenie i dodaj \
-  link do tego."""
+  w nim link do tego."""
 "days.one" = "{count} dzień"
 "days.other" = "{count} dni"
 line = "{file}, wiersz {line}"

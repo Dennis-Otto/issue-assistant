@@ -87,7 +87,7 @@ feedback = "对这条评论点 👍 或 👎，可以让维护者知道它是否
   <sub>🤖 由 {engine} 自动生成的跟进。它可能有误，由维护者做决定。{feedback}</sub>"""
 "answer.intro" = "@{asker}，这是我对[您的问题]({question})的回答："
 "answer.footer" = """\
-  <sub>🤖 由 {engine} 根据代码、文档和本议题自动生成的回答。它可能有误，依赖它之前请先\
+  <sub>🤖 由 {engine} 根据代码、文档和本议题自动生成的回答。它可能有误，采用之前请先\
   核实。{feedback}</sub>"""
 "discussion.intro" = """\
   感谢您的提问，@{author}！我是本仓库的议题助手，先写了一个初步回答。维护者和社区也会\
@@ -105,7 +105,7 @@ feedback = "对这条评论点 👍 或 👎，可以让维护者知道它是否
   址。如果您不想公开，请编辑帖子，并从编辑历史中删除早期版本。"""
 "discussion.footer" = """\
   <sub>🤖 由 {engine} 根据代码、文档以及以往的议题和讨论自动生成的初步回答。它可能有\
-  误，依赖它之前请先核实。{answerable}{feedback}</sub>"""
+  误，采用之前请先核实。{answerable}{feedback}</sub>"""
 "discussion.answerable" = "如果它回答了您的问题，您可以将其标记为答案。"
 reminder = """\
   @{author}，友情提醒：本议题仍在等待您对{questions}的回复。如果没有回复，它将于{date}\

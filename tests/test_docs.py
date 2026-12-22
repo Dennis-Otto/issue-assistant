@@ -1826,6 +1826,45 @@ def test_the_comments_take_the_place_that_the_page_keeps_for_them():
     assert hooks.with_comments("<p>ia-comment</p>") == "<p>ia-comment</p>"
 
 
+def test_the_german_page_explains_the_comments_in_german():
+    """Each heading and explanation of KINDS has its German one, with the same rules,
+    labels and commands, and the anchor of the English heading above it."""
+    assert list(hooks.KINDS_IN_GERMAN) == list(hooks.KINDS)
+    for kind, (title, when) in hooks.KINDS.items():
+        german_title, german = hooks.KINDS_IN_GERMAN[kind]
+        assert german_title != title and german != when, kind
+        for part in (r"\{\w+\}", r"`[^`]+`", "[👍👎]"):
+            assert sorted(set(re.findall(part, german))) == sorted(
+                set(re.findall(part, when))
+            ), (kind, part)
+    page = (ROOT / "docs" / "comments.de.md").read_text("utf-8")
+    markdown = hooks.with_gallery(page, fake_html)
+    assert "Die Kommentare selbst stehen auf der Seite" not in markdown
+    for kind, (title, _) in hooks.KINDS.items():
+        anchor = hooks_slug(title)
+        german = hooks.KINDS_IN_GERMAN[kind][0]
+        assert f'\n<a id="{anchor}"></a>\n\n## {german}\n' in markdown, kind
+    assert '<a id="how-an-analysis-begins"></a>\n\n## Wie eine Analyse beginnt' in (
+        markdown
+    )
+    assert "Das tut sie höchstens zweimal und nie" in markdown
+    # The German tab comes first, and no English word of the page is left.
+    first = markdown.index('    === "Deutsch"')
+    assert first < markdown.index('    === "English"')
+    assert "The comment" not in markdown and "| Kind |" not in markdown
+    assert (
+        "| jede andere Art | Thanks for opening this issue, @alex_demo! | " in markdown
+    )
+    # The English page has no anchors of its own, and its own language first.
+    english = (ROOT / "docs" / "comments.md").read_text("utf-8")
+    shown = hooks.with_gallery(english, fake_html)
+    assert "<a id=" not in shown
+    assert shown.index('    === "English"') < shown.index('    === "Deutsch"')
+    # Any other number of follow-ups.
+    lifecycle = assistant.Lifecycle(max_follow_ups=3)
+    assert hooks.timings(assistant, lifecycle, "de")["follow_ups"] == "3-mal"
+
+
 def test_the_markdown_of_a_comment_becomes_the_html_that_github_shows():
     # With Python-Markdown and the extensions of the website, as MkDocs builds it.
     (analysis,) = [

@@ -63,7 +63,7 @@ On Windows, run the commands in Git Bash; Python's launcher `py` takes the place
 
 | File | When | What you do |
 | --- | --- | --- |
-| `.github/workflows/issue-assistant.yml`, `issue-lifecycle.yml`, `labels.yml`, `findings.yml` | always, with the pin of the release | nothing: the check makes sure that they equal the templates; `findings.yml` takes only the scans of `main` with [`[findings] pull_requests = false`](configuration.md#findings), when another workflow dismisses the findings of pull requests |
+| `.github/workflows/issue-assistant.yml`, `issue-lifecycle.yml`, `labels.yml`, `findings.yml` | always, with the pin of the release | nothing: the check keeps them equal to the templates, with your default branch; `findings.yml` takes only its scans with [`[findings] pull_requests = false`](configuration.md#findings), when another workflow dismisses the findings of pull requests |
 | `.github/workflows/discussion-assistant.yml` | with the pin of the release, when `[discussions] answer_categories` of `config.toml` names a category, as the starter does, or when it is there | nothing: the check makes sure that it equals its template, and wants it while a category is named |
 | `.github/egress-firewall.yaml` | when missing | add any hosts that the engine needs besides those of the template |
 | `.github/issue-assistant/project.md` | when missing | describe the project, as step 2 says |

@@ -46,14 +46,15 @@ sample = "La tarjeta no muestra nada cuando lanzo un dardo, y esto no es normal.
 "thanks.feedback" = "¡Gracias por probarlo y por tus comentarios, @{author}!"
 "thanks.maintenance" = "¡Gracias por el informe, @{author}!"
 intro = """\
-  Soy el asistente de incidencias de este repositorio y le he echado un primer \
-  vistazo. Los mantenedores también leen cada incidencia."""
+  Soy el asistente de incidencias de este repositorio y he echado un primer vistazo a \
+  la tuya. Los mantenedores también leen cada incidencia."""
 summary = "Resumen"
 analysis = "Primer análisis"
 next_steps = "Qué puedes probar"
 missing = "Información necesaria"
 "missing.intro" = """\
-  Para continuar, añade lo siguiente, en un comentario o editando la incidencia:"""
+  Por favor, añade lo siguiente para poder continuar, en un comentario o editando la \
+  incidencia:"""
 "missing.outro" = """\
   Sin respuesta, llegará un recordatorio después de {remind_days} y la incidencia se \
   cerrará después de {close_days}. Si se cierra, una respuesta la vuelve a abrir."""
@@ -67,7 +68,7 @@ duplicate = "Posible duplicado"
 "duplicate.named" = """\
   @{author}, un mantenedor marcó esta incidencia como duplicado de #{number}."""
 related = "Relacionado"
-discussion = "discusión"
+discussion = "debate"
 "belongs_in" = """\
   Puede que esto corresponda a {repository} y no a este repositorio; si es así, un \
   mantenedor puede transferir la incidencia allí."""
@@ -76,22 +77,22 @@ links = "Dónde mirar: {count} enlaces"
 maintainers = "Para los mantenedores, en español"
 "sensitive.secret" = """\
   > [!WARNING]\n> Esta incidencia parece mostrar un secreto, como un token, una clave \
-  o una contraseña. Quítalo editando la publicación, borra la versión anterior de su \
-  historial de ediciones y cambia el secreto, porque otras personas pueden haberlo \
-  visto."""
+  o una contraseña. Por favor, quítalo editando la publicación, borra la versión \
+  anterior de su historial de ediciones y cambia el secreto, porque otras personas \
+  pueden haberlo visto."""
 "sensitive.personal" = """\
   > [!NOTE]\n> Esta incidencia parece mostrar datos personales, como una dirección de \
   correo electrónico, una dirección IP pública o la dirección de un servidor privado. \
   Si prefieres no mostrarlos, edita la publicación y borra la versión anterior de su \
   historial de ediciones."""
 security = """\
-  > [!CAUTION]\n> Esto podría describir una vulnerabilidad de seguridad. Infórmala de \
-  forma privada, como se describe en la [política de seguridad]({policy}), y quita \
-  aquí los detalles."""
+  > [!CAUTION]\n> Esto podría describir una vulnerabilidad de seguridad. Por favor, \
+  notifícala de forma privada, como se describe en la [política de \
+  seguridad]({policy}), y quita los detalles de aquí."""
 footer = """\
-  <sub>🤖 Primer análisis automático de {engine}, basado en el código, la documentación \
-  e incidencias anteriores. Puede equivocarse; los mantenedores deciden.{labels} \
-  {feedback}</sub>"""
+  <sub>🤖 Primer análisis automático de {engine}, basado en el código, la \
+  documentación e incidencias anteriores. Puede contener errores; los mantenedores \
+  deciden.{labels} {feedback}</sub>"""
 labels = " Etiquetas: {labels}."
 about = "[Cómo funciona el asistente]({notice})"
 credit = "[asistente de incidencias]({project})"
@@ -101,44 +102,45 @@ feedback = "Un 👍 o un 👎 en este comentario indica a los mantenedores si ha
   además mantiene abierta la incidencia."""
 "follow-up.thanks" = "¡Gracias por tu respuesta, @{author}!"
 "follow-up.missing" = "Todavía falta"
-"follow-up.missing.intro" = "Añade también:"
+"follow-up.missing.intro" = "Añade también, por favor:"
 "follow-up.footer" = """\
-  <sub>🤖 Seguimiento automático de {engine}. Puede equivocarse; los mantenedores \
-  deciden. {feedback}</sub>"""
+  <sub>🤖 Seguimiento automático de {engine}. Puede contener errores; los \
+  mantenedores deciden. {feedback}</sub>"""
 "answer.intro" = "@{asker}, esta es mi respuesta a [tu pregunta]({question}):"
 "answer.footer" = """\
   <sub>🤖 Respuesta automática de {engine}, basada en el código, la documentación y \
-  esta incidencia. Puede equivocarse; compruébala antes de fiarte de ella. \
+  esta incidencia. Puede contener errores; compruébala antes de fiarte de ella. \
   {feedback}</sub>"""
 "discussion.intro" = """\
   ¡Gracias por tu pregunta, @{author}! Soy el asistente de incidencias de este \
   repositorio y he escrito una primera respuesta. Los mantenedores y la comunidad \
   también la leen y pueden completarla."""
 "discussion.bug" = """\
-  Parece un error. Para informar de él, [abre una incidencia]({form}), para que los \
-  mantenedores puedan seguirlo."""
+  Parece un error. Para informar de él, [abre una incidencia]({form}); así los \
+  mantenedores podrán hacerle seguimiento."""
 "discussion.feature" = """\
   Parece una petición de una función nueva. Para proponerla, [abre una \
-  incidencia]({form}), para que los mantenedores puedan seguirla."""
+  incidencia]({form}); así los mantenedores podrán hacerle seguimiento."""
 "discussion.missing.intro" = """\
-  Para responder con más precisión, añade lo siguiente en un comentario:"""
+  Por favor, añade lo siguiente en un comentario, para que pueda responder con más \
+  precisión:"""
 "discussion.sensitive.secret" = """\
-  > [!WARNING]\n> Esta discusión parece mostrar un secreto, como un token, una clave o \
-  una contraseña. Quítalo editando la publicación, borra la versión anterior de su \
-  historial de ediciones y cambia el secreto, porque otras personas pueden haberlo \
-  visto."""
+  > [!WARNING]\n> Este debate parece mostrar un secreto, como un token, una clave o \
+  una contraseña. Por favor, quítalo editando la publicación, borra la versión \
+  anterior de su historial de ediciones y cambia el secreto, porque otras personas \
+  pueden haberlo visto."""
 "discussion.sensitive.personal" = """\
-  > [!NOTE]\n> Esta discusión parece mostrar datos personales, como una dirección de \
+  > [!NOTE]\n> Este debate parece mostrar datos personales, como una dirección de \
   correo electrónico, una dirección IP pública o la dirección de un servidor privado. \
   Si prefieres no mostrarlos, edita la publicación y borra la versión anterior de su \
   historial de ediciones."""
 "discussion.footer" = """\
   <sub>🤖 Primera respuesta automática de {engine}, basada en el código, la \
-  documentación e incidencias y discusiones anteriores. Puede equivocarse; compruébala \
-  antes de fiarte de ella.{answerable} {feedback}</sub>"""
+  documentación e incidencias y debates anteriores. Puede contener errores; \
+  compruébala antes de fiarte de ella.{answerable} {feedback}</sub>"""
 "discussion.answerable" = " Si responde a tu pregunta, puedes marcarla como respuesta."
 reminder = """\
-  @{author}, un recordatorio amable: esta incidencia sigue esperando tu respuesta a \
+  @{author}, un pequeño recordatorio: esta incidencia sigue esperando tu respuesta a \
   {questions}. Sin respuesta, se cerrará automáticamente el {date}. Basta un \
   comentario breve para que siga abierta, por ejemplo si necesitas más tiempo."""
 "reminder.questions" = "las preguntas de arriba"
@@ -147,11 +149,17 @@ reminder = """\
   {close_days}. @{author}, en cuanto respondas aquí, se volverá a abrir \
   automáticamente. ¡Gracias por el informe!"""
 "closed-duplicate" = """\
-  Cerrada como duplicado de #{number}, como se anunció hace {grace_days}. Sigue allí; \
-  un 👍 en #{number} muestra que hay más personas afectadas. Si ha sido un error, \
-  escribe un comentario y los mantenedores la volverán a abrir."""
-"let-in" = "Gracias, @{author}: la IA ya puede leer este issue, como pediste, y su análisis llegará a continuación. Puedes pedirlo una vez por issue."
-unread = "Gracias, @{author}. No se pudo leer la página de GitHub de este issue, así que la IA se mantiene al margen, como si hubieras marcado la casilla que la deja fuera. Para dejarla entrar, comenta `/assistant again`."
+  Cerrada como duplicado de #{number}, como se anunció hace {grace_days}. Por favor, \
+  continúa la conversación allí; un 👍 en #{number} muestra que hay más personas \
+  afectadas. Si ha sido un error, escribe un comentario y los mantenedores la \
+  volverán a abrir."""
+"let-in" = """\
+  Gracias, @{author}: la IA ya puede leer esta incidencia, como pediste, y su \
+  análisis llegará a continuación. Puedes pedirlo una vez por incidencia."""
+unread = """\
+  Gracias, @{author}. No se pudo leer la página de GitHub de esta incidencia, así que \
+  la IA se mantiene al margen, como si hubieras marcado la casilla que la deja fuera. \
+  Para dejarla entrar, comenta `/assistant again`."""
 reopened = """\
   ¡Gracias por tu respuesta, @{author}! He vuelto a abrir la incidencia; los \
   mantenedores la revisarán de nuevo."""

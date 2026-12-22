@@ -48,8 +48,8 @@ sample = "La carte reste vide quand je lance une fléchette, et ce n'est pas nor
 "thanks.feedback" = "Merci d'avoir testé et pour votre retour, @{author}\u00A0!"
 "thanks.maintenance" = "Merci pour votre signalement, @{author}\u00A0!"
 intro = """\
-  Je suis l'assistant de tickets de ce dépôt et j'y ai jeté un premier coup d'œil. Les \
-  mainteneurs lisent aussi chaque ticket."""
+  Je suis l'assistant de tickets de ce dépôt et j'ai jeté un premier coup d'œil au \
+  vôtre. Les mainteneurs lisent aussi chaque ticket."""
 summary = "Résumé"
 analysis = "Première analyse"
 next_steps = "À essayer"
@@ -94,8 +94,8 @@ security = """\
   détails ici."""
 footer = """\
   <sub>🤖 Première analyse automatique par {engine}, fondée sur le code, la \
-  documentation et les tickets précédents. Elle peut se tromper\u00A0; les mainteneurs \
-  décident.{labels} {feedback}</sub>"""
+  documentation et les tickets précédents. Elle peut contenir des erreurs\u00A0; les \
+  mainteneurs décident.{labels} {feedback}</sub>"""
 labels = " Étiquettes\u00A0: {labels}."
 about = "[Comment fonctionne l'assistant]({notice})"
 credit = "[assistant de tickets]({project})"
@@ -104,15 +104,15 @@ feedback = "Un 👍 ou un 👎 sur ce commentaire indique aux mainteneurs s'il a
   Un 👍 ou un 👎 sur ce commentaire indique aux mainteneurs s'il a été utile\u00A0; un 👎 \
   garde aussi le ticket ouvert."""
 "follow-up.thanks" = "Merci pour votre réponse, @{author}\u00A0!"
-"follow-up.missing" = "Encore nécessaire"
+"follow-up.missing" = "Il manque encore"
 "follow-up.missing.intro" = "Merci d'ajouter aussi\u00A0:"
 "follow-up.footer" = """\
-  <sub>🤖 Suivi automatique par {engine}. Il peut se tromper\u00A0; les mainteneurs \
-  décident. {feedback}</sub>"""
+  <sub>🤖 Suivi automatique par {engine}. Il peut contenir des erreurs\u00A0; les \
+  mainteneurs décident. {feedback}</sub>"""
 "answer.intro" = "@{asker}, voici ma réponse à [votre question]({question})\u00A0:"
 "answer.footer" = """\
-  <sub>🤖 Réponse automatique par {engine}, fondée sur le code, la documentation et ce \
-  ticket. Elle peut se tromper\u00A0; vérifiez-la avant de vous y fier. \
+  <sub>🤖 Réponse automatique par {engine}, fondée sur le code, la documentation et \
+  ce ticket. Elle peut contenir des erreurs\u00A0; vérifiez-la avant de vous y fier. \
   {feedback}</sub>"""
 "discussion.intro" = """\
   Merci pour votre question, @{author}\u00A0! Je suis l'assistant de tickets de ce \
@@ -139,8 +139,8 @@ feedback = "Un 👍 ou un 👎 sur ce commentaire indique aux mainteneurs s'il a
   son historique des modifications."""
 "discussion.footer" = """\
   <sub>🤖 Première réponse automatique par {engine}, fondée sur le code, la \
-  documentation et les tickets et discussions précédents. Elle peut se tromper\u00A0; \
-  vérifiez-la avant de vous y fier.{answerable} {feedback}</sub>"""
+  documentation et les tickets et discussions précédents. Elle peut contenir des \
+  erreurs\u00A0; vérifiez-la avant de vous y fier.{answerable} {feedback}</sub>"""
 "discussion.answerable" = " Si elle répond à votre question, vous pouvez la marquer comme réponse."
 reminder = """\
   @{author}, un petit rappel\u00A0: ce ticket attend toujours votre réponse à \
@@ -157,8 +157,13 @@ reminder = """\
   poursuivre là-bas\u00A0; un 👍 sur #{number} montre que d'autres personnes sont \
   concernées. S'il s'agit d'une erreur, écrivez un commentaire et les mainteneurs le \
   rouvriront."""
-"let-in" = "Merci, @{author} : l'IA peut maintenant lire cette issue, comme vous l'avez demandé, et son analyse va suivre. Vous pouvez le demander une fois par issue."
-unread = "Merci, @{author}. La page GitHub de cette issue n'a pas pu être lue : l'IA reste donc à l'écart, comme si vous aviez coché la case qui la tient à l'écart. Pour la laisser lire, commentez `/assistant again`."
+"let-in" = """\
+  Merci, @{author}\u00A0: l'IA peut maintenant lire ce ticket, comme vous l'avez \
+  demandé, et son analyse va suivre. Vous pouvez le demander une fois par ticket."""
+unread = """\
+  Merci, @{author}. La page GitHub de ce ticket n'a pas pu être lue\u00A0: l'IA reste \
+  donc à l'écart, comme si vous aviez coché la case qui l'exclut. Pour la laisser \
+  lire ce ticket, commentez `/assistant again`."""
 reopened = """\
   Merci pour votre réponse, @{author}\u00A0! J'ai rouvert le ticket\u00A0; les \
   mainteneurs vont y jeter un nouveau coup d'œil."""
@@ -167,24 +172,24 @@ fixed = """\
   avec la prochaine version\u00A0; ce ticket sera alors fermé, avec un lien vers \
   celle-ci."""
 released = """\
-  🎉 Publié dans [{tag}]({url}){fixes}. @{author}, merci de mettre à jour vers cette \
-  version. Si le problème persiste, écrivez un commentaire ici dans un délai de \
-  {reopen_days} et le ticket sera rouvert, ou ouvrez un nouveau ticket."""
+  🎉 Publié dans [{tag}]({url}){fixes}. @{author}, merci de passer à cette version. \
+  Si le problème persiste, écrivez un commentaire ici dans un délai de {reopen_days} \
+  et le ticket sera rouvert, ou ouvrez un nouveau ticket."""
 "released.muted" = """\
-  🎉 Publié dans [{tag}]({url}){fixes}. @{author}, merci de mettre à jour vers cette \
-  version. Si le problème persiste, écrivez un commentaire ici pour les mainteneurs, \
-  ou ouvrez un nouveau ticket."""
+  🎉 Publié dans [{tag}]({url}){fixes}. @{author}, merci de passer à cette version. \
+  Si le problème persiste, écrivez un commentaire ici pour les mainteneurs, ou ouvrez \
+  un nouveau ticket."""
 "released.fixes" = " avec la correction de {pulls}"
 "fixed.enhancement" = """\
   Implémenté par #{pull}, qui est maintenant sur `{branch}`. Ce sera livré avec la \
   prochaine version\u00A0; ce ticket sera alors fermé, avec un lien vers celle-ci."""
 "released.enhancement" = """\
-  🎉 Publié dans [{tag}]({url}){fixes}. @{author}, mettez à jour vers cette version \
-  pour en profiter. S'il manque quelque chose, écrivez un commentaire ici dans un \
-  délai de {reopen_days} et le ticket sera rouvert, ou ouvrez un nouveau ticket."""
+  🎉 Publié dans [{tag}]({url}){fixes}. @{author}, passez à cette version pour en \
+  profiter. S'il manque quelque chose, écrivez un commentaire ici dans un délai de \
+  {reopen_days} et le ticket sera rouvert, ou ouvrez un nouveau ticket."""
 "released.muted.enhancement" = """\
-  🎉 Publié dans [{tag}]({url}){fixes}. @{author}, mettez à jour vers cette version \
-  pour en profiter. S'il manque quelque chose, écrivez un commentaire ici pour les \
+  🎉 Publié dans [{tag}]({url}){fixes}. @{author}, passez à cette version pour en \
+  profiter. S'il manque quelque chose, écrivez un commentaire ici pour les \
   mainteneurs, ou ouvrez un nouveau ticket."""
 "released.fixes.enhancement" = " avec {pulls}"
 "reopened-release" = """\

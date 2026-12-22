@@ -46,14 +46,15 @@ sample = "O cartão não mostra nada quando eu lanço um dardo, e isso não é n
 "thanks.feedback" = "Obrigado por testar e pelo feedback, @{author}!"
 "thanks.maintenance" = "Obrigado pelo relato, @{author}!"
 intro = """\
-  Sou o assistente de issues deste repositório e dei uma primeira olhada. Os \
+  Sou o assistente de issues deste repositório e dei uma primeira olhada na sua. Os \
   mantenedores também leem cada issue."""
 summary = "Resumo"
 analysis = "Primeira análise"
 next_steps = "Vale a pena tentar"
 missing = "Informações necessárias"
 "missing.intro" = """\
-  Para continuar, adicione o seguinte, em um comentário ou editando a issue:"""
+  Por favor, adicione o seguinte para continuar, em um comentário ou editando a \
+  issue:"""
 "missing.outro" = """\
   Sem resposta, um lembrete chega após {remind_days} e a issue é fechada após \
   {close_days}. Se ela for fechada, uma resposta a reabre."""
@@ -76,16 +77,16 @@ links = "Onde olhar: {count} links"
 maintainers = "Para os mantenedores, em português"
 "sensitive.secret" = """\
   > [!WARNING]\n> Esta issue parece mostrar um segredo, como um token, uma chave ou \
-  uma senha. Remova-o editando a publicação, apague a versão anterior do histórico de \
-  edições e troque o segredo, porque outras pessoas podem tê-lo visto."""
+  uma senha. Por favor, remova-o editando a publicação, apague a versão anterior do \
+  histórico de edições e troque o segredo, porque outras pessoas podem tê-lo visto."""
 "sensitive.personal" = """\
   > [!NOTE]\n> Esta issue parece mostrar dados pessoais, como um endereço de e-mail, \
   um endereço IP público ou o endereço de um servidor privado. Se preferir não \
   mostrá-los, edite a publicação e apague a versão anterior do histórico de edições."""
 security = """\
-  > [!CAUTION]\n> Isto pode descrever uma vulnerabilidade de segurança. Relate-a de \
-  forma privada, como descrito na [política de segurança]({policy}), e remova os \
-  detalhes daqui."""
+  > [!CAUTION]\n> Isto pode descrever uma vulnerabilidade de segurança. Por favor, \
+  relate-a de forma privada, como descrito na [política de segurança]({policy}), e \
+  remova os detalhes daqui."""
 footer = """\
   <sub>🤖 Primeira análise automática por {engine}, com base no código, na documentação \
   e em issues anteriores. Ela pode estar errada; os mantenedores decidem.{labels} \
@@ -99,7 +100,7 @@ feedback = "Um 👍 ou um 👎 neste comentário diz aos mantenedores se ele aju
   a issue aberta."""
 "follow-up.thanks" = "Obrigado pela resposta, @{author}!"
 "follow-up.missing" = "Ainda falta"
-"follow-up.missing.intro" = "Adicione também:"
+"follow-up.missing.intro" = "Adicione também, por favor:"
 "follow-up.footer" = """\
   <sub>🤖 Acompanhamento automático por {engine}. Ele pode estar errado; os \
   mantenedores decidem. {feedback}</sub>"""
@@ -112,17 +113,19 @@ feedback = "Um 👍 ou um 👎 neste comentário diz aos mantenedores se ele aju
   escrevi uma primeira resposta. Os mantenedores e a comunidade também a leem e podem \
   completá-la."""
 "discussion.bug" = """\
-  Isso parece um bug. Para relatá-lo, [abra uma issue]({form}), para que os \
-  mantenedores possam acompanhá-lo."""
+  Isso parece um bug. Para relatá-lo, [abra uma issue]({form}); assim os mantenedores \
+  podem acompanhá-lo."""
 "discussion.feature" = """\
-  Isso parece um pedido de um novo recurso. Para propô-lo, [abra uma issue]({form}), \
-  para que os mantenedores possam acompanhá-lo."""
+  Isso parece um pedido de um novo recurso. Para propô-lo, [abra uma issue]({form}); \
+  assim os mantenedores podem acompanhá-lo."""
 "discussion.missing.intro" = """\
-  Para responder com mais precisão, adicione o seguinte em um comentário:"""
+  Por favor, adicione o seguinte em um comentário, para que eu possa responder com \
+  mais precisão:"""
 "discussion.sensitive.secret" = """\
   > [!WARNING]\n> Esta discussão parece mostrar um segredo, como um token, uma chave \
-  ou uma senha. Remova-o editando a publicação, apague a versão anterior do histórico \
-  de edições e troque o segredo, porque outras pessoas podem tê-lo visto."""
+  ou uma senha. Por favor, remova-o editando a publicação, apague a versão anterior \
+  do histórico de edições e troque o segredo, porque outras pessoas podem tê-lo \
+  visto."""
 "discussion.sensitive.personal" = """\
   > [!NOTE]\n> Esta discussão parece mostrar dados pessoais, como um endereço de \
   e-mail, um endereço IP público ou o endereço de um servidor privado. Se preferir não \
@@ -175,7 +178,7 @@ released = """\
   nova issue."""
 "released.fixes.enhancement" = " com {pulls}"
 "reopened-release" = """\
-  Obrigado por avisar, @{author}, e desculpe que ainda não esteja resolvido. Reabri a \
+  Obrigado por avisar, @{author}; lamento que ainda não esteja resolvido. Reabri a \
   issue; os mantenedores vão dar outra olhada."""
 locked = """\
   Esta issue está fechada há mais de {lock_days}, então eu a bloqueei. Se você ainda \

@@ -73,6 +73,14 @@ from .settings import (
 from .values import did_you_mean
 
 HARDENED_RUNNER = re.compile(r"ubuntu-[0-9]{2}\.[0-9]{2}")
+# The branch that the filters of the templates name, the default branch of most
+# repositories: install writes the name of that of the repository in its place.
+MAIN = "main"
+# Such a filter in the text of a template.
+BRANCH_FILTER = re.compile(rf"(?m)^(?P<key> +branches: )\[{MAIN}\]$")
+# A name of a branch that a filter takes as it is: GitHub reads a + or a ! as part of
+# a pattern.
+PLAIN_BRANCH = re.compile(r"[\w./-]+", re.ASCII)
 # The firewall allows the hosts of its policy and GitHub's own, whatever the port;
 # Harden-Runner allows a host with its port: HTTPS, and HTTP, over which the
 # archives of Ubuntu give the packages that the action of an engine installs. It
@@ -523,6 +531,72 @@ def template_text(name: str, config: Config) -> str:
     return text
 
 
+def on_branch(text: str, branch: str) -> str:
+    """The text of a template with the default branch of the repository in its
+    filters: byte for byte the template for main, else the name in quotes, since one
+    such as 1.0 is no text in YAML."""
+    if branch == MAIN:
+        return text
+    return BRANCH_FILTER.sub(lambda line: f'{line["key"]}["{branch}"]', text)
+
+
+def filter_branch(root: Path) -> str:
+    """The branch that install writes into the filters of the templates: the default
+    branch of the repository in `root`, or main where nobody names it, or where a
+    filter would read its name as a pattern."""
+    branch = default_branch_name(root)
+    return branch if PLAIN_BRANCH.fullmatch(branch) else MAIN
+
+
+def branch_filters(workflow: object) -> list[dict[str, Any]]:
+    """The events of a workflow, as `normalized` gives it, that a filter limits to one
+    branch."""
+    events = workflow.get("on") if isinstance(workflow, dict) else None
+    return [
+        event
+        for event in (events.values() if isinstance(events, dict) else ())
+        if isinstance(event, dict)
+        and isinstance(names := event.get("branches"), list)
+        and len(names) == 1
+    ]
+
+
+def with_main(workflow: Any, branch: str) -> Any:
+    """A workflow of the repository, as `normalized` gives it, with main in its
+    filters, as the templates have it, in place of the default branch `branch`, which
+    install writes there; of any branch where nobody names the default one."""
+    for event in branch_filters(workflow):
+        if not branch or event["branches"] == [branch]:
+            event["branches"] = [MAIN]
+    return workflow
+
+
+def waits_for_main(path: Path) -> bool:
+    """Whether a filter of the workflow at `path` names main."""
+    workflow = normalized(readable_yaml(path), [], "") if path.is_file() else None
+    return any(event["branches"] == [MAIN] for event in branch_filters(workflow))
+
+
+def branch_missed(root: Path) -> str:
+    """Why workflows of the set-up never start on the default branch of the
+    repository in `root`, for a warning of `check`: install wrote main into their
+    filters before it knew the name, or before it wrote any other; empty where each
+    names it."""
+    branch = default_branch_name(root)
+    if branch == MAIN or not PLAIN_BRANCH.fullmatch(branch):
+        return ""
+    names = [
+        name for name in TEMPLATE_WORKFLOWS if waits_for_main(root / WORKFLOWS / name)
+    ]
+    if not names:
+        return ""
+    return (
+        f"{' and '.join(names)} in {WORKFLOWS} wait for a push to {MAIN}, and the "
+        f"default branch is {branch}, so a change of their files there starts nothing: "
+        f"run `git remote set-head origin --auto`, then {reinstall()}"
+    )
+
+
 def expected_workflow(name: str, config: Config) -> Any:
     """The workflow `name` as check expects it with these settings, without the
     refs of its actions: the YAML of template_text."""
@@ -545,6 +619,8 @@ def check_workflows(config: Config) -> list[str]:
         expected = expected_workflow(name, config)
         actual = normalized(load_yaml(path, where), problems, where)
         if actual != expected:
+            if with_main(actual, default_branch_name(config.root)) == expected:
+                continue  # Its filters name the default branch, as install writes it.
             key = chosen_variant(name, config)
             form = f" for {key} of config.toml" if key else ""
             problems.append(
@@ -569,7 +645,11 @@ def check_workflows(config: Config) -> list[str]:
 def default_branch_name(root: Path) -> str:
     """The name of the default branch of the repository in `root`: from the event of
     the run in GitHub Actions, or from the remote origin of the checkout; empty when
-    neither names it, such as in a clone whose origin/HEAD git doesn't know."""
+    neither names it, such as in a clone whose origin/HEAD git doesn't know.
+
+    git keeps the origin/HEAD of the clone when GitHub renames the default branch,
+    mostly from master to main: beside a branch main, another name counts as unknown.
+    """
     path = os.environ.get("GITHUB_EVENT_PATH")
     try:
         event = json.loads(Path(path).read_text("utf-8")) if path else {}
@@ -579,17 +659,30 @@ def default_branch_name(root: Path) -> str:
     branch = repository.get("default_branch") if isinstance(repository, dict) else None
     if isinstance(branch, str) and branch:
         return branch
+    head = git_says(
+        root, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"
+    )
+    named = (head or "").removeprefix("origin/")
+    renamed = named != MAIN and git_says(
+        root, "rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{MAIN}"
+    )
+    return "" if renamed else named
+
+
+def git_says(folder: Path, *args: str) -> str | None:
+    """What git prints for `args` in `folder`; None when git fails or is missing."""
     try:
-        origin = subprocess.run(
-            ["git", "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"],
-            cwd=root,
+        result = subprocess.run(
+            ["git", "-C", str(folder), *args],
             capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
             check=False,
         )
-    except OSError:
-        return ""
-    named = origin.stdout.decode("utf-8", "replace").strip()
-    return named.removeprefix("origin/") if origin.returncode == 0 else ""
+    except FileNotFoundError:
+        return None
+    return result.stdout.strip() if result.returncode == 0 else None
 
 
 def dismisses_in_pull_requests(workflow: object) -> bool:
@@ -617,17 +710,20 @@ def dismisses_in_pull_requests(workflow: object) -> bool:
 
 def findings_variant_problems(config: Config) -> list[str]:
     """What keeps [findings] pull_requests = false from working: a default branch
-    that isn't main, which the variant of findings.yml names, and a repository
-    whose other workflows leave the accepted alerts of its pull requests alone."""
+    that isn't main while findings.yml names main, and a repository whose other
+    workflows leave the accepted alerts of its pull requests alone."""
     if config.findings_pull_requests:
         return []
     key = f"{SETTINGS / 'config.toml'}: [findings] pull_requests = false"
     problems = []
     branch = default_branch_name(config.root)
-    if branch and branch != "main":
+    if branch not in ("", MAIN) and waits_for_main(
+        config.root / WORKFLOWS / "findings.yml"
+    ):
         problems.append(
-            f"{key} runs Findings after the scans of main alone, and the default "
-            f"branch is {branch}; take the key out"
+            f"{key} runs Findings after the scans of the default branch alone, which "
+            f"is {branch}, and findings.yml names {MAIN}; {reinstall()}, or take the "
+            "key out"
         )
     others = sorted(
         path

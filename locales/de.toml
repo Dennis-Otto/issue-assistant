@@ -45,8 +45,8 @@ sample = "Die Karte zeigt nichts an, wenn ich einen Dart werfe und das ist komis
 "thanks.feedback" = "Danke fürs Testen und für dein Feedback, @{author}!"
 "thanks.maintenance" = "Danke für deine Meldung, @{author}!"
 intro = """\
-  Ich bin der Issue-Assistent dieses Repositorys und habe mir das zuerst angesehen. \
-  Die Maintainer lesen jedes Issue ebenfalls."""
+  Ich bin der Issue-Assistent dieses Repositorys und habe einen ersten Blick auf dein \
+  Issue geworfen. Auch die Maintainer lesen jedes Issue."""
 summary = "Zusammenfassung"
 analysis = "Erste Analyse"
 next_steps = "Das kannst du ausprobieren"
@@ -119,8 +119,8 @@ feedback = """\
   Das klingt nach einem Fehler. Um ihn zu melden, [eröffne bitte ein Issue]({form}), \
   damit die Maintainer ihn verfolgen können."""
 "discussion.feature" = """\
-  Das klingt nach dem Wunsch nach einer neuen Funktion. Um sie vorzuschlagen, [eröffne \
-  bitte ein Issue]({form}), damit die Maintainer sie verfolgen können."""
+  Das klingt nach einem Vorschlag für eine neue Funktion. Um ihn einzureichen, \
+  [eröffne bitte ein Issue]({form}), damit die Maintainer ihn verfolgen können."""
 "discussion.missing.intro" = """\
   Damit ich genauer antworten kann, ergänze bitte Folgendes in einem Kommentar:"""
 "discussion.sensitive.secret" = """\
