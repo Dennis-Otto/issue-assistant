@@ -43,7 +43,7 @@ from .constants import (
 )
 from .context import write_context
 from .digests import report
-from .engines import ENGINES
+from .engines import DEFAULT_ENGINE, ENGINES
 from .errors import AssistantError, GitHubError, SettingsError, SweepIncomplete
 from .evaluation import LOCAL_ENGINES, evaluate, evaluated_config, local_engine
 from .events import (
@@ -315,6 +315,12 @@ SCRIPT_OPTIONS: dict[str, dict[str, dict[str, Any]]] = {
     "install": {
         "--ref": {"help": "commit hash of the release; by default the checkout's"},
         "--version": {"help": "release tag, such as v1.0.0; by default the checkout's"},
+        "--engine": {
+            "choices": tuple(ENGINES),
+            "default": "",
+            "help": "the AI of a new set-up, whose settings, hosts and secret install "
+            f"writes and asks for; by default {DEFAULT_ENGINE}",
+        },
         "--setup": {
             "action": "store_true",
             "help": "also create the environment issue-assistant on GitHub and set the "
@@ -448,7 +454,8 @@ def main(argv: list[str] | None = None) -> int:
 
 def install_command(root: Path, arguments: argparse.Namespace) -> int:
     ref, version = release_of(TOOL, arguments.ref, arguments.version)
-    for line in install(root, ref, version, repository_to_name(root)):
+    name = repository_to_name(root)
+    for line in install(root, ref, version, name, arguments.engine):
         print(line)
     if arguments.setup:
         if shutil.which("gh") is None:

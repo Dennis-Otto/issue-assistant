@@ -2,7 +2,7 @@
 
 The decisions that shape this project, each with its reasons, so that a later change can see why things are as they are. A decision that changes an earlier one gets a new record, and the earlier one says which record replaces it.
 
-Copy [the template](0000-template.md) to the next free number and describe the decision in the pull request that makes it.
+Copy [the template](0000-template.md) to a file named after the number of the pull request that makes the decision, or of the issue that it fixes, such as `0585-…`, as [CONTRIBUTING.md](https://github.com/Dennis-Otto/issue-assistant/blob/main/CONTRIBUTING.md#records-of-decisions) describes; the release writes its row below.
 
 | Record | Decision | Status |
 | --- | --- | --- |

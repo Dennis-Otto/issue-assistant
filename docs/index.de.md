@@ -30,6 +30,10 @@ hide:
   <img src="images/hero-light.webp" alt="Animation: das Leben eines Issues in einem Demo-Projekt. Eine Person meldet ein Issue mit dem Fehlerformular; der Job event setzt die Labels area: dashboard und needs-triage; der Issue-Assistent postet eine erste Analyse mit der wahrscheinlichen Ursache im Code und den noch fehlenden Angaben und setzt connectivity und needs-info; die meldende Person antwortet, und needs-info verschwindet; ein gemergter Pull Request markiert das Issue mit fixed-in-next-release; das Release v1.4.0 schließt es mit einem Link zum Release">
 </picture>
 
+**Was er nie tut:** Code ändern, den Code eines Pull Requests ausführen, auf Spam antworten, jemand anderen als die meldende Person erwähnen oder ein Issue wortlos schließen. Der Maintainer liest jedes Issue und hat das letzte Wort.
+
+**Was er kostet:** Die Action ist kostenlos. Eine erste Analyse kostete mit Claude Opus 5.5 [0,20 $ zu den Preisen der API](faq.md#what-does-it-cost); ein Claude-Abo deckt sie in seinen Limits ab, und Gemini ist in den Tageslimits seiner kostenlosen Stufe gratis.
+
 <a id="what-it-does"></a>
 
 ## Was er tut
@@ -86,9 +90,9 @@ hide:
 
 </div>
 
-Der Maintainer liest jedes Issue und hat das letzte Wort.
+**Im Einsatz bei** [HomeDarts for Autodarts](https://github.com/Dennis-Otto/homedarts-for-autodarts), [Player Switch for Autodarts](https://github.com/Dennis-Otto/player-switch-for-autodarts), [Paperless Unified Search](https://github.com/Dennis-Otto/paperless-unified-search), [Paperless Sync](https://github.com/Dennis-Otto/paperless-sync), [Repo Pager](https://github.com/Dennis-Otto/repo-pager), [Promptline](https://github.com/Dennis-Otto/promptline), dem [Repository-Blueprint](https://github.com/Dennis-Otto/repo-blueprint), der Website [dennis-otto.github.io](https://github.com/Dennis-Otto/dennis-otto.github.io) und dem Issue-Assistenten selbst.
 
-**Im Einsatz bei** [HomeDarts for Autodarts](https://github.com/Dennis-Otto/homedarts-for-autodarts), [Player Switch for Autodarts](https://github.com/Dennis-Otto/player-switch-for-autodarts), [Paperless Unified Search](https://github.com/Dennis-Otto/paperless-unified-search), [Paperless Sync](https://github.com/Dennis-Otto/paperless-sync), [Repo Pager](https://github.com/Dennis-Otto/repo-pager), [Promptline](https://github.com/Dennis-Otto/promptline), dem [Repository-Blueprint](https://github.com/Dennis-Otto/repo-blueprint), der Website [dennis-otto.github.io](https://github.com/Dennis-Otto/dennis-otto.github.io) und dem Issue-Assistenten selbst. **Live ansehen:** erste Analysen [eines Fehlers](https://github.com/Dennis-Otto/homedarts-for-autodarts/issues/521#issuecomment-6547309975), bis in den Code verfolgt, [eines Funktionswunsches](https://github.com/Dennis-Otto/paperless-sync/issues/84#issuecomment-6125470710) und [einer im Chinesisch des Meldenden](https://github.com/Dennis-Otto/paperless-sync/issues/345#issuecomment-6582461804), mit Zusammenfassung für den Maintainer, gepostet 2 min 32 s, 2 min 39 s und 3 min 7 s nach dem Öffnen des Issues.
+**Live ansehen:** erste Analysen [eines Fehlers](https://github.com/Dennis-Otto/homedarts-for-autodarts/issues/521#issuecomment-6547309975), bis in den Code verfolgt, [eines Funktionswunsches](https://github.com/Dennis-Otto/paperless-sync/issues/84#issuecomment-6125470710) und [einer im Chinesisch des Meldenden](https://github.com/Dennis-Otto/paperless-sync/issues/345#issuecomment-6582461804), mit Zusammenfassung für den Maintainer, gepostet 2 min 32 s, 2 min 39 s und 3 min 7 s nach dem Öffnen des Issues.
 
 <a id="careful-by-design"></a>
 

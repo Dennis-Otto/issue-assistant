@@ -13,10 +13,10 @@ Was ein Repository für den Issue-Assistenten braucht, wie du ihn dort einrichte
 ## Voraussetzungen
 
 - **Ein Repository auf GitHub.com mit eingeschalteten Issues,** öffentlich oder privat. Issue-Formulare sind freiwillig; hat das Repository welche, wählen ihre Antworten Labels.
-- **Von GitHub gehostete Runner.** Die Jobs ohne KI laufen auf `ubuntu-24.04`, die KI auf `ubuntu-24.04-firewall` mit GitHubs [nativer Egress-Firewall](https://github.com/github-early-access/actions-native-egress-firewall). Dieser Runner ist eine **technische Vorschau**: nur für Linux, und laut GitHub etwa 15 bis 20 % langsamer. Dort erreicht die KI nur die Hosts aus `.github/egress-firewall.yaml`, außer die Repository-Variable `ISSUE_ASSISTANT_AI_RUNNER` nennt einen Runner von GitHub mit Ubuntu in fester Version, etwa `ubuntu-24.04`, wo Harden-Runner die anderen Hosts sperrt: [Was, wenn der Firewall-Runner wegfällt?](faq.md#what-if-the-firewall-runner-is-gone)
-- **Eine Engine und ihr Secret** in der Umgebung `issue-assistant`: für Claude, die Standard-Engine, das Token eines Claude-Abos aus `claude setup-token` als `CLAUDE_CODE_OAUTH_TOKEN` oder einen API-Schlüssel als `ANTHROPIC_API_KEY`; für Codex, Gemini oder Copilot das Secret, das [Engines](engines.md) nennt. Gemini ist im Rahmen der Tageslimits seiner kostenlosen API-Stufe gratis. Ohne Secret pausiert alles mit KI: die erste Analyse, die Nachfragen und die Entscheidung, ob ein Kommentar auf die meldende Person wartet oder sagt, dass ein Fix nicht half. Alles ohne KI läuft weiter, und jeder Lauf vermerkt die fehlenden Zugangsdaten.
+- **Von GitHub gehostete Runner.** Die KI läuft auf `ubuntu-24.04-firewall`, dessen [native Egress-Firewall](https://github.com/github-early-access/actions-native-egress-firewall) sie nur die Hosts aus `.github/egress-firewall.yaml` erreichen lässt; die anderen Jobs laufen auf `ubuntu-24.04`. Der Firewall-Runner ist eine **technische Vorschau**, nur für Linux und laut GitHub etwa 15 bis 20 % langsamer. Sollte er wegfallen, [nennt die Repository-Variable](faq.md#what-if-the-firewall-runner-is-gone) `ISSUE_ASSISTANT_AI_RUNNER` einen anderen.
+- **Eine Engine und ihr Secret.** Für Claude, die Standard-Engine: das Token eines Claude-Abos aus `claude setup-token` oder ein API-Schlüssel. Für Codex, Gemini oder Copilot: das Secret, das [Engines](engines.md) nennt. Gemini ist im Rahmen der Tageslimits seiner kostenlosen API-Stufe gratis. Ohne Secret pausiert alles mit KI, während die Labels der Formulare, die Erinnerungen und das Schließen mit dem Release weiterlaufen.
 - **Dependabot oder Renovate,** deren Pull Requests jedes neue Release bringen: [Updates einschalten](#turn-on-updates).
-- **Für die Einrichtung:** Python 3.12 oder neuer mit PyYAML (`pip install pyyaml`) oder `yq`, git und die GitHub CLI auf deinem Rechner, und das Recht, Umgebungen und Secrets zu verwalten.
+- **Für die Einrichtung:** Python 3.12 oder neuer mit PyYAML (`pip install pyyaml`) oder `yq`, git und die GitHub CLI, angemeldet mit `gh auth login`, auf deinem Rechner, und das Recht, Umgebungen und Secrets zu verwalten.
 
 <a id="set-up-a-repository"></a>
 
@@ -40,9 +40,15 @@ Eine Einrichtung hat drei Teile: was `install` schreibt, was du bearbeitest und 
       PYTHONPATH="$dir" python3 -P -m issue_assistant install --setup
     ```
 
-    `install` pinnt die Workflows auf Commit und Tag des Checkouts und schreibt die fehlenden Einstellungen und Vorlagen. `--setup` legt die Umgebung `issue-assistant` an, die nur der Standard-Branch nutzen darf, und fragt nach dem Secret der Engine: für Claude das Token eines Claude-Abos aus `claude setup-token`, `CLAUDE_CODE_OAUTH_TOKEN`, oder einen API-Schlüssel, `ANTHROPIC_API_KEY`. Für eine andere Engine setze zuerst ihren `name` in `config.toml`, wie [Die Engine wechseln](engines.md#change-the-engine) zeigt. Jeder Schritt prüft erst, ein zweiter Lauf ändert nur die Workflows.
+    `install` pinnt die Workflows auf Commit und Tag des Checkouts und schreibt die Einstellungen und Vorlagen, die dem Repository fehlen. Jeder Schritt prüft erst, ein zweiter Lauf ändert nur die Workflows.
 
-2. **Beschreibe das Projekt** in `.github/issue-assistant/project.md`: was es tut, wo Code, Dokumentation, Fehlerbehebung und Changelog liegen, welche Versionen und Logs ein Fehlerbericht braucht, und wie Meldende angesprochen werden, wenn anders als in den [Katalogen der Sprachen](features/languages.md), etwa mit *Sie*. Die KI liest die Datei vor jeder Aufgabe. Passe dann die Vorlagen an Projekt, Labels und Issue-Formulare an, bis die Prüfung besteht:
+    `--setup` legt die Umgebung `issue-assistant` an, die nur der Standard-Branch nutzen darf, und fragt nach dem Secret der Engine. Für Claude ist das `CLAUDE_CODE_OAUTH_TOKEN`, das Token eines Abos aus `claude setup-token`; ein API-Schlüssel kommt stattdessen in `ANTHROPIC_API_KEY` derselben Umgebung.
+
+    **Für eine andere KI** hänge `--engine gemini`, `--engine codex` oder `--engine copilot` an. Die Einstellungen, die Hosts der Firewall-Richtlinie, das Secret und der Hinweis an Meldende sind dann von Anfang an die dieser Engine; [Die Engine wechseln](engines.md#change-the-engine) zeigt es für später.
+
+2. **Beschreibe das Projekt** in `.github/issue-assistant/project.md`, das die KI vor jeder Aufgabe liest: was es tut, wo Code, Dokumentation, Fehlerbehebung und Changelog liegen und welche Versionen und Logs ein Fehlerbericht braucht. Sag dort auch, wie Meldende angesprochen werden, wenn anders als in den [Katalogen der Sprachen](features/languages.md), etwa mit *Sie*.
+
+    Passe dann die Vorlagen an das Projekt, seine Labels und seine Issue-Formulare an, bis die Prüfung besteht:
 
     ```sh
     PYTHONPATH="$dir" python3 -P -m issue_assistant check
@@ -69,6 +75,9 @@ Unter Windows führst du die Befehle in Git Bash aus; Pythons Starter `py` tritt
 
 ### Was install schreibt
 
+<details markdown="1">
+<summary>Jede Datei, wann `install` sie schreibt und was du mit ihr tust</summary>
+
 | Datei | Wann | Was du tust |
 | --- | --- | --- |
 | `.github/workflows/issue-assistant.yml`, `issue-lifecycle.yml`, `labels.yml`, `findings.yml` | immer, mit dem Pin des Releases | nichts: die Prüfung stellt sicher, dass sie den Vorlagen gleichen; `findings.yml` nimmt nur die Scans von `main` mit [`[findings] pull_requests = false`](configuration.md#findings), wenn ein anderer Workflow die Befunde von Pull Requests verwirft |
@@ -83,6 +92,8 @@ Unter Windows führst du die Befehle in Git Bash aus; Pythons Starter `py` tritt
 | `SUPPORT.md` oder die Dateien von `[transparency]` | wenn sie die Engine nicht nennen; in einem vorhandenen Hinweis die Tage von `[lifecycle]` in jeder Zeile, die noch wie die der Vorlage lautet | der Abschnitt *What happens with your issue*, den die Fußzeile jeder Analyse und Nachfrage verlinkt, sagt Meldenden, welche KI ihr Issue liest, auf Deutsch für eine Datei wie `SUPPORT.de.md` |
 | `.github/actionlint.yaml` | wenn sie existiert | nichts: sie ignoriert die `queue` von `issue-assistant.yml`, die actionlint 1.7.12 noch nicht kennt |
 | `.gitignore` | wenn der Eintrag fehlt | nichts: `/.issue-assistant/` hält den Kontext der KI aus Commits heraus |
+
+</details>
 
 Die Auswahl zeigt GitHub unter *New issue*. Sie schaltet leere Issues ab, damit jedes Issue mit einem Formular beginnt, und ihre Links bringen den Rest an seinen Ort: die erste Kategorie von `answer_categories`, sofern genannt, private Meldungen von Sicherheitslücken und die erste Datei von `[transparency]`. Besitzer und Namen in den Links nimmt `install` aus `GH_REPO`, `GITHUB_REPOSITORY` oder dem Remote `origin`; ohne sie schreibt es `OWNER/NAME`, und die Prüfung bittet dich, das zu ersetzen, was ein neuer Lauf von `install` tut, sobald das Remote das Repository nennt.
 

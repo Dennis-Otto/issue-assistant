@@ -817,6 +817,39 @@ def test_the_readme_says_what_why_and_how_before_the_animation():
         assert needed in steps
 
 
+@pytest.mark.parametrize(
+    ("page", "never", "costs", "engine"),
+    [
+        ("README.md", "What it never does", "What it costs", "For another AI"),
+        ("docs/index.md", "What it never does", "What it costs", "For another AI"),
+        ("README.de.md", "Was er nie tut", "Was er kostet", "Für eine andere KI"),
+        ("docs/index.de.md", "Was er nie tut", "Was er kostet", "Für eine andere KI"),
+    ],
+)
+def test_a_first_page_says_what_it_never_does_and_costs_before_the_set_up(
+    page: str, never: str, costs: str, engine: str
+):
+    """What a maintainer who never heard of it asks before running a command, and how
+    to start with the AI that they already pay for, or with a free one."""
+    text = (ROOT / page).read_text("utf-8")
+    if page.startswith("docs/"):
+        # The home page includes the steps of the set-up.
+        twin = "getting-started.de.md" if ".de." in page else "getting-started.md"
+        text = re.sub(
+            r'^--8<-- "docs/.*$',
+            lambda _: page_part(twin, "quick-start"),
+            text,
+            flags=re.MULTILINE,
+        )
+    commands = text.index("install --setup\n")
+    assert text.index(f"**{never}:**") < text.index(f"**{costs}:**") < commands
+    (line,) = [line for line in text.splitlines() if engine in line]
+    for key in assistant.ENGINES:
+        assert (f"`--engine {key}`" in line or f"`{key}`" in line) == (
+            key != assistant.DEFAULT_ENGINE
+        ), key
+
+
 def test_the_readme_the_set_up_and_the_home_page_lead_to_the_listing():
     address = listing()
     readme = (ROOT / "README.md").read_text("utf-8")
@@ -1167,6 +1200,17 @@ def test_no_page_of_the_website_is_too_tall_for_a_phone():
     # The page that was once 50,000 pixels tall would fail.
     assert phone_height("Text of a line.\n\n" * 700) > PHONE_PAGE
     assert phone_height("<details>" + "Text.\n" * 700 + "</details>") == 0
+
+
+def test_no_page_nests_a_list_that_the_website_shows_flat():
+    """MkDocs nests a list from four columns on, while markdownlint and GitHub take two:
+    below two, the website shows the points of a part beside the part, and a block of
+    code or a table falls out of its point. So the pages nest none."""
+    for path in (ROOT / "docs").rglob("*.md"):
+        text = re.sub(r"\A---\n.*?\n---\n", "", path.read_text("utf-8"), flags=re.S)
+        text = re.sub(r"^```.*?^```$", "", text, flags=re.M | re.S)
+        nested = re.findall(r"^ {2,3}(?:[-*+] |\d+\. |```|\|).*$", text, re.MULTILINE)
+        assert not nested, (path.name, nested[0])
 
 
 def menu() -> dict[str, str]:
@@ -1855,6 +1899,11 @@ def test_the_examples_link_no_repository_and_name_no_account_of_the_demo():
     ]
     html = hooks.comment_html(elsewhere.texts["en"], hooks.markdown_html)
     assert f'<span class="ia-link">{hooks.FIRMWARE}#31</span>' in html
+
+
+def test_every_command_is_in_the_reference():
+    rows = re.findall(r"^\| `([a-z-]+)` \|", section("reference.md", "Commands"), re.M)
+    assert sorted(rows) == sorted(assistant.SCRIPT_COMMANDS)
 
 
 def test_every_input_and_output_of_the_action_is_in_the_reference():

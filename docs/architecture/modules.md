@@ -10,7 +10,7 @@ The code is the package `issue_assistant/`, of the standard library alone ([deci
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/diagrams/the-layers-of-the-package.dark.svg">
-  <img src="../images/diagrams/the-layers-of-the-package.svg" alt="The layers of the package: The package issue_assistant from the command line at the top to the ground: the command line in cli.py imports what runs the engine, evaluates and sets up a repository; those import the events, commands and sweeps; those the context, the comments, the application of an answer and the digest; those what reads an issue and an answer; those the settings, the languages, the engines and the client of GitHub; and those the ground of paths, constants, patterns, values and errors. A module imports only from below, and from those before it in its own layer.">
+  <img src="../images/diagrams/the-layers-of-the-package.svg" alt="The layers of the package: The package issue_assistant from the command line at the top to the ground: the command line in cli.py imports what runs the engine, evaluates and sets up a repository; those import the events, commands and sweeps; those the context, the comments, the application of an answer and the digest; those what reads an issue and an answer; those what GitHub shows of a text; those the settings, the languages, the engines and the client of GitHub; and those the ground of paths, constants, patterns, values and errors. A module imports only from below, and from those before it in its own layer.">
 </picture>
 
 | Module | What it holds |

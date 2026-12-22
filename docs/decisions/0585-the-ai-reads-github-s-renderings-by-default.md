@@ -1,6 +1,6 @@
 # The AI reads GitHub's renderings by default
 
-- Status: accepted
+- Status: accepted, amended on 2026-12-06 for what the assistant decides by itself
 - Date: 2026-11-29
 
 ## Context
@@ -21,7 +21,7 @@ Option 3. `READINGS` in `reading.py` puts `rendered` first, and `reading_of` tak
 
 - **Evaluate** reads as the repository that it measures: the first choice of its input `reading`, and its default, is `repository`, which leaves `READING` empty. Only that choice publishes numbers, and the line "Measured on … with …, reading rendered" names the reading; the page reads the line of a report with and without it, so the numbers of 2026-11-09 stay until their repository is measured again. A paired run still reads A on `cleaned` and D on `rendered`, and refuses any other choice.
 - **The workflow *Reading dry run* goes.** A run by hand of a repository's own workflow with `dry_run` reads one issue as production does. No workflow passes `reading`.
-- **The cleaning stays** for `cleaned`, for the discussion assistant, which reads no rendering yet, and for what the event job, the commands and the sweeps decide by themselves: `issue_language`, `form_labels`, `denies_closing` and the box of the opt-out.
+- **The cleaning stays** for `cleaned` and for the discussion assistant, which reads no rendering yet. What the event job, the commands and the sweeps decide by themselves, `issue_language`, `form_labels`, `denies_closing` and the box of the opt-out, kept it at first and has read the renderings too since 2026-12-06 ([#642](https://github.com/Dennis-Otto/issue-assistant/pull/642), [#648](https://github.com/Dennis-Otto/issue-assistant/pull/648)): a text without one decides nothing, and for the box it counts as ticked.
 
 Not one repository first: the release is the switch, and a second release is the way back for all. No fallback to the cleaned source on `rendered`, also not for the texts of the task.
 
