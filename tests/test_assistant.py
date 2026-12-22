@@ -7820,6 +7820,17 @@ def test_the_fence_that_closes_fenced_code(row, closes):
     assert assistant.fenced(["a"]) == [False]
 
 
+# Timed: mutmut's trampolines slow it down in its copy (#553).
+@pytest.mark.mutation_unsafe
+def test_a_long_run_of_backticks_reads_the_rest_of_its_row_once(record_property):
+    parts = [("`", 65_534), "a`"]
+
+    def fences(row):
+        assert assistant.fenced([row]) == [False]
+
+    holds_the_growth_of(fences, parts, "a run of backticks", record_property)
+
+
 @pytest.mark.parametrize(
     ("mark", "blanks", "fit"),
     [

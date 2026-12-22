@@ -216,6 +216,18 @@ def test_a_file_that_is_no_toml_stops_every_command(
         assert reason in out and "Traceback" not in out
 
 
+def test_the_settings_are_read_after_the_mark_of_the_byte_order(root):
+    """Notepad and other editors of Windows may save a file of UTF-8 with that mark."""
+    before = assistant.load_config(root, REPOSITORY)
+    project = ".github/issue-assistant/project.md"
+    for name in (CONFIG, LABELS, project):
+        path = root / name
+        path.write_bytes(b"\xef\xbb\xbf" + path.read_bytes())
+    assert assistant.load_config(root, REPOSITORY) == before
+    (root / CONFIG).write_text('[engine]\nname = "gemini"\n', "utf-8-sig")
+    assert assistant.configured_engine(root) == "gemini"
+
+
 def test_a_project_md_that_is_no_utf_8_stops_every_command(
     monkeypatch, tmp_path, root, capsys
 ):
@@ -451,6 +463,15 @@ def test_check_names_the_file_of_a_host_that_is_no_host_name(root):
     ]
 
 
+def test_a_host_in_capitals_is_to_be_written_in_small_letters(config):
+    """The host of an address is compared in small letters, so one in capitals would
+    allow no link: check says how to write it, not that it is no host name."""
+    capitals = dataclasses.replace(config, hosts=frozenset({"Docs.Example.com"}))
+    assert assistant.check_config(capitals) == [
+        f"{CONFIG}: write the host Docs.Example.com in small letters"
+    ]
+
+
 def test_a_project_s_own_file_that_is_no_toml_stops_every_command(root):
     (root / PROJECT_CONFIG).write_bytes(b"[links\n")
     with pytest.raises(assistant.SettingsError, match="config.project.toml is no"):
@@ -559,6 +580,31 @@ def test_install_keeps_what_the_repository_has(tmp_path):
     fresh.mkdir()
     assistant.install(fresh, REF, "v1.0.0")
     assert (fresh / ".gitignore").read_text("utf-8") == "/.issue-assistant/\n"
+
+
+def test_install_keeps_the_bytes_of_a_gitignore_that_is_no_utf_8(tmp_path):
+    """A comment in Latin-1 in .gitignore stays byte for byte."""
+    ignore = tmp_path / ".gitignore"
+    ignore.write_bytes(b"# F\xfcr alle\n/build/\n")
+    assistant.install(tmp_path, REF, "v1.0.0")
+    assert ignore.read_bytes() == b"# F\xfcr alle\n/build/\n/.issue-assistant/\n"
+    config = assistant.load_config(tmp_path, REPOSITORY, lenient=True)
+    assert not [
+        problem
+        for problem in assistant.check_workflows(config)
+        if ".gitignore" in problem
+    ]
+
+
+def test_a_support_md_that_is_no_utf_8_is_kept_and_named(config, root):
+    """A notice in UTF-8 would not fit a file in Latin-1: install leaves it as it is,
+    and check says why it reads no notice there."""
+    support = root / "SUPPORT.md"
+    support.write_bytes(b"# Hilfe f\xfcr alle\n")
+    assert assistant.add_notices(root) == ["kept SUPPORT.md, which is no UTF-8 text"]
+    assert support.read_bytes() == b"# Hilfe f\xfcr alle\n"
+    (named,) = assistant.check_config(config)
+    assert named.startswith("SUPPORT.md is no UTF-8 text: 'utf-8' codec can't decode")
 
 
 def test_install_needs_a_commit_hash(tmp_path):
@@ -1923,14 +1969,59 @@ def test_a_form_that_is_no_yaml_is_named_with_the_other_problems(config, root):
     assert "can't decode byte 0xfc" in problems[1]
 
 
-def test_a_workflow_that_is_no_yaml_stops_the_check_with_one_error(
+def test_a_workflow_that_is_no_yaml_is_named_with_the_other_problems(
     monkeypatch, tmp_path, root, capsys
 ):
     (root / ".github/workflows/issue-assistant.yml").write_text("on: [push\n", "utf-8")
+    (root / assistant.FIREWALL).write_text("allow: [a\n", "utf-8")
+    (root / ".gitignore").unlink()
     code, _, _ = run_main(monkeypatch, tmp_path, root, None, "check")
     out = capsys.readouterr().out
     assert code == 1 and "Traceback" not in out
     assert "::error::.github/workflows/issue-assistant.yml is no valid YAML: " in out
+    assert f"::error::{assistant.FIREWALL} is no valid YAML: " in out
+    assert "::error::.gitignore: add /.issue-assistant/\n" in out
+
+
+SHAPE_OF_BODY = "body must be a list of fields, each with its type and its attributes"
+SHAPE_OF_OPTIONS = "the options of the field 'Area' must be a list of texts"
+
+
+@pytest.mark.parametrize(
+    ("form", "problem"),
+    [
+        (
+            "labels: 5\n",
+            "labels must be a list of names, or one text of them separated by commas",
+        ),
+        ("body: hello\n", SHAPE_OF_BODY),
+        ("body:\n  - hello\n", SHAPE_OF_BODY),
+        ("body:\n  - type: input\n    attributes: [a]\n", SHAPE_OF_BODY),
+        (
+            "body:\n  - type: dropdown\n    attributes: {label: Area, options: Cards}\n",
+            SHAPE_OF_OPTIONS,
+        ),
+        (
+            "body:\n  - type: dropdown\n"
+            "    attributes: {label: Area, options: [{label: Cards}]}\n",
+            SHAPE_OF_OPTIONS,
+        ),
+        (
+            "body:\n  - type: checkboxes\n"
+            "    attributes: {label: Automated analysis, options: x}\n",
+            "the field 'Automated analysis' of [forms] opt_out_field must be "
+            "checkboxes with one box",
+        ),
+        # Nothing to say of a form without labels, or of a field without attributes.
+        ("name: Form\nlabels:\nbody:\n  - type: input\n", None),
+    ],
+)
+def test_a_form_of_another_shape_is_named_not_a_traceback(config, root, form, problem):
+    (root / ".github/ISSUE_TEMPLATE/other.yml").write_text(form, "utf-8")
+    expected = [f".github/ISSUE_TEMPLATE/other.yml: {problem}"] if problem else []
+    assert assistant.check_forms(config) == expected
+    # The command line reads the words of the box from every form it can read.
+    assert assistant.opt_out_options(config) == ()
 
 
 def test_a_multiple_choice_area_fits(config, root):
@@ -2580,7 +2671,13 @@ def test_the_install_command_writes_into_the_workspace(monkeypatch, tmp_path, ca
 
 
 @pytest.mark.parametrize(
-    "tool", [".github/renovate.json5", ".renovaterc", ".github/dependabot.yml"]
+    "tool",
+    [
+        ".github/renovate.json5",
+        "renovate.jsonc",
+        ".renovaterc",
+        ".github/dependabot.yml",
+    ],
 )
 def test_install_leaves_the_updates_out_where_a_tool_moves_the_pins(
     monkeypatch, tmp_path, capsys, tool

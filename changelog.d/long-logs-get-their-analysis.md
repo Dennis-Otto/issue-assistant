@@ -1,0 +1,7 @@
+### Bug fixes
+
+- **An issue with a long log gets its analysis:** a log of more than about 25 kB in a code fence with a language, such as `text`, `log` or `python`, counted as too large to read. The assistant then muted the issue, asked its reporter for `/assistant again`, and left the text out of every other run as well. Only code that GitHub really renders to more than 1 MB is left out now.
+- **An answer that quotes a line separator isn't lost:** with Copilot as the engine, an answer that quoted U+2028, U+2029 or U+0085 from an issue ended the run with "no answer".
+- **`check` names what is wrong with a form, a workflow or a file instead of ending with a traceback:** an issue form whose body, labels or options have another shape, a `.gitignore` or a `SUPPORT.md` that isn't UTF-8, and `[engine] name` as a list. A workflow or a firewall policy that is no YAML no longer hides the other problems, a host of `[links] hosts` in capitals is to be written in small letters, and `renovate.jsonc` and its kind count as a configuration of Renovate.
+- **Settings saved with a byte order mark are read,** as some editors on Windows save `config.toml` and `labels.toml`, and `install` keeps every byte of a `.gitignore` that isn't UTF-8.
+- **An issue closed by a pull request of another repository** no longer names a pull request of this one with the same number to the AI, and an answer of GitHub that breaks off within a character is tried again instead of ending the run.

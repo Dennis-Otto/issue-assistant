@@ -114,13 +114,17 @@ RENOVATE_FILES = tuple(
     PurePosixPath(name)
     for name in (
         "renovate.json",
+        "renovate.jsonc",
         "renovate.json5",
         ".github/renovate.json",
+        ".github/renovate.jsonc",
         ".github/renovate.json5",
         ".gitlab/renovate.json",
+        ".gitlab/renovate.jsonc",
         ".gitlab/renovate.json5",
         ".renovaterc",
         ".renovaterc.json",
+        ".renovaterc.jsonc",
         ".renovaterc.json5",
     )
 )

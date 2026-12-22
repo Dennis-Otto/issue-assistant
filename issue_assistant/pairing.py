@@ -138,6 +138,10 @@ FEWEST_GRADED = 149
 # The margins, in points, for which the report sizes step 2.
 MARGINS = (0.05, 0.10)
 
+# The largest whole number that a file may hold, which every reader of JSON keeps
+# exact; a count of a run stays far below it.
+MOST_WHOLE = 2**53 - 1
+
 ISO_DAY = re.compile(r"\d{4}-\d{2}-\d{2}", re.ASCII)
 
 
@@ -286,6 +290,8 @@ def not_paired(where: str, problem: str) -> AssistantError:
 def whole(value: object, where: str) -> int:
     if type(value) is not int or value < 0:
         raise not_paired(where, "is no whole number of 0 or more")
+    if value > MOST_WHOLE:
+        raise not_paired(where, f"is larger than {MOST_WHOLE}")
     return value
 
 
@@ -1034,8 +1040,11 @@ def resting_lines(
 
 
 def figure(value: float | None) -> str:
-    """A number as short as it is exact, or a dash for none."""
-    return "–" if value is None else f"{value:g}"
+    """A number as short as it is exact, a sum of seconds to the thousandth, or a dash
+    for none."""
+    if value is None:
+        return "–"
+    return str(value) if isinstance(value, int) else f"{round(value, 3):.15g}"
 
 
 def own_text(sample: PairedSample) -> str:
