@@ -236,7 +236,7 @@ def test_a_line_of_the_engine_s_text_is_short_clean_and_one_line(text, limit):
     """For the log, the job summary and the rationales on the timeline."""
     line = assistant.plain(text, CONFIG, limit)
     assert len(line) <= limit
-    assert not assistant.CONTROL.search(line) and line == line.strip()
+    assert not assistant.cleaning.CONTROL.search(line) and line == line.strip()
     # Alone, as a rationale, and within a line, as in the log and the job summary.
     assert problems(line, set(), CONFIG) == [], line
     assert problems(f"- Reason: {line}", set(), CONFIG) == [], line
@@ -2364,7 +2364,7 @@ def test_no_address_makes_a_download_raise_anything_but_its_error(url):
         return opened
 
     with (
-        mock.patch.object(assistant.attachments, "opener", opener),
+        mock.patch.object(assistant.downloads, "opener", opener),
         pytest.raises(assistant.AttachmentError),
     ):
         assistant.download("https://github.com/" + url, "")

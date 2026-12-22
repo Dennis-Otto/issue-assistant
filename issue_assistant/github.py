@@ -304,6 +304,9 @@ class GitHub:
         return self._remembered(f"issues/{number}/comments?per_page=100")
 
     def events(self, number: int) -> list[dict[str, Any]]:
+        if self.from_fixture("issue", number):
+            # The issue of a fixture has no history, and GitHub none to ask for.
+            return []
         return self._remembered(f"issues/{number}/events?per_page=100")
 
     def reactions(self, comment_id: int) -> list[dict[str, Any]]:

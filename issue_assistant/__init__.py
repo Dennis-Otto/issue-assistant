@@ -51,6 +51,7 @@ from .comments import *
 from .applying import *
 from .learning import *
 from .digests import *
+from .downloads import *
 from .attachments import *
 from .context import *
 from .commands import *

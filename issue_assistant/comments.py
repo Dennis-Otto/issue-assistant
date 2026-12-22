@@ -201,8 +201,10 @@ def render_analysis(
                 + "\n\n"
                 + say(language, "duplicate.close", number=number, **periods)
             )
-        parts.append(f"### {say(language, 'summary')}\n\n{clean(answer['summary'])}")
-        parts.append(f"### {say(language, 'analysis')}\n\n{clean(answer['analysis'])}")
+        # No heading without a text below it, should the AI leave one empty.
+        for key in ("summary", "analysis"):
+            if body := clean(answer[key]):
+                parts.append(f"### {say(language, key)}\n\n{body}")
         if findings.belongs_in:
             parts.append(
                 say(language, "belongs_in", repository=code_span(findings.belongs_in))
@@ -259,7 +261,8 @@ def render_follow_up(
     ]
     if answer["sensitive_data"] != "none":
         parts.append(say(language, f"sensitive.{answer['sensitive_data']}"))
-    parts.append(sanitize(answer["reply"], config, numbers))
+    if reply := sanitize(answer["reply"], config, numbers):
+        parts.append(reply)
     if asks:
         parts.append(
             f"### {say(language, 'follow-up.missing')}\n\n"

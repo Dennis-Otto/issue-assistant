@@ -853,7 +853,7 @@ TAKE_ATTACHMENTS = "Take the attachments of the issue"
 ATTACHMENTS_ARTIFACT = "issue-assistant-attachments-${{ needs.event.outputs.issue }}"
 # GitHub's hosts for attachments, which the job attachments alone reaches: just those to
 # which the action follows a download, as the block stops one that it lacks.
-ATTACHMENT_HOSTS = [f"{host}:443" for host in assistant.attachments.STORAGE_HOSTS]
+ATTACHMENT_HOSTS = [f"{host}:443" for host in assistant.downloads.STORAGE_HOSTS]
 # The steps of analyze that run an engine, by their ids.
 ENGINE_STEPS = ("claude", "codex", "gemini", "copilot")
 

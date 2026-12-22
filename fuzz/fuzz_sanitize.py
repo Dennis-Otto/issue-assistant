@@ -57,7 +57,7 @@ def test_one_input(data: bytes) -> None:
     line = assistant.plain(text, SETTINGS, limit)
     found = problems(line, set(), SETTINGS)
     found += problems(f"- Reason: {line}", set(), SETTINGS)
-    if len(line) > limit or assistant.CONTROL.search(line):
+    if len(line) > limit or assistant.cleaning.CONTROL.search(line):
         found.append(f"a line longer than {limit} or with a control character")
     if found:
         raise AssertionError(f"{found} in {line!r} from {text!r}")

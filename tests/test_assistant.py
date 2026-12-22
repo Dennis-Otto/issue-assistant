@@ -6201,6 +6201,67 @@ def test_a_duplicate_needs_another_open_issue(config, argument, reason):
     assert not github.posted(12)
 
 
+@pytest.mark.parametrize(
+    "argument",
+    [
+        "#7",
+        "of GH-7, the same crash",
+        "7",
+        f"{REPOSITORY}#7",
+        f"{WEB}/issues/7",
+        f"of {WEB.upper().replace('HTTPS', 'https')}/issues/7#issuecomment-99",
+        f"{WEB}/issues/7\nThe same crash.",
+    ],
+)
+def test_a_maintainer_names_the_original_as_github_writes_it(config, argument):
+    github = FakeGitHub(config, make_issue(7), make_issue())
+    plan, reactions = command_event(config, github, f"/assistant duplicate {argument}")
+    assert plan.notes[0].startswith("Marked as a duplicate of #7;")
+    assert reactions == ["eyes"]
+
+
+@pytest.mark.parametrize(
+    "argument",
+    [
+        "https://github.com/other/project/issues/7",
+        "other/project#7",
+        f"{WEB}/pull/7",
+        f"{WEB}/issues/7x",
+        f"http://example.com/{REPOSITORY}/issues/7",
+        "#12345678901",
+    ],
+)
+def test_an_issue_elsewhere_is_no_original(config, argument):
+    assert assistant.original_number(argument, config.repository) is None
+
+
+def test_a_run_again_of_a_named_duplicate_posts_no_second_notice(config):
+    """GitHub failed the reaction after the notice, and the maintainer runs the job
+    again; meanwhile, the reporter objected, which took the label away."""
+    github = FakeGitHub(config, make_issue(7), make_issue(8), make_issue())
+    github.fail("/reactions$", server_error())
+    with pytest.raises(assistant.GitHubError):
+        command_event(config, github, "/assistant duplicate #7")
+    github.failures.clear()
+    (notice,) = github.posted(12)
+    github.store[12]["labels"] = [{"name": "bug"}]
+    comment = github.comment_store[12][0]
+    payload = event("created", github.issue(12), "maintainer", comment)
+
+    def again(body):
+        comment["body"] = f"/assistant duplicate {body}"
+        return assistant.handle_event(github, "issue_comment", payload, config).notes
+
+    assert again("#7") == ["#12 has its notice of #7 already."]
+    assert github.posted(12) == [notice]
+    assert github.labels_of(12) == {"bug"}
+    # Another original, and a later command, get a notice of their own.
+    assert again("#8")[0].startswith("Marked as a duplicate of #8;")
+    comment["created_at"] = at(-1)
+    assert again("#7")[0].startswith("Marked as a duplicate of #7;")
+    assert len(github.posted(12)) == 3
+
+
 def test_the_notice_of_a_named_duplicate_links_how_the_assistant_works(config):
     assert "[So arbeitet der Assistent](" in assistant.render_duplicate(
         7, "reporter", "de", config
@@ -11349,6 +11410,31 @@ def test_a_sentence_around_the_answer_is_left_out(config, template):
 
 
 @pytest.mark.parametrize(
+    "template",
+    [
+        "I read `{{config}}`.\n\n```json\n{answer}\n```\n",
+        "```\n{answer}\n```\n\nThe card reads {{entity}} here.",
+        "```python\nx = {{1: 2}}\n```\n\n```json \n{answer}\n```",
+    ],
+)
+def test_the_answer_in_a_fence_counts_among_sentences_with_braces(config, template):
+    """The sentence of an engine may name a placeholder of the code: the analysis that
+    was paid for isn't lost to its braces."""
+    raw = template.format(answer=json.dumps(make_answer(), indent=2))
+    assert assistant.parse_answer("triage", raw, config) == make_answer()
+
+
+def test_of_two_answers_in_fences_none_counts(config):
+    """Either may be a quote, as of the text of the issue."""
+    fenced = f"```json\n{json.dumps(make_answer())}\n```"
+    with pytest.raises(assistant.AssistantError, match="no JSON"):
+        assistant.parse_answer("triage", f"{fenced}\n\nand\n\n{fenced}", config)
+    # A list in a fence is no answer, so the object beside it counts.
+    both = f"```\n[1]\n```\n\n{fenced}"
+    assert assistant.parse_answer("triage", both, config) == make_answer()
+
+
+@pytest.mark.parametrize(
     "raw", ["No answer.", "Here it is: {not json}", "} and {", '{"kind": ']
 )
 def test_a_text_without_an_object_of_json_is_refused(config, raw):
@@ -11372,6 +11458,15 @@ def test_an_answer_that_is_no_json_is_refused(config):
         "sk-proj-" + "aB3d" * 8,
         "xoxb-1234567890-abcdef",
         "AKIA" + "ABCDEFGHIJKLMNOP",
+        # Tokens shorter than 40 characters, or split by dots: of a bot of Discord, of
+        # GitLab's runners, of Docker Hub, of an app of Shopify and the secret of an
+        # OAuth client of Google; and a private key of PGP.
+        "MTk4NjIyNDgzNDcxOTI1MjQ4" + ".Cl2FMQ." + "ZnCjm1XVW7vRze4b7Cq4se7kKWs",
+        "glrt-" + "a1B2c3D4e5" * 2,
+        "dckr_pat_" + "a1B2c3D4e5" * 2,
+        "shpat_" + "0123456789abcdef" * 2,
+        "GOCSPX-" + "a1B2c3D4e5" * 2,
+        "-----BEGIN PGP PRIVATE KEY " + "BLOCK-----",
         ".".join(
             [
                 "eyJ" + "hbGciOiJIUzI1NiJ9",
@@ -11487,6 +11582,12 @@ def test_an_answer_with_something_like_a_secret_is_never_posted(config, secret):
         # A word that ends in "hf" before an underscore, unlike the tokens of
         # Hugging Face.
         "shelf_" + "a1B2c3D4e5" * 3,
+        # Names in three parts, as those of the token of a bot of Discord but longer or
+        # shorter, and a public key.
+        "Microsoft.AspNetCore.Authentication.JwtBearerConfiguration",
+        "MyApplicationConfiguration.Server.AuthenticationProviderOptions",
+        "NotificationServiceExtension1.Module.NotificationServiceExtensionTests",
+        "-----BEGIN PGP PUBLIC KEY BLOCK-----",
         # A date before a name longer than the secret of a token of a Telegram bot.
         "20261112:" + "handle_the_event_of_the_issue_assistant_now",
         # Digests that their algorithm names: of an image, a hash of pip and the
@@ -12575,6 +12676,52 @@ def test_headings_get_github_s_anchors(tmp_path):
     }
 
 
+def test_the_text_of_a_heading_keeps_its_code_and_the_names_in_it(tmp_path):
+    """A link to a setting shows the name of the setting, `max_per_day`, not
+    maxperday; only the marks of emphasis go."""
+    file = tmp_path / "page.md"
+    file.write_text(
+        "## `max_per_day`\n\n## The key max_per_day\n\n## `__init__` and __why__ _so_\n\n"
+        "## ``a`b`` *or* `c\n",
+        encoding="utf-8",
+    )
+    assert list(assistant.headings(file).values()) == [
+        "`max_per_day`",
+        "The key max_per_day",
+        "`__init__` and why so",
+        "``a`b`` or c",
+    ]
+
+
+def test_a_file_that_is_no_utf_8_ends_no_answer(config, root):
+    """Its other headings still get their link; the letter in another encoding shows
+    as a replacement character."""
+    page = root / "docs" / "latin.md"
+    page.write_bytes(b"# Ger\xe4te\n\n## Set up\n")
+    link = assistant.reference_link(
+        {"path": "docs/latin.md", "anchor": "set-up", "reason": ""},
+        {"docs/latin.md"},
+        "abc",
+        "en",
+        config,
+    )
+    assert link is not None and "[Set up](" in link
+
+
+def test_a_tracked_name_that_is_no_utf_8_ends_no_answer(monkeypatch, tmp_path):
+    """git tracks a file under any bytes, as Linux keeps it: each answer reads the
+    list of the files, so one such name must not end every run of the repository."""
+
+    def listed(command, **options):
+        return assistant.subprocess.CompletedProcess(
+            command, 0, b"Gr\xfc\xdfe.txt\0src/app.py\0", b""
+        )
+
+    monkeypatch.setattr(assistant.cleaning.subprocess, "run", listed)
+    files = assistant.tracked_files(tmp_path)
+    assert files == {"Gr\ufffd\ufffde.txt", "src/app.py"}
+
+
 # The first analysis
 
 
@@ -12844,6 +12991,104 @@ def test_the_kind_is_corrected_while_nobody_triaged_the_issue(config):
     triaged = FakeGitHub(config, make_issue(labels=("bug",)))
     assistant.apply_answer(triaged, "triage", 12, answer, config, "abc")
     assert triaged.labels_of(12) == {"bug", "question"}
+
+
+def person_event(name, change, *, actor="owner", days_ago=0.5):
+    return label_event(name, days_ago, change) | {"actor": {"login": actor}}
+
+
+@pytest.mark.parametrize("mode", ["triage", "follow-up"])
+def test_a_label_that_a_maintainer_changed_stays_as_they_left_it(config, mode):
+    """A new analysis and a follow-up bring back neither the area that the maintainer
+    took away nor the kind that they replaced, whether the issue still needs triage or
+    not."""
+    for labels in (("enhancement", "needs-triage"), ("enhancement",)):
+        github = FakeGitHub(config, make_issue(labels=labels))
+        github.comment_store[12] = [
+            analysis(questions=1, days_ago=1),
+            make_comment(2, "reporter", "Version 1.9.0.", 0.1),
+        ]
+        github.event_store[12] = [
+            person_event("area: cards", "unlabeled"),
+            person_event("bug", "unlabeled"),
+            person_event("enhancement", "labeled"),
+        ]
+        answer = make_answer() if mode == "triage" else make_follow_up()
+        answer["areas"] = ["area: cards", "area: setup"]
+        assistant.apply_answer(
+            github, mode, 12, json.dumps(answer), config, "abc", repeat=True
+        )
+        assert github.labels_of(12) >= {*labels, "area: setup"}
+        assert github.labels_of(12).isdisjoint({"area: cards", "bug"})
+
+
+def test_a_kind_that_a_maintainer_gave_stays_the_only_one(config):
+    """Also before the first analysis, which would take it for the choice of the form,
+    and with its issue type."""
+    config = routed(config, cards=())
+    issue = make_issue(
+        labels=("enhancement", "needs-triage"), type={"id": "IT_x", "name": "Feature"}
+    )
+    github = routed_github(config, issue)
+    github.event_store[12] = [person_event("enhancement", "labeled")]
+    answer = json.dumps(prioritized(kind="bug", priority="none"))
+    assistant.apply_answer(github, "triage", 12, answer, config, "abc")
+    assert github.labels_of(12) == {"enhancement", "needs-triage", "area: cards"}
+    assert github.store[12]["type"]["name"] == "Feature"
+
+
+def test_a_kind_that_a_maintainer_took_away_makes_room_for_another(config):
+    github = FakeGitHub(config, make_issue(labels=("needs-triage",)))
+    github.event_store[12] = [person_event("bug", "unlabeled")]
+    answer = json.dumps(make_answer(kind="question", areas=[]))
+    assistant.apply_answer(github, "triage", 12, answer, config, "abc")
+    assert github.labels_of(12) == {"needs-triage", "question"}
+
+
+def test_an_issue_that_a_maintainer_cleared_of_spam_stays_clear(config):
+    github = FakeGitHub(config, make_issue(labels=("bug",)))
+    github.event_store[12] = [person_event("invalid", "unlabeled")]
+    answer = json.dumps(make_follow_up(kind="spam"))
+    done = assistant.apply_answer(
+        github, "follow-up", 12, answer, config, "abc", repeat=True
+    )
+    assert done == [
+        "#12 looks like spam, but a maintainer decided on invalid already: nothing "
+        "done."
+    ]
+    assert github.labels_of(12) == {"bug"} and not github.writes_made()
+
+
+def test_the_labels_of_the_form_and_of_a_bot_are_no_choice_of_a_person(config):
+    """GitHub names the reporter as the one who added the labels of the form, within
+    seconds of the opening; a label that they changed later, as a maintainer who
+    reports an issue may, is one."""
+    issue = make_issue()
+    opened = assistant.created(issue)
+    form = label_event("bug", 0, "labeled") | {"actor": issue["user"]}
+
+    def at_second(seconds):
+        moment = opened + timedelta(seconds=seconds)
+        return {**form, "created_at": moment.isoformat()}
+
+    github = FakeGitHub(config, issue)
+    for event_, changed in (
+        (at_second(2), set()),
+        (at_second(60), set()),
+        (at_second(61), {"bug"}),
+        ({**at_second(2), "actor": {"login": "owner"}}, {"bug"}),
+        ({**at_second(90), "actor": BOT_USER}, set()),
+        ({**at_second(90), "actor": None}, {"bug"}),
+        ({**at_second(90), "event": "assigned"}, set()),
+        ({**at_second(90), "event": "unlabeled", "label": None}, {""}),
+    ):
+        github.event_store[12] = [event_]
+        assert assistant.changed_by_people(github, issue) == changed, event_
+    # So the first analysis corrects the kind of the form.
+    github.event_store[12] = [at_second(2)]
+    answer = json.dumps(make_answer(kind="question", areas=[]))
+    assistant.apply_answer(github, "triage", 12, answer, config, "abc")
+    assert github.labels_of(12) == {"question", "needs-triage"}
 
 
 # Priorities, owners of areas and issue types, each a choice of the repository
@@ -14672,6 +14917,30 @@ def test_a_question_of_the_maintainer_marks_the_issue_as_waiting(config):
     assert not github.posted(12)
 
 
+def test_an_edit_while_the_ai_reads_the_question_answers_it(config):
+    """The event of the edit came before needs-info, so nothing else would take the
+    label away, and the issue would close as unanswered."""
+    github = FakeGitHub(config, make_issue(labels=("bug",)))
+    github.comment_store[12] = [
+        make_comment(1, "maintainer", "Which version?", 1, "OWNER")
+    ]
+    answer = json.dumps({"waiting_for_reporter": True, "reason": "Asked."})
+
+    def apply():
+        return assistant.apply_answer(
+            github, "maintainer-reply", 12, answer, config, "abc"
+        )
+
+    github.clock = NOW - timedelta(days=0.5)
+    github.edit(12, "reporter", body=f"{BUG_BODY}\nVersion 1.9.0")
+    assert apply() == ["The reporter of #12 already answered."]
+    assert github.labels_of(12) == {"bug"}
+    # An edit before the question answers nothing.
+    github.clock = NOW - timedelta(days=2)
+    github.edit(12, "reporter", body=BUG_BODY)
+    assert apply() == ["#12 waits for the reporter: Asked."]
+
+
 @pytest.mark.parametrize("case", ["no question", "already waiting", "already answered"])
 def test_a_maintainer_s_comment_that_needs_no_answer_changes_nothing(config, case):
     labels = ("bug", "needs-info") if case == "already waiting" else ("bug",)
@@ -14898,6 +15167,34 @@ def test_a_question_reads_the_issue_and_the_maintainer_s_question(config):
         "answer",
         "references",
     ]
+
+
+@pytest.mark.parametrize("answer", ["", " \n", "<!-- nothing to say -->"])
+def test_an_answer_that_shows_nothing_is_not_posted(config, answer):
+    github = asked(config)
+    raw = question_answer(answer=answer, references=[])
+    with pytest.raises(assistant.AssistantError, match="has no text; nothing was"):
+        assistant.apply_answer(
+            github, "maintainer-question", 12, raw, config, "abc", comment_id=4
+        )
+    assert github.posted(12) == []
+
+
+def test_no_heading_stands_above_a_text_that_the_ai_left_empty(config):
+    def posted(mode, answer):
+        github = FakeGitHub(config, make_issue())
+        assistant.apply_answer(
+            github, mode, 12, json.dumps(answer), config, "abc", repeat=True
+        )
+        (body,) = github.posted(12)
+        return body
+
+    body = posted("triage", make_answer(summary="", analysis="It misses the event."))
+    assert "### Summary" not in body and "### First analysis\n\nIt misses" in body
+    body = posted("triage", make_answer(analysis=" "))
+    assert "### Summary\n\nThe live card" in body and "### First analysis" not in body
+    body = posted("follow-up", make_follow_up(reply=""))
+    assert "\n\n\n" not in body
 
 
 def test_the_answer_to_a_maintainer_s_question_is_checked_and_posted_once(config):
@@ -18962,6 +19259,7 @@ def test_a_fixture_needs_no_more_than_github_sends(tmp_path):
     assert (github.issue(12), github.comments(12)) == (issue, [])
     # Nor a history of edits, which GitHub would hold for another issue #12.
     assert github.last_edit(12) is None
+    assert github.events(12) == []
 
 
 def test_the_apply_command_fails_on_a_bad_answer(
