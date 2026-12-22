@@ -4,6 +4,57 @@ All notable changes of the issue assistant. The complete notes of every version,
 
 ## Unreleased
 
+## [1.20.0](https://github.com/Dennis-Otto/issue-assistant/compare/v1.19.8...v1.20.0) (2026-12-22)
+
+### Features
+
+- **The AI of your choice from the first command:** `install --setup --engine gemini`, `codex` or `copilot` sets a new repository up for that AI: its settings, the hosts of its firewall policy, its secret and the notice to reporters. Before, a set-up began with Claude, and another AI took changes in four places. Gemini starts for free.
+- **The end of a long log:** of an attached text file longer than 20,000 characters, the AI reads the start and the end, about half of them each, where it read only the start before. A log says at its end what broke.
+- **Logs of Windows:** an attached log in UTF-16, as PowerShell writes it for `> log.txt`, is read as any other, and a few bytes of another encoding, such as a degree sign, no longer leave the whole log out as a binary file.
+- **The address of the original:** `/assistant duplicate` also takes the address of the issue, as the browser gives it, and `owner/name#12`.
+
+### Changes
+
+- **The README and the home page say first what counts:** what the assistant never does, what it costs and how to start, each in a few lines, in English and in German. The comparison with other tools was checked again.
+- **The comments read as if written in their language:** a review of every catalog replaced stiff, ambiguous and word for word translations in thirteen languages, such as an analysis that "errs", and took the words of GitHub's own pages, such as *debate* in Spanish and *레이블* in Korean. No text of the English comments changed.
+- **The German page *Was Meldende sehen*** of the website explains each comment in German, no longer in English.
+
+### Bug fixes
+
+- **The notice to reporters follows a change of the AI:** when `[engine] name` changed and `install` ran again, `SUPPORT.md` got a second notice below the first, which still named the AI of before. `install` now writes the new name into the notice, and tells you when a notice in your own words needs it.
+- **Files with Windows line endings stay as they are:** `install` changed the end of every line of a `.gitignore` or a `SUPPORT.md` that it added to, so the diff showed the whole file.
+- **An issue with a long log gets its analysis:** a log of more than about 25 kB in a code fence with a language, such as `text`, `log` or `python`, counted as too large to read. The assistant then muted the issue, asked its reporter for `/assistant again`, and left the text out of every other run as well. Only code that GitHub really renders to more than 1 MB is left out now.
+- **An answer that quotes a line separator isn't lost:** with Copilot as the engine, an answer that quoted U+2028, U+2029 or U+0085 from an issue ended the run with "no answer".
+- **`check` names what is wrong with a form, a workflow or a file instead of ending with a traceback:** an issue form whose body, labels or options have another shape, a `.gitignore` or a `SUPPORT.md` that isn't UTF-8, and `[engine] name` as a list. A workflow or a firewall policy that is no YAML no longer hides the other problems, a host of `[links] hosts` in capitals is to be written in small letters, and `renovate.jsonc` and its kind count as a configuration of Renovate.
+- **Settings saved with a byte order mark are read,** as some editors on Windows save `config.toml` and `labels.toml`, and `install` keeps every byte of a `.gitignore` that isn't UTF-8.
+- **An issue closed by a pull request of another repository** no longer names a pull request of this one with the same number to the AI, and an answer of GitHub that breaks off within a character is tried again instead of ending the run.
+- **The AI sees the screenshots of a public repository:** GitHub sends the images of a public issue to a host of its storage that the job *Download the attachments of the issue* didn't know, so every analysis there went on without them. The job now follows GitHub to that host, and a check of the action downloads the attachments of a real issue every week.
+- **Attachments in a run of the task backlog:** each issue of the backlog keeps its own log files and screenshots. Before, every issue with a file but the first lost its files, and the run ended red.
+- **Why the AI didn't run:** when the vendor of the AI refuses a run, a warning now says why: a spent limit, a wrong or expired secret, no credit, an unknown model or an outage. Before, the run failed only with a message that Claude gave no structured output.
+- **What a maintainer changed of the labels stays:** a new analysis or a follow-up no longer brings back a kind, an area or a topic that a maintainer took away, nor takes away a kind that they gave or sets another one beside it.
+- **Secrets in attached files:** a key that stands apart from its name by a blank, as in `Authorization: token …`, and a private key with all its lines are replaced with `[secret]` before the AI reads the file, and a public checksum after `SHA-256:` no longer is. Tokens of Discord bots, GitLab runners, Docker Hub and apps of Shopify, and secrets of OAuth clients of Google count as secrets as well, there and in an answer.
+- **File names and pages in another encoding:** one tracked file whose name isn't UTF-8 no longer ends every analysis with an error, nor does a Markdown page that isn't.
+- **Links to headings:** a link to the heading `max_per_day` shows that name, no longer *maxperday*.
+- **An edit answers a maintainer's question:** when the reporter answers by an edit while the AI still reads the question, the issue no longer gets `needs-info`, which would have closed it as unanswered.
+- **Fewer lost runs:** an answer of the AI in a code fence counts also when a sentence around it has braces, a download of an attachment that GitHub fails for a moment runs once more, running `/assistant duplicate` again posts no second notice, and a date such as `0000-00-00` in an issue form is a problem that `check` names, no longer a crash.
+- **No empty comments:** an answer of the AI without a text is refused, and an analysis shows no heading above an empty text.
+- **An answer by mail reaches the AI:** a comment that its author sent by replying to GitHub's mail was empty for the AI, so a follow-up asked again for what the reporter had just written. The AI now reads it, without the earlier mails below it.
+- **A pull request that says it doesn't fix an issue leaves it open again:** GitHub marks the word before the issue, as in *This doesn't close #12* or *Partly fixes #12*, and the assistant had stopped reading that word, so it labeled the issue `fixed-in-next-release` and closed it with the release.
+- **The AI reads more of what GitHub shows:** cells, pictures and paragraphs written as HTML with an attribute such as `valign`, `width="500px"` or `align`, paragraphs inside a `<code>` or a `<pre>`, the address of lines of code that GitHub shows as a box, labels named by their address, and mentions that GitHub writes with a name. An uploaded video is named with its address and counts as attached, so the AI doesn't ask for it.
+- **Long lists of links stay whole:** after about 17 issues named by their address in one text, every later link and picture of it was gone for the AI, attached files as well.
+- **The digest costs fewer requests:** it read the comments of every closed issue that still has `needs-triage`, one request each, every morning. It now reads those of the issues that the assistant closed and whose reporter may have objected.
+- **A query that GitHub gives up on runs again,** as a server error does, instead of stopping the run.
+- **A short report in Polish or Turkish gets its comments in that language:** letters that only these languages write, such as ł or ğ, count now, as ß does for German.
+- **One form of address and one word for an issue in every comment:** two notes about the box that keeps the AI out addressed Turkish reporters as *sen* while every other comment says *siz*, and called an issue by another word than the rest in Spanish, French, Italian, Russian and Ukrainian.
+- **The issue and pull request numbers in Korean comments are links:** GitHub links no `#12` that a letter follows, as in `#12의`, so a Korean reporter whose issue is a duplicate found no way to the original. Each now stands apart.
+- **The Turkish notice of a duplicate** says that the issue closes after 3 days, no longer that it closes within them.
+- **Labels sync on any default branch:** in a repository whose default branch isn't `main`, such as one with `master`, a change of `labels.toml` or `findings.toml` started nothing. `install` now writes the name of the default branch into `labels.yml` and `findings.yml`, also with `[findings] pull_requests = false`. A set-up from before still passes `check`, which warns of it: run `install` again to change it. Nothing changes for a repository on `main`.
+- **`This no longer fixes #12` leaves the issue open:** *no longer*, *neither* and *nor* before a closing keyword now say, as *not* and *doesn't* do, that a pull request doesn't fix the issue, so the next release no longer closes it.
+
+### Performance
+
+- **The AI starts sooner:** the job that downloads the attachments runs only for an issue with a file. Every other analysis starts about half a minute earlier and takes one job less.
+
 ## [1.19.8](https://github.com/Dennis-Otto/issue-assistant/compare/v1.19.7...v1.19.8) (2026-12-21)
 
 ### Bug fixes
