@@ -52,8 +52,19 @@ DAY = timedelta(days=1)
 # maintainer starts the others.
 LIMITED = {"triage", "follow-up", "release-reply", "discussion-answer"}
 
-# The original that /assistant duplicate names: #12, GH-12 or 12, also after "of".
-ORIGINAL = re.compile(r"(?:of[ \t]+)?(?:#|GH-)?(\d{1,10})(?![\w-])", re.I)
+
+def original_number(argument: str, repository: str) -> int | None:
+    """The original that /assistant duplicate names, also after "of": #12, GH-12, 12,
+    owner/name#12 or the address of the issue, as the browser gives it, both of this
+    repository alone; None for anything else."""
+    name = re.escape(repository)
+    found = re.match(
+        rf"(?:of[ \t]+)?(?:https://github\.com/{name}/issues/|{name}#|#|GH-)?"
+        r"(\d{1,10})(?![\w-])",
+        argument,
+        re.IGNORECASE,
+    )
+    return int(found[1]) if found else None
 
 
 @dataclass
@@ -154,7 +165,7 @@ def carry_out(
     if name == "again":
         return again(github, issue, comment, maintainer, config, reader)
     if name == "duplicate":
-        return mark_duplicate(github, issue, given.argument, config, reader)
+        return mark_duplicate(github, issue, comment, given.argument, config, reader)
     if name == "not-duplicate":
         github.remove_label(number, POSSIBLE_DUPLICATE)
         return Plan(number, notes=[f"#{number} is no duplicate: it stays open."])
@@ -269,20 +280,22 @@ def muted_by_reporter(
 def mark_duplicate(
     github: GitHub,
     issue: dict[str, Any],
+    comment: dict[str, Any],
     argument: str,
     config: Config,
     reader: TextReader = CLEANED_READER,
 ) -> Plan | str:
-    """The notice of a duplicate that a maintainer named, with possible-duplicate;
-    the sweep closes the issue after the same days as an analysis's notice, unless
-    someone objects."""
+    """The notice of a duplicate that a maintainer named in `comment`, with
+    possible-duplicate; the sweep closes the issue after the same days as an
+    analysis's notice, unless someone objects. A run again of the same command, as
+    after a reaction that GitHub failed, posts no second notice and leaves the label
+    as it is, which an objection may have taken away since."""
     number = issue["number"]
-    found = ORIGINAL.match(argument)
-    if not found:
+    named = original_number(argument, config.repository)
+    if named is None:
         return (
             "/assistant duplicate needs the original, such as /assistant duplicate #12."
         )
-    named = int(found[1])
     original = other_issue(github, named, number) if named <= MAX_NUMBER else None
     if original is None or original["state"] != "open":
         return f"#{named} is no other open issue of this repository."
@@ -290,9 +303,17 @@ def mark_duplicate(
     if exempt:
         # The sweep would only take possible-duplicate away again.
         return f"#{number} is exempt ({exempt}) and never closes as a duplicate."
+    comments = github.comments(number)
+    if any(
+        kind_of(item) == "duplicate"
+        and (marker(item) or ("", {}))[1].get("duplicate") == str(named)
+        and created(item) >= created(comment)
+        for item in comments
+    ):
+        return Plan(number, notes=[f"#{number} has its notice of #{named} already."])
     # Without its notice, possible-duplicate closes nothing.
     github.add_labels(number, [POSSIBLE_DUPLICATE])
-    language = issue_language(issue, github.comments(number), reader, github)
+    language = issue_language(issue, comments, reader, github)
     github.comment(
         number, render_duplicate(named, login(issue.get("user")), language, config)
     )

@@ -1046,10 +1046,14 @@ def plain(text: str, config: Config, limit: int = 280) -> str:
 
 
 def tracked_files(root: Path) -> set[str]:
+    """The paths of the files that git tracks. One that isn't UTF-8, which git allows
+    and no answer can name, reads with a character in place of its bytes, so that it
+    ends no run."""
     result = subprocess.run(
         ["git", "ls-files", "-z"], cwd=root, capture_output=True, check=True
     )
-    return {name for name in result.stdout.decode("utf-8").split("\0") if name}
+    names = result.stdout.decode("utf-8", "replace").split("\0")
+    return {name for name in names if name}
 
 
 # The most commits of the checkout's history that a link may name: a shallow
@@ -1093,12 +1097,18 @@ def slug(heading: str) -> str:
     return text.replace(" ", "-")
 
 
+# The marks of emphasis in a heading, outside code: an underscore inside a word, as in
+# max_per_day, is none.
+EMPHASIS = re.compile(r"(?P<code>(`+).+?\2)|[*`]|(?<![^\W_])_|_(?![^\W_])")
+
+
 def headings(path: Path) -> dict[str, str]:
-    """The anchors of a Markdown file with the text of their heading."""
+    """The anchors of a Markdown file with the text of their heading, which keeps its
+    code and loses its links and its emphasis."""
     text = re.sub(
         r"^(```|~~~).*?^\1",
         "",
-        path.read_text(encoding="utf-8"),
+        path.read_text(encoding="utf-8", errors="replace"),
         flags=re.M | re.S,
     )
     found: dict[str, str] = {}
@@ -1107,7 +1117,10 @@ def headings(path: Path) -> dict[str, str]:
         base = slug(heading)
         count = seen.get(base, 0)
         seen[base] = count + 1
-        title = re.sub(r"[*_`]", "", re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", heading))
+        title = EMPHASIS.sub(
+            lambda mark: mark["code"] or "",
+            re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", heading),
+        )
         found[base if count == 0 else f"{base}-{count}"] = title
     return found
 
