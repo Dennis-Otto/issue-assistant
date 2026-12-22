@@ -39,6 +39,7 @@ from .issues import (
     kind_of,
     marker,
     muted_label,
+    objecting,
     pinned_label,
     reactions_on,
     render_marker,
@@ -202,19 +203,21 @@ def wrote_after_closing(
     The comment of a closing as a duplicate, or by a release on a muted issue,
     tells the reporter that a comment is enough to reach the maintainers, so such a
     comment waits on them. Only the last of the assistant's closings counts: another
-    one since leaves the first behind. A command asks the maintainers nothing.
+    one since leaves the first behind. A command asks the maintainers nothing, but
+    `/assistant not-duplicate` after a closing as a duplicate.
     """
     closings = [comment for comment in comments if kind_of(comment) in CLOSINGS]
     if not closings or kind_of(closings[-1]) != kind:
         return None
     author = login(issue.get("user"))
+    asks = objecting if kind == "closed-duplicate" else conversing
     objection = None
     for comment in comments:
         if created(comment) <= created(closings[-1]) or is_bot(comment.get("user")):
             continue
         if is_maintainer(comment):
             objection = None
-        elif login(comment.get("user")) == author and conversing(issue, comment):
+        elif login(comment.get("user")) == author and asks(issue, comment):
             objection = objection or created(comment)
     return objection
 

@@ -42,6 +42,7 @@ from .issues import (
     is_duplicate_notice,
     kind_of,
     marker,
+    objecting,
 )
 from .reading import CLEANED_READER, LeftOut, TextReader
 from .renderings import ARRIVED_TOO_LARGE, ESTIMATED_TOO_LARGE, Text
@@ -959,15 +960,15 @@ def sweep_duplicate(
             [POSSIBLE_DUPLICATE],
             line=f"#{number}: stays open, exempt ({exempt}).",
         )
-    # A comment of anyone objects, other than a command, and a thumbs down of the
-    # reporter or of anyone who may push to the repository: in the repository of an
-    # organization, the owner is the organization, which never reacts. The thumbs
-    # down of an account that no longer exists has no user and objects to nothing, as
-    # in learning.py.
+    # A comment of anyone objects, other than a command, of which only a missed
+    # /assistant not-duplicate does (objecting), and a thumbs down of the reporter or
+    # of anyone who may push to the repository: in the repository of an organization,
+    # the owner is the organization, which never reacts. The thumbs down of an account
+    # that no longer exists has no user and objects to nothing, as in learning.py.
     objected = any(
         created(comment) > created(notice)
         and not is_bot(comment.get("user"))
-        and conversing(issue, comment)
+        and objecting(issue, comment)
         for comment in comments
     ) or any(
         user and (user == author or github.may_push(user))

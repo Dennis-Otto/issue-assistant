@@ -1883,12 +1883,15 @@ def test_label_problems_are_found(config):
 
 
 def test_the_labels_may_take_the_bounds_of_their_names_and_descriptions(config):
-    """A name of 1 to 50 characters and a description of 1 to 100; a topic may have
-    form_options."""
+    """A name of 1 to 50 characters, a description of 1 to 100 and up to ten owners;
+    a topic may have form_options."""
     Label = assistant.Label
+    crowd = tuple(f"dev{number}" for number in range(10))
     fine = (
         Label("x", "c5def5", "y", "topic", form_options=("X",)),
         Label("n" * 50, "c5def5", "d" * 100, "topic"),
+        # As many owners as GitHub assigns to an issue.
+        Label("area: api", "c5def5", "The API", "area", owners=crowd),
     )
     labels = dataclasses.replace(config, labels=(*config.labels, *fine))
     assert assistant.check_labels(labels) == []
@@ -2192,6 +2195,13 @@ def test_a_project_description_that_says_too_little_fails_the_check(
         f".github/issue-assistant/project.md: {problem}"
     ]
     assert f".github/issue-assistant/project.md: {problem}" in assistant.check(config)
+
+
+def test_a_project_description_of_80_characters_is_enough(config):
+    enough = dataclasses.replace(config, project="x" * 80)
+    assert assistant.check_project(enough) == []
+    (problem,) = assistant.check_project(dataclasses.replace(config, project="x" * 79))
+    assert "at least 80 characters" in problem
 
 
 def test_a_changed_workflow_is_found(config, root):
@@ -2568,8 +2578,9 @@ def test_the_related_repositories_are_checked(config):
         f"{CONFIG}: [related] names more than 5 repositories; an analysis searches "
         "the first 5",
     ]
-    fine = dataclasses.replace(config, related_repositories=names[:1])
-    assert assistant.check_config(fine) == []
+    for few in (names[:1], names[4:]):
+        fine = dataclasses.replace(config, related_repositories=few)
+        assert assistant.check_config(fine) == []
 
 
 def test_config_problems_are_found(config, root):
@@ -2603,6 +2614,31 @@ def test_config_problems_are_found(config, root):
         "SUPPORT.md: say that Claude by Anthropic reads the issues",
         "docs/missing.md is missing; it tells reporters who reads their issue",
     ]
+
+
+@pytest.mark.parametrize(
+    ("text", "names_it"),
+    [
+        ("Claude, an AI by Anthropic, reads your issue.", True),
+        # Neither the product alone nor its vendor alone says who reads the issue.
+        ("Claude reads your issue.", False),
+        ("An AI by Anthropic reads your issue.", False),
+    ],
+)
+def test_each_notice_names_the_ai_and_its_vendor(config, root, text, names_it):
+    """Also one after a file that is missing or no text."""
+    (root / "latin.md").write_bytes(b"F\xfcr alle\n")
+    (root / "SUPPORT.md").write_text(text, encoding="utf-8")
+    notices = ("docs/missing.md", "latin.md", "SUPPORT.md")
+    problems = assistant.check_config(dataclasses.replace(config, notices=notices))
+    assert len(problems) == (2 if names_it else 3)
+    assert problems[0].startswith("docs/missing.md is missing;")
+    assert problems[1].startswith("latin.md is no UTF-8 text: ")
+    assert problems[2:] == (
+        []
+        if names_it
+        else ["SUPPORT.md: say that Claude by Anthropic reads the issues"]
+    )
 
 
 LIFECYCLE_WHERE = ".github/issue-assistant/config.toml: [lifecycle]"

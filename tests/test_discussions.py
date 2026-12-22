@@ -17,6 +17,7 @@ from support import (
     REPOSITORY,
     WEB,
     FakeGitHub,
+    analysis,
     at,
     discussion_comment,
     discussion_event,
@@ -373,7 +374,7 @@ def test_the_first_answer_is_checked_and_posted_once(answering):
         "engine=claude -->\n\nThanks for your question, @asker!"
     )
     # The issue that exists stays a link; the reference to the file is checked.
-    assert f"see [#7]({WEB}/issues/7)" in body or "see #7" in body
+    assert "in the options of the card; see #7.\n" in body
     assert "### Where to look" not in body
     assert "If it answers your question, you can mark it as the answer." in body
     mutations = [call for call in github.writes_made() if call[0] == "GRAPHQL"]
@@ -612,10 +613,8 @@ def test_the_answer_waits_for_nothing_that_happened_meanwhile(
 def test_an_issue_converted_into_a_discussion_gets_no_second_answer(answering):
     """A maintainer who converts an issue creates the discussion, and its comments,
     with the assistant's analysis, come along."""
-    triage = discussion_comment(
-        "github-actions[bot]", "<!-- issue-assistant:triage lang=en -->\n\nA summary"
-    )
-    converted = make_discussion(comments=[triage])
+    first = discussion_comment("bot", analysis()["body"])
+    converted = make_discussion(comments=[first])
     github = with_discussions(answering, converted)
     plan = planned(github, answering, discussion_event(converted, sender="owner"))
     assert (plan.mode, plan.notes) == (
@@ -1454,11 +1453,7 @@ def test_a_collapsed_comment_of_a_maintainer_still_keeps_the_answer_out(answerin
     assert apply(github, answering) == [
         "Discussion #5 has an answer or a maintainer's comment already; nothing posted."
     ]
-    first = discussion_comment(
-        "github-actions[bot]",
-        "<!-- issue-assistant:discussion-answer lang=en -->\n\nAn answer",
-        minimized="OUTDATED",
-    )
+    first = discussion_comment("bot", ANSWERED, minimized="OUTDATED")
     github = with_discussions(answering, make_discussion(comments=[first]))
     assert apply(github, answering) == [
         "Discussion #5 has an answer of the assistant; nothing posted."

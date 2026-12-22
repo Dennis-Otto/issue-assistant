@@ -7,7 +7,8 @@ behind a notice: labels lose their rationale, a duplicate its link. Here the rea
 request code runs down to `gh`, and what it sends there is checked against GitHub's
 public schema, kept in tests/github/schema.docs.graphql: every field and argument
 exists, and none that GitHub has marked for removal, every variable fits its type,
-and the answer, worked out from the schema, holds only the fields that the document
+every list has a page of up to 100 items, as GitHub asks for besides its schema, and
+the answer, worked out from the schema, holds only the fields that the document
 asks for, so that the method reads no other.
 
 The Action test workflow checks the documents every week against the schema of that
@@ -29,17 +30,24 @@ from typing import Any
 
 import pytest
 from graphql import (
+    DocumentNode,
+    FieldNode,
+    FragmentDefinitionNode,
+    FragmentSpreadNode,
     GraphQLSchema,
+    OperationDefinitionNode,
     build_schema,
     execute_sync,
+    get_named_type,
     parse,
     print_ast,
     validate,
+    value_from_ast_untyped,
 )
 from graphql.validation import NoDeprecatedCustomRule, specified_rules
 
 import issue_assistant as assistant
-from support import REF, REPOSITORY, package_source
+from support import REF, REPOSITORY, package_source, package_tree
 
 SCHEMA = Path(
     os.environ.get("GRAPHQL_SCHEMA")
@@ -50,6 +58,10 @@ ORIGINAL = {"number": 7, "node_id": "I_kwDOMpLSs86Xa9Zz"}
 REASONS = ("COMPLETED", "NOT_PLANNED", "DUPLICATE")
 # GitHub deprecates a field, an argument or a value months before it removes it.
 RULES = (*specified_rules, NoDeprecatedCustomRule)
+# The items of a page and the nodes of a request that GitHub gives at most, which its
+# schema doesn't say: https://docs.github.com/graphql/overview/rate-limits-and-node-limits
+MOST_OF_A_PAGE = 100
+MOST_NODES = 500_000
 
 
 @pytest.fixture(scope="module")
@@ -64,9 +76,10 @@ def schema() -> GraphQLSchema:
 class GitHubOfTheSchema:
     """`gh api` that answers GraphQL as GitHub would, from the data that it holds.
 
-    A document that the schema refuses or that uses what GitHub deprecated, or
-    variables that don't fit it, fail the test at once: an AssertionError passes every fallback of the script, which
-    would turn the error of GitHub into a notice.
+    A document that the schema refuses, that uses what GitHub deprecated or that asks
+    for a list without its page, or variables that don't fit it, fail the test at once:
+    an AssertionError passes every fallback of the script, which would turn the error
+    of GitHub into a notice.
     """
 
     def __init__(
@@ -89,6 +102,8 @@ class GitHubOfTheSchema:
         document = parse(request["query"])
         problems = validate(self.schema, document, RULES)
         assert not problems, "\n".join(problem.message for problem in problems)
+        nodes = most_nodes(self.schema, document, request["variables"])
+        assert nodes <= MOST_NODES, f"{nodes} nodes in one request"
         result = execute_sync(
             self.schema,
             document,
@@ -97,6 +112,61 @@ class GitHubOfTheSchema:
         )
         assert not result.errors, "\n".join(error.message for error in result.errors)
         return answered(command, {"data": result.data})
+
+
+def most_nodes(
+    schema: GraphQLSchema, document: DocumentNode, variables: dict[str, Any]
+) -> int:
+    """How many nodes a document asks for at most, as GitHub counts them: the page of
+    a connection times those of the connections around it. A connection whose nodes it
+    asks for without one page of up to 100 items fails, as GitHub refuses it (`gh api
+    graphql`, 2026-12-22: MISSING_PAGINATION_BOUNDARIES, EXCESSIVE_PAGINATION and
+    MAX_NODE_LIMIT_EXCEEDED); a mere `totalCount` needs no page."""
+    fragments = {
+        node.name.value: node
+        for node in document.definitions
+        if isinstance(node, FragmentDefinitionNode)
+    }
+
+    def asked(selected: Any, kind: Any, around: int) -> int:
+        most = around
+        for node in selected.selections if selected else ():
+            if not isinstance(node, FieldNode):
+                part = (
+                    fragments[node.name.value]
+                    if isinstance(node, FragmentSpreadNode)
+                    else node
+                )
+                on = schema.get_type(part.type_condition.name.value)
+                most = max(most, asked(part.selection_set, on, around))
+                continue
+            name = node.name.value
+            if name == "__typename":
+                continue
+            inner = get_named_type(kind.fields[name].type)
+            size = 1
+            if inner.name.endswith("Connection"):
+                pages = [
+                    value_from_ast_untyped(argument.value, variables)
+                    for argument in node.arguments or ()
+                    if argument.name.value in ("first", "last")
+                ]
+                wanted = {item.name.value for item in node.selection_set.selections}
+                assert len(pages) == 1 or (not pages and wanted == {"totalCount"}), (
+                    f"GitHub wants one page of {name}, not {pages}"
+                )
+                size = pages[0] if pages else 0
+                assert size <= MOST_OF_A_PAGE, f"a page of {size} {name}"
+            most = max(most, asked(node.selection_set, inner, around * size))
+        return most
+
+    (operation,) = (
+        node
+        for node in document.definitions
+        if isinstance(node, OperationDefinitionNode)
+    )
+    root = schema.get_root_type(operation.operation)
+    return asked(operation.selection_set, root, 1)
 
 
 def answered(command: list[str], body: object) -> subprocess.CompletedProcess[str]:
@@ -409,6 +479,7 @@ REQUESTS = {
                             None,
                             [
                                 pull(33),
+                                pull(34),
                                 pull(35),
                                 pull(36, merged=False),
                                 pull(37, repository="someone/else"),
@@ -491,7 +562,7 @@ REQUESTS = {
             closed_as_rest(9),
             closed_as_rest(
                 8,
-                user={"login": "renovate", "type": "Bot"},
+                user={"login": "renovate[bot]", "type": "Bot"},
                 labels=[],
                 state_reason=None,
             ),
@@ -782,21 +853,17 @@ def normal(document: str) -> str:
     return print_ast(parse(document))
 
 
-def calls(source: str, name: str) -> Iterator[ast.Call]:
-    """The calls of a method by that name in the source."""
-    for node in ast.walk(ast.parse(source)):
+def calls_in_the_script(name: str) -> Iterator[ast.Call]:
+    """The calls of a method by that name in the script as it is; a test that reads
+    them is mutation_unsafe, because mutmut's copy holds every mutant beside its
+    function."""
+    for node in ast.walk(package_tree()):
         if (
             isinstance(node, ast.Call)
             and isinstance(node.func, ast.Attribute)
             and node.func.attr == name
         ):
             yield node
-
-
-def calls_in_the_script(name: str) -> Iterator[ast.Call]:
-    """The calls in the script as it is; a test that reads them is mutation_unsafe,
-    because mutmut's copy holds every mutant beside its function."""
-    return calls(package_source(), name)
 
 
 @pytest.mark.parametrize("name", REQUESTS)
@@ -908,6 +975,37 @@ def test_a_field_that_github_will_remove_fails(monkeypatch, schema):
         AssertionError, match="The field Commit.pushedDate is deprecated"
     ):
         assistant.GitHub(REPOSITORY).graphql(deprecated, sent["variables"])
+
+
+@pytest.mark.parametrize(
+    ("page", "problem"),
+    [
+        ("", r"GitHub wants one page of discussions, not \[\]"),
+        ("(first: 1, last: 1)", r"GitHub wants one page of discussions, not \[1, 1\]"),
+        ("(first: 101)", "a page of 101 discussions"),
+        ("(first: $size)", "a page of 102 discussions"),
+        ("(last: 100)", "594000 nodes in one request"),
+    ],
+)
+def test_a_list_without_a_page_that_github_gives_fails(
+    monkeypatch, schema, page, problem
+):
+    """GitHub refuses such a request, though its schema takes it."""
+    github = GitHubOfTheSchema(schema, {"repository": None}, {})
+    monkeypatch.setattr(assistant.subprocess, "run", github.run)
+    size = "$size: Int, " if "$size" in page else ""
+    document = f"""
+        query({size}$owner: String!, $name: String!) {{
+          repository(owner: $owner, name: $name) {{
+            discussions{page} {{ nodes {{ ...talk ... on Discussion {{ __typename }} }} }}
+          }}
+        }}
+        fragment talk on Discussion {{
+          comments(first: 60) {{ nodes {{ replies(last: 99) {{ nodes {{ id }} }} }} }}
+        }}
+    """
+    with pytest.raises(AssertionError, match=problem):
+        assistant.GitHub(REPOSITORY).graphql(document, {"size": 102} if size else {})
 
 
 def test_a_variable_that_does_not_fit_its_type_fails(monkeypatch, schema):

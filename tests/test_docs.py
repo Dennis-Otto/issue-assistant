@@ -11,7 +11,7 @@ import subprocess
 import sys
 import textwrap
 import tomllib
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from html import escape as html_escape
 from operator import attrgetter
 from pathlib import Path
@@ -205,31 +205,44 @@ def website_page(source: Path) -> str:
 
 
 @pytest.mark.mutation_unsafe
-def test_every_address_of_the_website_names_a_page_that_it_has():
+def test_every_address_of_the_website_names_a_page_and_a_heading_that_it_has():
     # The website is built with use_directory_urls: false, so a page is
     # troubleshooting.html, and troubleshooting/ is a 404. The workflows name these
-    # addresses in their errors, the templates and the code in what they post.
+    # addresses in their errors, the templates and the code in what they post, such as
+    # getting-started.html#turn-on-updates, and no link check reads either.
     site = "https://dennis-otto.github.io/issue-assistant/"
+    folders = (".github", "docs", "issue_assistant", "locales", "templates", "prompts")
     texts = [
         path
-        for folder in (".github", "docs", "issue_assistant", "locales", "templates")
+        for folder in (*folders, "scripts")
         for path in (ROOT / folder).rglob("*")
-        if path.suffix in {".md", ".py", ".toml", ".yml", ".yaml", ".json"}
+        if path.suffix in {".md", ".py", ".toml", ".yml", ".yaml", ".json", ".sh"}
     ]
-    texts += [ROOT / "README.md", ROOT / "README.de.md", ROOT / "action.yml"]
+    # The changelog names what an earlier website had.
+    texts += [path for path in ROOT.glob("*.md") if path.name != "CHANGELOG.md"]
+    texts.append(ROOT / "action.yml")
     linked = {
-        (path.relative_to(ROOT).as_posix(), match[1].rstrip(".,:;"))
+        (path.relative_to(ROOT).as_posix(), match[1].rstrip(".,:;"), match[2])
         for path in texts
         for match in re.finditer(
-            rf"{re.escape(site)}([^\s\"'`)<>#?*]*)", path.read_text("utf-8")
+            rf"{re.escape(site)}([^\s\"'`)<>#?*]*)(?:#([\w-]+))?",
+            path.read_text("utf-8"),
         )
     }
-    assert ("README.de.md", "de/") in linked
-    pages = {website_page(source) for source in (ROOT / "docs").rglob("*.md")}
+    assert ("README.de.md", "de/", None) in linked
+    updates = ("getting-started.html", "turn-on-updates")
+    assert ("issue_assistant/paths.py", *updates) in linked
+    pages = {
+        website_page(source): slugs(source.read_text("utf-8"))
+        for source in (ROOT / "docs").rglob("*.md")
+    }
     # The start pages answer at their folder as well.
-    pages |= {"", "de/"}
-    for name, page in sorted(linked):
+    pages |= {"": pages["index.html"], "de/": pages["de/index.html"]}
+    for name, page, anchor in sorted(linked, key=str):
         assert page in pages, f"{name} links {site}{page}, which the website lacks"
+        assert anchor is None or anchor in pages[page], (
+            f"{name} links {site}{page}#{anchor}, a heading that the page lacks"
+        )
 
 
 def test_the_readme_links_only_full_addresses():
@@ -963,14 +976,15 @@ def section(page: str, heading: str) -> str:
 
 
 def slugs(text: str) -> set[str]:
-    """The anchors of the headings of a Markdown text, as GitHub and the website make
-    them; a comment in a block of code counts too, which harms no test here."""
+    """The anchors of a Markdown text: those of its headings, as GitHub and the
+    website make them, and those that it sets itself, as above a German heading."""
+    text = re.sub(r"^ *```.*?^ *```$", "", text, flags=re.MULTILINE | re.DOTALL)
     return {
         re.sub(r"[^\w\- ]", "", heading.replace("`", "").strip().lower()).replace(
             " ", "-"
         )
         for heading in re.findall(r"^#{1,6} (.+)$", text, re.MULTILINE)
-    }
+    } | set(re.findall(r'<a (?:id|name)="([^"]+)"></a>', text))
 
 
 def users(text: str, start: str) -> set[str]:
@@ -1109,10 +1123,11 @@ def section_of_readme(readme: str, heading: str) -> str:
     return readme.split(f"\n## {heading}\n", 1)[1].split("\n## ", 1)[0]
 
 
-def test_the_anchors_that_the_readme_links_exist():
+@pytest.mark.parametrize("name", ["README.md", "README.de.md"])
+def test_the_anchors_that_the_readme_links_exist(name):
     # The link check asks only for the file, and the build of the website doesn't read
     # the README.
-    readme = (ROOT / "README.md").read_text("utf-8")
+    readme = (ROOT / name).read_text("utf-8")
     links = re.findall(rf"\({re.escape(BLOB)}(docs/[^#)]+\.md)#([^)]+)\)", readme)
     assert links
     for path, anchor in links:
@@ -1394,8 +1409,10 @@ def test_every_test_that_the_documentation_names_exists():
 
 def test_the_comparison_is_dated_and_every_cell_has_a_source():
     page = (ROOT / "docs" / "comparison.md").read_text("utf-8")
-    checked = re.findall(r"Checked on (\d{4}-\d{2}-\d{2})", page)[0]
-    assert date.fromisoformat(checked) <= date.today()
+    days = re.findall(r"Checked on (\d{4}-\d{2}-\d{2})", page)
+    # A person east of the runner may write the day that begins there first.
+    latest = date.today() + timedelta(days=1)
+    assert days and all(date.fromisoformat(day) <= latest for day in days)
     rows = [
         [cell.strip() for cell in line.strip("|").split("|")]
         for line in page.splitlines()
@@ -2691,11 +2708,26 @@ def twin(german: str) -> str:
     return re.sub(r"\.de\.md$", ".md", german)
 
 
+def numbers(prose: str) -> list[str]:
+    """The numbers that a page names, such as its periods, limits and prices, however
+    its language writes them: 2026-12-22 as 22.12.2026, $0.20 as 0,20 $ and 100K as
+    100.000."""
+    prose = re.sub(r"(\d{4})-(\d\d)-(\d\d)", r"\3.\2.\1", prose)
+    prose = re.sub(r"(?<=\d)K\b", "000", prose)
+    found = re.findall(r"\d(?:[\d.,\u00a0\u202f]*\d)?", prose)
+    return sorted({re.sub(r"\D", "", number) for number in found})
+
+
 def outline(text: str) -> dict[str, list[str]]:
     """What a German page keeps of its English twin: the levels of its headings, its
-    pictures, with a German diagram for each English one, its blocks of code, and
-    the parts it includes, from the German page where there is one."""
+    pictures, with a German diagram for each English one, its blocks of code, the
+    parts it includes and the pages it links, from the German page where there is
+    one, and in its sentences the names in code and the numbers."""
     pictures = re.findall(r'(?:src|srcset)="([^"]+)"', text)
+    prose = re.sub(r"\A---\n.*?\n---\n", "", text, flags=re.S)
+    prose = re.sub(r"^ *```.*?^ *```$", "", prose, flags=re.M | re.S)
+    links = re.findall(r"\]\(([^)\s]+)", prose)
+    website = "https://dennis-otto.github.io/issue-assistant/"
     return {
         "headings": re.findall(r"^(#{1,6}) ", text, re.MULTILINE),
         "pictures": [re.sub(r"\.de((?:\.dark)?\.svg)$", r"\1", p) for p in pictures],
@@ -2704,6 +2736,18 @@ def outline(text: str) -> dict[str, list[str]]:
             twin(source)
             for source in re.findall(r'^--8<-- "([^":]+)', text, re.MULTILINE)
         ],
+        "links": sorted(
+            {
+                re.sub(r"\.de\.md(?=#|$)", ".md", link).replace(
+                    f"{website}de/", website
+                )
+                for link in links
+            }
+        ),
+        "names": sorted(set(re.findall(r"`([^`\n]+)`", prose))),
+        "numbers": numbers(
+            re.sub(r"\]\([^)]*\)|<[^>]*>|`[^`\n]+`|^--8<--.*$", "", prose, flags=re.M)
+        ),
     }
 
 
@@ -2727,6 +2771,23 @@ def test_each_german_page_follows_its_english_twin(german: str):
             hooks_slug(heading)
             for heading in re.findall(r"^#{1,6} (.+)$", english, re.MULTILINE)
         ]
+
+
+def test_a_german_page_that_leaves_something_out_is_found():
+    """What an English page says anew, a key, a period or a link, its twin says too."""
+    english = "Since 2026-12-22, `check` needs [30 days](faq.md#x) for $1,000.50.\n"
+    german = (
+        "Seit dem 22.12.2026 braucht `check` [30 Tage](faq.de.md#x) für 1.000,50 $.\n"
+    )
+    assert outline(german) == outline(english)
+    for old, new in (
+        ("`check`", "check"),
+        ("30 Tage", "15 Tage"),
+        ("1.000,50", "1.000"),
+        ("[30 Tage](faq.de.md#x)", "30 Tage"),
+        ("faq.de.md#x", "faq.de.md#y"),
+    ):
+        assert outline(german.replace(old, new)) != outline(english), old
 
 
 def hooks_slug(heading: str) -> str:

@@ -53,16 +53,11 @@ def closed_as_rest(
     events = node["timelineItems"]["nodes"]
     marked = (events[-1] if events else {}).get("canonical") or {}
     original = node["duplicateOf"] or (marked if "number" in marked else None)
-    author = node["author"] or {}
     return {
         "number": node["number"],
         "title": node["title"],
         "body": node["body"],
-        # A deleted account is GitHub's ghost.
-        "user": {
-            "login": author.get("login") or "ghost",
-            "type": "Bot" if author.get("__typename") == "Bot" else "User",
-        },
+        "user": actor(node["author"]),
         "author_association": node["authorAssociation"],
         "state": "closed",
         "state_reason": (node["stateReason"] or "").lower() or None,

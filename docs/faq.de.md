@@ -168,4 +168,4 @@ Die Sicherheit des Assistenten steckt in seinen Workflows: in den Berechtigungen
 
 ## Braucht er Claude?
 
-Nein. Claude ist der Standard, und `install --setup --engine gemini` richtet eine andere Engine ein, auch `codex` oder `copilot`. Gemini ist in seinen Tageslimits gratis. [Engines](engines.md) vergleicht sie und zeigt den Wechsel.
+Nein. Claude ist der Standard; `name` unter `[engine]` wählt Codex, Gemini oder Copilot, bei der Einrichtung `install --setup --engine gemini`. Gemini ist in seinen Tageslimits gratis. [Engines](engines.md) vergleicht sie und zeigt den Wechsel.

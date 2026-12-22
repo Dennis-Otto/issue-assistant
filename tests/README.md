@@ -12,9 +12,10 @@
 | `test_by_hand.py` | A run by hand: who may start one, the override of the one-comment rule and the instruction that steers it |
 | `test_decisions.py` | What the assistant decides by itself, the area of a form with its owners, the language of its comments and the denial of a fix, on both readings: each follows GitHub's rendering on `rendered`, on the texts of `fixtures/rendered-decisions.json`, and the cleaned source on `cleaned`; a text without a rendering decides nothing; each rendering is read once for each command, at the cost of one or two requests, and the sweep and the digest have limits of their own |
 | `test_discussions.py` | The first answers in Discussions: the event, the limits, the context, the checks of the answer and the set-up |
-| `test_graphql_contract.py` | Every GraphQL document against the copy of GitHub's schema in `github/` |
+| `test_graphql_contract.py` | Every GraphQL document against the copy of GitHub's schema in `github/`, and against what GitHub refuses besides it: a list without a page of up to 100 items, and more than 500,000 nodes |
 | `test_rest_contract.py` | Every REST request against the copy of GitHub's OpenAPI description in `github/`, the version that every call asks for, and `scripts/github_schemas.py`, which keeps the copies current |
-| `test_properties.py`, `test_lifecycle_properties.py` | Property tests of the cleaning, of whole comments and of the lifecycle |
+| `test_properties.py` | Property tests of the cleaning, of the answers of the engine and of whole comments |
+| `test_lifecycle_properties.py` | The life of an issue in any order of events, as three state machines: the waiting for its reporter, the notice of a duplicate, and the way from the fix to the release. Each checks what the comments of the assistant promise |
 | `oracle.py`, `test_oracle.py` | The Markdown parser that judges the cleaning, held to what GitHub's renderer does |
 | `test_converter.py` | The converter of way D, `markdown_of`: each row of its closed list, what fails closed, the references and addresses, its bounds and its speed, on GitHub's HTML of the texts of `fixtures/renderings.json` and of the fixtures of marker words |
 | `test_reading.py` | The switch `reading`: its two values, `rendered` the default, the input before `[context] reading` and the default, the discussion assistant on `cleaned`, the requests of the sources the same on both, each reader on both values, uploaded pictures, the attachments of the two steps, a fixture with its recorded renderings and a text of it without one, and the Canary's issue on both values |
@@ -23,7 +24,7 @@
 | `test_setup.py`, `test_templates.py` | `install`, `check`, the settings and the workflow templates |
 | `test_engines.py` | The engines next to Claude: their schemas, rules and firewall policies, and the command lines that `analyze` runs |
 | `test_evaluate.py` | `evaluate`: the choice of the closed issues, GitHub as it was when each was opened, the replays with a fake engine, the precision and recall and the report |
-| `test_docs.py` | The website and the README |
+| `test_docs.py` | The website and the README: every page and heading that a page, the code or a workflow names, and the German pages, which name the same keys, numbers and links as their English twins |
 | `test_coach.py` | The explanations of the checks of this project, which the PR coach shows when a job of the Action test fails |
 | `test_renovated_values.py` | No test names a value that Renovate moves, such as the commit of an action, the tag or digest of an image or a version below `# renovate:`, so that an update passes on Renovate's own branch |
 | `test_workflow_test.py` | The Workflow test: its calls of the reusable workflows, the smoke test and `scripts/workflow_test.py` |
@@ -40,6 +41,7 @@
 - **Lists come in pages.** A list of the REST API has pages of 30 items, or of up to 100 that the path asks for with `per_page`. A reader that pages, with `pages=True` as `gh api --paginate` does, gets every item; one that doesn't gets the page that the path names, the first unless it names another. `make_comments(150)` builds a thread longer than a page, and `test_every_list_is_read_to_its_last_page` holds each reader to the last one.
 - **A write has the body that GitHub reads.** A body without a key that GitHub needs, with one that it ignores, with a reaction, a colour or a reason for closing that it doesn't know, or with a text or a rationale longer than GitHub takes fails the test.
 - **A write leaves its event.** What the assistant labels, assigns, closes, reopens or locks stands on the timeline, `event_store`, and moves `updated_at`, as on GitHub: a second run in a test reads what the first one did.
+- **An account is one that GitHub knows.** `account` and `author_node` give a name that ends in `[bot]` the type `Bot`, which GraphQL names without its `[bot]`.
 - **A failure is one call away.** `github.fail("^POST issues/12/comments")` lets every matching call fail, with a rate limit or with the error that it is given.
 
 `github.calls` lists every call, and `github.writes_made()` those that change something.

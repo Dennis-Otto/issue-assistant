@@ -611,6 +611,17 @@ def conversing(issue: dict[str, Any], comment: dict[str, Any]) -> bool:
     return given is None or bool(refusal(comment, given))
 
 
+def objecting(issue: dict[str, Any], comment: dict[str, Any]) -> bool:
+    """Whether the comment says that the issue is no duplicate, where it follows the
+    notice or the closing of one: every comment of the conversation does, and of the
+    commands `/assistant not-duplicate`, which says just that. The event job carries
+    that one out, so the sweep meets it only where the job never ran."""
+    given = command_of(issue, comment)
+    return conversing(issue, comment) or (
+        given is not None and given.name == "not-duplicate"
+    )
+
+
 def defined_label(config: Config, starter: Label) -> Label:
     """A label that the assistant creates when it needs it, as labels.toml defines
     it or else as `starter` does."""

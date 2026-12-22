@@ -9,6 +9,7 @@ same way against how it read them before.
 """
 
 import collections
+import copy
 import dataclasses
 import itertools
 import json
@@ -406,13 +407,10 @@ def test_answers_come_from_a_schema_only_if_every_keyword_is_followed(schema):
 
 
 @given(TEXT)
-def test_any_answer_is_checked_or_refused(raw):
+def test_any_text_that_is_no_answer_is_refused(raw):
     for mode in assistant.MODES:
-        try:
-            answer = assistant.parse_answer(mode, raw, CONFIG)
-        except assistant.AssistantError:
-            continue
-        assert assistant.validate(assistant.answer_schema(mode, CONFIG), answer) == []
+        with pytest.raises(assistant.AssistantError):
+            assistant.parse_answer(mode, raw, CONFIG)
 
 
 JSON = st.recursive(
@@ -426,10 +424,60 @@ JSON = st.recursive(
 def test_the_schema_check_describes_every_value(value):
     for mode in assistant.MODES:
         problems = assistant.validate(assistant.answer_schema(mode, CONFIG), value)
-        assert all(isinstance(problem, str) for problem in problems)
-        if not problems:
-            # What passes the check is posted, so it must survive the parser too.
-            assistant.parse_answer(mode, json.dumps(value), CONFIG)
+        assert problems and all(isinstance(problem, str) for problem in problems)
+
+
+def changed(data, value):
+    """The value with one of its parts, at any depth, left out, added or replaced."""
+    parts = (
+        sorted(value)
+        if isinstance(value, dict)
+        else range(len(value))
+        if isinstance(value, list)
+        else ()
+    )
+    if not parts or data.draw(st.integers(0, 4), label="replaced here") == 0:
+        return data.draw(JSON, label="another value")
+    value = copy.copy(value)
+    part = data.draw(st.sampled_from(parts), label="the part")
+    how = data.draw(st.sampled_from(["deeper", "without", "more"]), label="how")
+    if how == "deeper":
+        value[part] = changed(data, value[part])
+    elif how == "without":
+        del value[part]
+    elif isinstance(value, dict):
+        value[data.draw(st.text(), label="another key")] = data.draw(JSON)
+    else:
+        value.append(data.draw(JSON))
+    return value
+
+
+# An answer alone, and as an engine writes it that can't enforce the schema.
+WRITTEN = ["{}", "```json\n{}\n```", "Here is the answer:\n\n{}\n\nThat is all."]
+
+
+@hypothesis.settings(suppress_health_check=[hypothesis.HealthCheck.too_slow])
+@given(st.sampled_from(assistant.MODES), st.sampled_from(WRITTEN), st.data())
+def test_any_answer_is_checked_or_refused(mode, written, data):
+    """An answer that fits its schema is taken, however the engine wrote it, and of
+    one with a part left out, added or replaced only what fits: what passes is posted."""
+    schema = assistant.answer_schema(mode, CONFIG)
+    whole = answer_of(schema, Drawn(data))
+    fits = data.draw(st.booleans(), label="as it is")
+    value = whole if fits else changed(data, whole)
+    try:
+        answer = assistant.parse_answer(
+            mode, written.replace("{}", json.dumps(value)), CONFIG
+        )
+    except assistant.AssistantError as refused:
+        hypothesis.event("refused")
+        # Hex as long as a key, which any text may hold, is refused in every answer.
+        assert not fits or "looks like a token" in str(refused)
+        return
+    hypothesis.event("taken")
+    assert assistant.validate(schema, answer) == []
+    # Nothing comes in that the engine didn't write.
+    assert set(answer) <= set(value)
 
 
 TOKENS = st.one_of(
@@ -1922,13 +1970,20 @@ def secret(index):
     return f"Qzx{index}collapsedword"
 
 
+def attached(index):
+    """The address of a file that only a collapsed comment attaches."""
+    return f"https://github.com/user-attachments/files/{index}/{secret(index)}.txt"
+
+
 @given(THREAD)
 def test_the_engine_reads_no_text_of_a_comment_that_github_shows_collapsed(thread):
     comments = [
         make_comment(
             index,
             author,
-            f"{text} {secret(index)}" if minimized is not None else text,
+            f"{attached(index)}\n\n{text} {secret(index)}"
+            if minimized is not None
+            else text,
             1,
             "OWNER" if author == "owner" else "NONE",
             minimized=minimized,
@@ -1945,7 +2000,7 @@ def test_the_engine_reads_no_text_of_a_comment_that_github_shows_collapsed(threa
     # Every comment keeps its heading and so its number on the page.
     for index in range(1, len(thread) + 1):
         assert f"\n## Comment {index} by " in rendered
-    # Nor does anything else that the AI reads of them, or decides from them.
+    # Nor are the files that they attach downloaded for the AI.
     assert not {
         item.comment for item in assistant.attachments_of(issue, comments, REPOSITORY)
     } & set(hidden)
@@ -2346,6 +2401,7 @@ def test_the_converters_links_lead_where_github_html_leads(text):
 # it or escapes it, as the reading of where GitHub ends an address meets them.
 ADDRESS_PIECES = st.sampled_from(
     [
+        "https://github.com/user-attachments/files/1/log.txt",
         "https://github.com/user-attachments/files/1/",
         "https://github.com",
         "/user-attachments/assets/0f9a7e1c-1111-2222-3333-444455556666",

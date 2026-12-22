@@ -401,11 +401,20 @@ BLUEPRINT_WORKFLOWS = sorted(
 # The workflows of this project alone, which the blueprint renders none of: the
 # reusable workflows, which every repository calls, and those of its own checks.
 PROJECT_WORKFLOWS = sorted(set(OWN.glob("*.yml")) - set(BLUEPRINT_WORKFLOWS))
-# The templates and the workflows of this project alone.
-WORKFLOWS = sorted(TEMPLATES.glob("*.yml")) + PROJECT_WORKFLOWS
+# The variants of the templates, which a key of config.toml has install write in the
+# place of a template, of which that of issue-assistant.yml has a job of its own
+# behind Harden-Runner (decision 0037).
+VARIANT_WORKFLOWS = {
+    f"variants/{path.name}": path
+    for path in sorted((assistant.VARIANTS / assistant.WORKFLOWS).glob("*.yml"))
+}
+# What install writes: the templates and their variants.
+INSTALLED = [*sorted(TEMPLATES.glob("*.yml")), *VARIANT_WORKFLOWS.values()]
+# The templates, their variants and the workflows of this project alone.
+WORKFLOWS = INSTALLED + PROJECT_WORKFLOWS
 # Every workflow, for a rule of a name of this project, such as its input canary,
 # which no test of the blueprint knows.
-EVERY_WORKFLOW = sorted(TEMPLATES.glob("*.yml")) + sorted(OWN.glob("*.yml"))
+EVERY_WORKFLOW = INSTALLED + sorted(OWN.glob("*.yml"))
 
 
 def workflow_id(path):
@@ -425,9 +434,13 @@ def test_the_tests_leave_the_blueprint_s_workflows_to_the_blueprint():
     # The bots of the blueprint, which change with its releases, are its own.
     assert OWN / "screenshot-bot.yml" in BLUEPRINT_WORKFLOWS
     assert OWN / "issue-assistant.yml" in BLUEPRINT_WORKFLOWS
-    # The templates, the reusable workflows that every repository calls and the
-    # checks of this project are checked here.
-    assert set(TEMPLATES.glob("*.yml")) <= set(WORKFLOWS)
+    # The templates and their variants, the reusable workflows that every repository
+    # calls and the checks of this project are checked here.
+    assert set(INSTALLED) <= set(WORKFLOWS)
+    assert {path.parent for path in INSTALLED} == {
+        TEMPLATES,
+        assistant.VARIANTS / assistant.WORKFLOWS,
+    }
     assert {path.name for path in PROJECT_WORKFLOWS} == {
         "action-test.yml",
         "canary.yml",
@@ -1033,7 +1046,6 @@ def test_the_error_of_the_block_names_its_likely_causes():
     assert unreachable.split(",")[0] == "No request to api.github.com"
 
 
-@pytest.mark.parametrize("workflow", list(JOBS_WITH_THE_AI))
 @pytest.mark.parametrize(
     ("blocked", "github", "code", "pauses", "error"),
     [
@@ -1063,7 +1075,7 @@ def test_the_error_of_the_block_names_its_likely_causes():
     ],
 )
 def test_the_ai_runs_only_where_the_block_holds(
-    tmp_path, workflow, blocked, github, code, pauses, error
+    tmp_path, blocked, github, code, pauses, error
 ):
     """The step asks for example.com, a host of no firewall policy, for up to a
     minute, since Harden-Runner waits only about ten seconds for its agent, so its
@@ -1071,12 +1083,9 @@ def test_the_ai_runs_only_where_the_block_holds(
     apart, that fail to resolve, connect or answer in time count as the block. Then
     api.github.com, a host of every policy, has to answer within a minute, so that a
     network that reaches no host isn't taken for the block; otherwise the job stops
-    before the AI."""
-    (holds,) = [
-        step
-        for step in JOBS_WITH_THE_AI[workflow]["steps"]
-        if step.get("name") == NETWORK_BLOCK
-    ]
+    before the AI. Every job of the AI has this very step, as
+    test_every_job_that_makes_sure_of_the_block_runs_one_script checks."""
+    holds = step_named(JOBS["analyze"], NETWORK_BLOCK)
     policy = assistant.allowed_hosts(
         (assistant.TEMPLATES / assistant.FIREWALL).read_text(encoding="utf-8")
     )
@@ -1174,12 +1183,6 @@ WITH_THE_FIREWALL_POLICY = {
     ("action-test.yml", "fallback"),
     ("reusable-discussion-assistant.yml", RESERVE),
     ("reusable-issue-assistant.yml", RESERVE),
-}
-# The variants of the templates, of which that of issue-assistant.yml has a job of
-# its own behind Harden-Runner (decision 0037).
-VARIANT_WORKFLOWS = {
-    f"variants/{path.name}": path
-    for path in sorted((assistant.VARIANTS / assistant.WORKFLOWS).glob("*.yml"))
 }
 HARDENED_JOBS = [
     (label, name, job, step)
@@ -2023,7 +2026,7 @@ def test_no_workflow_passes_reading():
     workflow here does either (#585)."""
     callers = [
         (path.name, job_name)
-        for path in [*EVERY_WORKFLOW, *VARIANT_WORKFLOWS.values()]
+        for path in EVERY_WORKFLOW
         for job_name, job in load(path)["jobs"].items()
         if "uses" in job and "reading" in (job.get("with") or {})
     ]
@@ -2632,16 +2635,63 @@ def test_install_finds_every_pin_of_the_action():
     )
 
 
+# What a stranger writes, as an event names it: the title and the text of an issue, a
+# comment, a discussion or a pull request, the message of a commit and the name of a
+# branch of a fork; and the whole event, which holds them all.
+FROM_A_STRANGER = re.compile(
+    r"github\.event\.[\w.*\[\]'-]*\b(title|body|message|description|ref)\b"
+    r"|github\.head_ref|head_branch|toJSON\(github(\.event)?\)",
+    re.IGNORECASE,
+)
+
+
+def values_of(node):
+    """Every text of a part of a workflow, but the conditions and the groups of
+    concurrency, which GitHub reads itself and no script gets."""
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key not in ("if", "concurrency"):
+                yield from values_of(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from values_of(value)
+    else:
+        yield str(node)
+
+
 @pytest.mark.parametrize("path", WORKFLOWS, ids=workflow_id)
 def test_untrusted_text_never_reaches_a_shell_script(path):
     for job_name, step in steps(path):
-        script = step.get("run", "")
         # Values reach scripts only through the environment.
-        assert "${{" not in script, (job_name, step.get("name"))
-        for value in (step.get("env") or {}).values():
-            assert not re.search(
-                r"github\.event\.(issue|comment)\.(title|body)", str(value)
-            )
+        for script in (step.get("run", ""), (step.get("with") or {}).get("script", "")):
+            assert "${{" not in script, (job_name, step.get("name"))
+    # And no text of a stranger does, nor as an input of an action, a job or a workflow.
+    found = [value for value in values_of(load(path)) if FROM_A_STRANGER.search(value)]
+    assert not found
+
+
+@pytest.mark.parametrize(
+    ("value", "strange"),
+    [
+        ("${{ github.event.issue.title }}", True),
+        ("${{ github.event.comment.body }}", True),
+        ("${{ github.event.discussion.body || '' }}", True),
+        ("${{ github.event.pull_request.head.ref }}", True),
+        ("${{ github.event.commits[0].message }}", True),
+        ("${{ github.event.workflow_run.head_branch }}", True),
+        ("${{ github.head_ref }}", True),
+        ("${{ toJSON(github.event) }}", True),
+        ("${{ github.event.issue.number }}", False),
+        ("${{ github.event.repository.default_branch }}", False),
+        ("${{ github.event.pull_request.head.repo.full_name }}", False),
+        ("${{ fromJSON(toJSON(job)).workflow_sha }}", False),
+        ("${{ github.ref_name }}", False),
+    ],
+)
+def test_the_rule_of_untrusted_text_knows_what_a_stranger_writes(value, strange):
+    workflow = {"jobs": {"a": {"env": {"X": value}, "if": "github.head_ref"}}}
+    found = [text for text in values_of(workflow) if FROM_A_STRANGER.search(text)]
+    assert found == ([value] if strange else [])
 
 
 def test_the_action_passes_every_input_through_the_environment():

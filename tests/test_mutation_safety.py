@@ -49,9 +49,15 @@ MARKER = "mutation_unsafe"
 # The calls that read the file whose path they are called on or are given, or list
 # the modules of the folder.
 READS = {"read_text", "read_bytes", "open", "glob", "rglob", "iterdir"}
-# The functions of inspect that read the source of what they are given, and that of
-# tests/support.py that reads the whole package.
-SOURCE_OF = {"getsource", "getsourcelines", "findsource", "package_source"}
+# The functions of inspect that read the source of what they are given, and those of
+# tests/support.py that read the whole package.
+SOURCE_OF = {
+    "getsource",
+    "getsourcelines",
+    "findsource",
+    "package_source",
+    "package_tree",
+}
 # The helpers of tests/support.py and of the timing tests that time a reading of the
 # package, whatever a test gives them: the growth of a reading and its CEILING, or the
 # processor time of three tries.
@@ -479,6 +485,9 @@ READERS = {
     ),
     "the helper of tests/support.py": (
         "def test_a():\n    assert 'x' in package_source()\n"
+    ),
+    "the tree of tests/support.py": (
+        "def test_a():\n    assert list(ast.walk(package_tree()))\n"
     ),
     "the source of a function": (
         "def test_a():\n    inspect.getsource(assistant.main)\n"

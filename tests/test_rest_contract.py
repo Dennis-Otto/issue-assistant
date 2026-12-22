@@ -36,7 +36,7 @@ from support import (
     blueprint_files,
     fake_gh,
     make_issue,
-    package_source,
+    package_tree,
     schemas,
 )
 
@@ -300,10 +300,10 @@ def method_of(call: ast.Call) -> str:
     return "GET"
 
 
-def requests_in(source: str) -> Iterator[tuple[int, str, str]]:
-    """Each REST request of the source with its line, its method and its path and
+def requests_in(tree: ast.Module) -> Iterator[tuple[int, str, str]]:
+    """Each REST request of the code with its line, its method and its path and
     query. A method that only hands on what its callers name has its callers read."""
-    for function in functions_of(ast.parse(source)):
+    for function in functions_of(tree):
         if function.name in SENDERS:
             continue
         known: dict[str, str] = {}
@@ -334,19 +334,18 @@ def requests_in(source: str) -> Iterator[tuple[int, str, str]]:
                 yield node.lineno, *request
 
 
-def problems_in(source: str) -> list[str]:
+def problems_in(tree: ast.Module) -> list[str]:
     return [
         f"line {line}: {problem}"
-        for line, method, request in requests_in(source)
+        for line, method, request in requests_in(tree)
         for problem in schemas.pinned().problems(method, request)
     ]
 
 
 @pytest.mark.mutation_unsafe
 def test_every_rest_request_of_the_script_is_in_github_s_description():
-    source = package_source()
-    assert problems_in(source) == []
-    requests = {request for _, _, request in requests_in(source)}
+    assert problems_in(package_tree()) == []
+    requests = {request for _, _, request in requests_in(package_tree())}
     # The reading finds each kind of call, also those that build their path in steps.
     own = f"repos/{REPOSITORY}"
     assert {
@@ -387,7 +386,7 @@ def test_a_wrong_request_in_the_source_fails(code, problem):
     source = (
         f"class GitHub:\n    def read(self, github, name, number):\n        {code}\n"
     )
-    (found,) = problems_in(source)
+    (found,) = problems_in(ast.parse(source))
     assert found.startswith("line 3: ") and problem in found
 
 
@@ -405,7 +404,7 @@ def test_a_wrong_request_in_the_source_fails(code, problem):
 def test_a_request_that_the_reading_can_t_read_fails(code):
     source = f"def read(self, name):\n    {code}\n"
     with pytest.raises(AssertionError, match="line 2"):
-        list(requests_in(source))
+        list(requests_in(ast.parse(source)))
 
 
 def test_the_reading_follows_a_path_that_a_function_builds_in_steps():
@@ -419,7 +418,7 @@ def test_the_reading_follows_a_path_that_a_function_builds_in_steps():
         "def rest(self, path):\n"
         "    return self.now.rest(path)\n"
     )
-    assert list(requests_in(source)) == [
+    assert list(requests_in(ast.parse(source))) == [
         (3, "PUT", f"repos/{REPOSITORY}/environments/1"),
         (4, "GET", f"repos/{REPOSITORY}/environments/1/secrets?per_page=100"),
         (6, "GET", f"repos/{REPOSITORY}/x?a=b&c=1"),
@@ -489,7 +488,7 @@ def test_every_kind_of_call_asks_for_the_version_of_the_api(
 def test_every_call_of_gh_api_goes_through_the_one_method_that_adds_the_version():
     commands = [
         node.elts
-        for node in ast.walk(ast.parse(package_source()))
+        for node in ast.walk(package_tree())
         if isinstance(node, ast.List)
         and node.elts
         and isinstance(node.elts[0], ast.Constant)
