@@ -3074,6 +3074,7 @@ EVERYDAY = {
         "Po aktualizacji aplikacja nie działa.",
         "Nie mogę się zalogować na swoje konto.",
         "Przycisk zapisu nic nie robi.",
+        "Błąd połączenia po aktualizacji.",
     ],
     "pt": [
         "Olá, depois da atualização o aplicativo não abre mais.",
@@ -3085,6 +3086,7 @@ EVERYDAY = {
     "tr": [
         "Bu sürüm ile senkronizasyon çalışmıyor.",
         "Bir hata var ve uygulama açılmıyor.",
+        "Güncellemeden sonra kart boş kalıyor.",
     ],
 }
 
@@ -4054,6 +4056,22 @@ def test_the_digest_lists_a_comment_after_the_release_of_a_muted_issue(config, c
         ]
     else:
         assert found == []
+
+
+def test_the_digest_reads_no_comments_of_an_issue_that_a_person_closed(config):
+    """Every new issue gets `needs-triage`, and one that a maintainer closes keeps it:
+    the digest read the comments of each of them every morning, a request each, until
+    the requests that a repository has for the hour were spent."""
+    closed = [
+        make_issue(number, state="closed", state_reason=reason, closed_at=at(2))
+        for number, reason in ((20, "completed"), (21, "not_planned"), (22, None))
+    ]
+    github = FakeGitHub(config, closed_duplicate(), *closed)
+    github.comment_store[12] = []
+    github.calls.clear()
+    assert assistant.objected_closings(github, NOW) == []
+    comments = [path for _, path, *_ in github.calls if "/comments" in path]
+    assert comments == ["issues/12/comments?per_page=100"]
 
 
 def test_a_comment_after_the_release_of_a_muted_issue_keeps_it_unlocked(config):
@@ -17963,9 +17981,9 @@ def test_the_search_for_issues_builds_the_gh_command(monkeypatch, tmp_path):
             [
                 "gh",
                 "api",
+                "search/issues",
                 "--method",
                 "GET",
-                "search/issues",
                 "-f",
                 f"q=repo:{REPOSITORY} is:issue (live OR card)",
                 "-F",
@@ -18215,6 +18233,14 @@ def test_the_error_of_gh_reads_its_command_its_pages_and_its_kind():
             True,
         ),
         ("http2: server sent GOAWAY and closed the connection", True),
+        # The words of GraphQL for a query that GitHub gave up on, with status 200.
+        (
+            "Something went wrong while executing your query. This may be the result of "
+            "a timeout, or it could be a GitHub bug. Please include `0400:1A` when "
+            "reporting this issue.",
+            True,
+        ),
+        ("We couldn't respond to your request in time. Sorry about that.", True),
         # No moment of GitHub: the same read would fail again.
         ("To get started with GitHub CLI, please run:  gh auth login", False),
         ("no EOFs here, as a word of its own", False),

@@ -32,6 +32,14 @@ NETWORK_FAILURE = re.compile(
     r"|timeout awaiting response headers|context deadline exceeded|Client\.Timeout",
     re.IGNORECASE,
 )
+# The words of GraphQL for a query that GitHub gave up on, mostly for its time: it
+# sends them as an error of the answer, without a type, with the status 200 or a
+# server error, and gh names no status for the first.
+QUERY_FAILURE = re.compile(
+    r"something went wrong while executing your query"
+    r"|couldn't respond to your request in time",
+    re.IGNORECASE,
+)
 # The waits before a read runs again after a server error, one for each try.
 SERVER_ERROR_WAITS = (2, 4, 8)
 # GitHub asks to wait a minute after a secondary rate limit when the response has
@@ -113,13 +121,15 @@ class GitHubError(Exception):
         )
 
     def transient(self) -> bool:
-        """Whether GitHub failed for a moment: a server error or a broken connection.
+        """Whether GitHub failed for a moment: a server error, a query that it gave
+        up on or a broken connection.
 
         Whether a write happened is open then, so only a read runs again.
         """
         if self.status is not None:
             return self.status >= 500
-        return bool(NETWORK_FAILURE.search(str(self)))
+        text = str(self)
+        return bool(NETWORK_FAILURE.search(text) or QUERY_FAILURE.search(text))
 
     def wait(self, tries: int, read: bool) -> int | None:
         """The seconds to wait before the call runs again; None if it shouldn't."""

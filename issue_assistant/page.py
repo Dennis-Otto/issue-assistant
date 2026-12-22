@@ -35,14 +35,12 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
-from .converter import (
+from .converter import DEEPEST, Converted, markdown_of
+from .github_html import (
     CHIP,
-    DEEPEST,
     HIDDEN_TAGS,
     INLINE_TAGS,
-    Converted,
     HtmlElement,
-    markdown_of,
     tree_of,
     unknown_part,
 )

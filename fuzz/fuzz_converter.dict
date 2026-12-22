@@ -78,3 +78,12 @@
 "#"
 "https://private-user-images.githubusercontent.com/1/2-0123abcd-0123-4567-89ab-0123456789ab.png?jwt="
 "https://github.com/user-attachments/assets/"
+
+# The frames that GitHub adds to a text: a mail, a player, a box of code and a label.
+"<div class=\"email-fragment\">"
+"<div class=\"email-quoted-reply\">"
+"<div class=\"email-hidden-reply\">"
+"<details class=\"details-reset\"><summary><span class=\"m-1\">a.mp4</span></summary><video src=\"x\"></video></details>"
+"<div class=\"Box Box--condensed\"><a href=\"x\">a</a></div>"
+"<a class=\"IssueLabel\" href=\"x\">a</a>"
+"\x0a\x0a"
