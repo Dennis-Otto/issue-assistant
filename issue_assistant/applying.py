@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass, field
+from datetime import timedelta
 from typing import Any
 
 from .answer import parse_answer
@@ -41,6 +42,7 @@ from .issues import (
     collapsed,
     edited_since,
     follow_up_due,
+    is_bot,
     is_maintainer,
     judged_comment,
     judges,
@@ -406,6 +408,26 @@ def assign_owners(
     return owners
 
 
+# How long after the opening of an issue GitHub gives it the labels of its form, as
+# labels that its reporter added.
+OPENING = timedelta(minutes=1)
+
+
+def changed_by_people(github: GitHub, issue: dict[str, Any]) -> set[str]:
+    """The labels that a person added to the issue or removed from it, by its timeline:
+    a maintainer, as nobody else may. Not those that it opened with, which its form
+    chose, nor those of a bot, the assistant among them."""
+    opened = created(issue) + OPENING
+    reporter = login(issue.get("user"))
+    return {
+        str((event.get("label") or {}).get("name") or "")
+        for event in github.events(issue["number"])
+        if event["event"] in {"labeled", "unlabeled"}
+        and not is_bot(event.get("actor"))
+        and not (login(event.get("actor")) == reporter and created(event) <= opened)
+    }
+
+
 def apply_labels(
     github: GitHub,
     issue: dict[str, Any],
@@ -419,19 +441,25 @@ def apply_labels(
     areas and topics, and a priority to an issue without one; with `assign`, assign
     an issue that nobody is assigned to to the owners of its areas.
 
-    The labels in `keep` stay as they are, added or removed: someone changed them.
+    The labels in `keep` stay as they are, added or removed, and so do those that a
+    person changed at any time: the assistant neither brings back what a maintainer
+    took away nor takes away what they gave. An issue whose kind they chose keeps it
+    alone, with its issue type.
     """
     current = label_names(issue)
+    changed = changed_by_people(github, issue).union(keep)
     kind = answer["kind"]
-    if NEEDS_TRIAGE in current:
-        for name in config.group("type"):
-            if name in current and name != kind and name not in keep:
+    kinds = config.group("type")
+    chosen = not changed.isdisjoint(current.intersection(kinds))
+    if NEEDS_TRIAGE in current and not chosen:
+        for name in kinds:
+            if name in current and name != kind:
                 github.remove_label(issue["number"], name)
-    wanted = [kind, *answer["areas"], *answer["topics"]]
+    wanted = [*([] if chosen else [kind]), *answer["areas"], *answer["topics"]]
     added = [
         name
         for name in dict.fromkeys(wanted)
-        if name not in current and name not in keep
+        if name not in current and name not in changed
     ]
     github.add_explained_labels(issue, added, label_rationale(answer, config))
     if priority := chosen_priority(github, issue, answer, config, keep):
@@ -439,7 +467,8 @@ def apply_labels(
             issue, [priority], plain(answer["priority_rationale"], config)
         )
         added.append(priority)
-    apply_issue_type(github, issue, kind, config, keep)
+    if not chosen:
+        apply_issue_type(github, issue, kind, config, changed)
     if assign:
         assign_owners(github, issue, current.union(added), config)
     return added
@@ -630,6 +659,11 @@ def apply_open_issue(
                 "conversation, or its questions changed; nothing posted."
             ]
     if answer["kind"] == "spam":
+        if INVALID in changed_by_people(github, issue):
+            return [
+                f"#{number} looks like spam, but a maintainer decided on {INVALID} "
+                "already: nothing done."
+            ]
         github.add_explained_labels(issue, [INVALID], label_rationale(answer, config))
         if backlog is not None:
             backlog.labels = [INVALID]
@@ -760,6 +794,13 @@ def acted_on(
     return comments, judged
 
 
+def refuse_without_text(answer: dict[str, Any], config: Config) -> None:
+    """Refuse an answer to a question or a discussion of which nothing would show: the
+    schema asks for its text, but an AI can leave it empty."""
+    if not sanitize(answer["answer"], config):
+        raise AssistantError("The engine's answer has no text; nothing was posted.")
+
+
 def has_its_answer(comments: list[dict[str, Any]], judged: dict[str, Any]) -> bool:
     """Whether the assistant answered the maintainer's question `judged` already."""
     question = str(judged["id"])
@@ -788,10 +829,12 @@ def apply_maintainer_reply(
         return [found]
     comments, judged = found
     author = login(issue.get("user"))
+    # In a comment or by an edit of the text, whose own event saw no `needs-info` yet.
+    asked = created(judged)
     if any(
-        login(comment.get("user")) == author and created(comment) > created(judged)
+        login(comment.get("user")) == author and created(comment) > asked
         for comment in comments
-    ):
+    ) or edited_since(github, issue, asked):
         return [f"The reporter of #{number} already answered."]
     github.add_labels(number, [NEEDS_INFO])
     return [f"#{number} waits for the reporter: {reason}"]
@@ -818,6 +861,7 @@ def apply_maintainer_question(
     comments, judged = found
     if not repeat and has_its_answer(comments, judged):
         return [f"The question on #{number} has its answer already; nothing posted."]
+    refuse_without_text(answer, config)
     numbers = named_numbers(
         github,
         number,
@@ -918,6 +962,7 @@ def answer_open_discussion(
     # Nothing about a possible vulnerability is discussed in public: no questions,
     # no files and no other issue.
     if not answer["security_report"]:
+        refuse_without_text(answer, config)
         asks = [ask.strip() for ask in answer["missing_information"] if ask.strip()]
         reasons = [item["reason"] for item in answer["references"]]
         texts = [answer["answer"], answer["maintainer_summary"], *asks, *reasons]

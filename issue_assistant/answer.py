@@ -26,12 +26,20 @@ SECRET = re.compile(
     # Keys of the Google APIs, which an engine may hold, and the tokens of GitLab,
     # Stripe, Hugging Face and Telegram bots, also not at the end of a word.
     r"|(?<![A-Za-z0-9])AIza[0-9A-Za-z_-]{35}"
-    r"|(?<![A-Za-z0-9])glpat-[A-Za-z0-9_-]{20,}"
+    r"|(?<![A-Za-z0-9])gl(?:pat|dt|rt|cbt|ptt|ft|soat|agent|oas|imt)-[A-Za-z0-9_-]{20,}"
     r"|(?<![A-Za-z0-9])[sr]k_live_[A-Za-z0-9]{20,}"
     r"|(?<![A-Za-z0-9])hf_[A-Za-z0-9]{30,}"
     r"|(?<![A-Za-z0-9])[0-9]{8,10}:[A-Za-z0-9_-]{35}(?![A-Za-z0-9_-])"
+    # Tokens of Discord bots, which start with the number of the bot in Base64, so with
+    # characters that three digits give, of Docker Hub and of the apps of Shopify, and
+    # the secrets of OAuth clients of Google.
+    r"|(?<![A-Za-z0-9])(?:[MNO][DTjz][AEIMQUYcgk][w-z0-5]){5,6}[A-Za-z0-9]{0,3}"
+    r"\.[A-Za-z0-9_-]{6}\.[A-Za-z0-9_-]{27,}"
+    r"|(?<![A-Za-z0-9])dckr_pat_[A-Za-z0-9_-]{20,}"
+    r"|(?<![A-Za-z0-9])shp(?:at|ca|pa|ss)_[0-9a-fA-F]{32}"
+    r"|(?<![A-Za-z0-9])GOCSPX-[A-Za-z0-9_-]{20,}"
     r"|eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}"
-    r"|-----BEGIN [A-Z ]*PRIVATE KEY-----"
+    r"|-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----"
     # Webhooks, whose address alone lets anyone post as their owner: up to the secret
     # at its end, which placeholders such as services/YOUR/WEBHOOK/URL lack.
     r"|hooks\.slack\.com/(?:services|triggers|workflows)/(?:[A-Za-z0-9]+/)+"
@@ -71,7 +79,7 @@ LABELED_HEX = re.compile(
     r"(?i:s)?[0-9]*(?:[_-]|(?<=[a-z0-9])[A-Z]|(?![\w-])))[\w-]+"
     r"[\"'`\]]*(?:\s+(?i:is|was|are|were|be|been|set|to|now|equals)(?![\w-])){0,3}"
     r"(?:\s*[:=]\s*|\s+)(?:[\[(]\s*)*[\"'`]*"
-    r"(?:(?i:bearer|token)\s+)?[0-9A-Fa-f]{40}"
+    r"(?:(?i:bearer|token)\s+)?(?P<hex>[0-9A-Fa-f]{40,}+)"
 )
 # A link to a repository on GitHub, whose owner and name people choose, up to the
 # path of a file or folder in it after the commit or branch. A name or a branch of 32
@@ -417,9 +425,15 @@ def mixes_like_a_key(token: str) -> bool:
     )
 
 
+# A row that opens or closes the fence around a JSON object.
+JSON_FENCE = re.compile(r"^```(?:json)?[ \t]*$", re.MULTILINE)
+
+
 def answer_json(raw: str) -> Any:
     """The JSON of the engine's answer. An engine that can't enforce the schema may
-    wrap it in a code fence, or write a sentence before or after it."""
+    wrap it in a code fence, or write a sentence before or after it. Where such a
+    sentence has braces of its own, the one object that stands in a fence counts; of
+    two, none does, as either may be a quote."""
     text = raw.strip()
     if fenced := re.fullmatch(r"```(?:json)?[ \t]*\n(.*)\n```", text, re.DOTALL):
         text = fenced[1]
@@ -433,7 +447,19 @@ def answer_json(raw: str) -> Any:
             return json.loads(text[start : end + 1])
         except ValueError:
             pass
+    blocks = [found for part in JSON_FENCE.split(text) if (found := json_object(part))]
+    if len(blocks) == 1:
+        return blocks[0]
     raise AssistantError(f"The engine's answer is no JSON: {problem}") from problem
+
+
+def json_object(text: str) -> dict[str, Any] | None:
+    """The JSON object that is all of the text; None for any other text."""
+    try:
+        found = json.loads(text)
+    except ValueError:
+        return None
+    return found if isinstance(found, dict) else None
 
 
 def without_nulls(schema: dict[str, Any], value: Any) -> Any:

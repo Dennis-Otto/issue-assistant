@@ -2823,6 +2823,18 @@ def test_yaml_is_read_with_pyyaml(tmp_path):
     assert problems == []
 
 
+def test_a_day_that_no_calendar_has_is_a_problem_of_the_file(tmp_path):
+    """As the placeholder of a date in an issue form, which PyYAML takes for a date and
+    raises an error of its own for: `check` names the file and goes on."""
+    path = tmp_path / "form.yml"
+    path.write_text("placeholder: 0000-00-00\n", encoding="utf-8")
+    with pytest.raises(assistant.SettingsError) as raised:
+        assistant.load_yaml(path, "form.yml")
+    (problem,) = raised.value.problems
+    assert problem.startswith("form.yml is no valid YAML: ")
+    assert assistant.yaml_of("day: 2026-13-40\n") is None
+
+
 def test_the_tool_files_are_where_the_action_expects_them():
     tool = Path(assistant.__file__).parent.parent
     assert tool == assistant.TOOL
@@ -3010,6 +3022,14 @@ def test_yaml_that_yq_writes_in_no_utf_8_is_named(monkeypatch, tmp_path):
         assistant.load_yaml(tmp_path / "form.yml", "form.yml")
     (problem,) = raised.value.problems
     assert problem.startswith("form.yml is no valid YAML: 'utf-8' codec can't decode")
+
+
+def test_a_second_document_that_yq_writes_is_named(monkeypatch, tmp_path):
+    """yq writes each document of the file one after the other, which is no JSON; with
+    PyYAML, the same file is a problem too."""
+    fake_yq(monkeypatch, b'{"a": 1}\n{"b": 2}\n')
+    with pytest.raises(assistant.SettingsError, match="no valid YAML: Extra data"):
+        assistant.load_yaml(tmp_path / "form.yml", "form.yml")
 
 
 def test_the_error_of_yq_beyond_ascii_is_named(monkeypatch, tmp_path):

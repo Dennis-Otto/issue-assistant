@@ -283,7 +283,8 @@ def test_the_language_follows_the_rendering_when_a_maintainer_names_a_duplicate(
     issue = make_issue(body=ENGLISH)
     github = FakeGitHub(config, issue, make_issue(13))
     github.comment_store[12] = [reporter_comment()]
-    assistant.mark_duplicate(github, issue, "#13", config, reader())
+    asked = make_comment(5, "maintainer", "/assistant duplicate #13", 0, "OWNER")
+    assistant.mark_duplicate(github, issue, asked, "#13", config, reader())
     assert chosen == ["de"]
 
 
