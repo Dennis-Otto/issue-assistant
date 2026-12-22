@@ -11,6 +11,7 @@ import pytest
 
 import issue_assistant as assistant
 from support import (
+    REPOSITORY,
     FakeGitHub,
     analysis,
     make_answer,
@@ -72,6 +73,23 @@ def test_a_run_on_the_backlog_chooses_the_oldest_issues_without_an_analysis(conf
     assert github.writes_made() == []
     read = [call[1] for call in github.calls if "/comments" in call[1]]
     assert read == ["issues/1/comments?per_page=100", "issues/7/comments?per_page=100"]
+
+
+def test_a_long_backlog_reads_the_boxes_of_all_its_issues(config, monkeypatch):
+    """The renderings come in requests of so many issues at a time, as far as the
+    choice goes: an issue of a later request is no issue that couldn't be read."""
+    monkeypatch.setattr(assistant.events, "REQUEST_TEXTS", 2)
+    github = FakeGitHub(config, *(make_issue(number) for number in range(1, 8)))
+    reader = assistant.TextReader(
+        REPOSITORY, assistant.READING_RENDERED, assistant.DECISION_RENDERING_LIMITS
+    )
+    config = dataclasses.replace(config, backlog_per_run=6)
+    payload = {"inputs": {"issue": "0", "mode": "backlog"}, "sender": OWNER}
+    plan = assistant.handle_event(
+        github, "workflow_dispatch", payload, config, "owner", 0, reader=reader
+    )
+    assert plan.backlog == [1, 2, 3, 4, 5, 6]
+    assert len(github.rendering.requests) == 3
 
 
 def test_the_next_run_goes_on_after_the_issue_that_it_names(config):

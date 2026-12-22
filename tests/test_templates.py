@@ -1791,61 +1791,13 @@ def test_the_attachments_of_a_real_issue_come_in_ci_behind_the_block_of_the_temp
     assert job["steps"][0] == JOBS["attachments"]["steps"][0]
     assert job["permissions"] == JOBS["attachments"]["permissions"]
     step = step_named(job, "Download the attachments of a real issue")
-    assert step["run"].startswith("python3 -m issue_assistant attachments --issue ")
-    assert step["env"]["GH_TOKEN"] == "${{ github.token }}"
-
-
-TEXT_CAME = {"url": "a", "status": "shortened", "file": "1.txt"}
-IMAGE_CAME = {"url": "b", "status": "read", "file": "image-2.png"}
-SENT_ELSEWHERE = {
-    "url": "c",
-    "status": "not downloaded",
-    "reason": "GitHub sent the download on to storage.example, none of its hosts",
-}
-
-
-@pytest.mark.parametrize(
-    ("index", "missing"),
-    [
-        (
-            [TEXT_CAME, SENT_ELSEWHERE, IMAGE_CAME, {"url": "d", "status": "too many"}],
-            "",
-        ),
-        ([TEXT_CAME, SENT_ELSEWHERE], "image"),
-        ([SENT_ELSEWHERE, IMAGE_CAME], "text file"),
-        ([], "text file"),
-    ],
-    ids=["both kinds", "no image", "no text file", "no file"],
-)
-def test_the_check_of_the_attachments_needs_a_text_file_and_an_image(
-    tmp_path, index, missing
-):
-    """The check fails with the reason of each file that didn't come in its log."""
-    run = step_named(attachments_job(), "Download the attachments of a real issue")[
-        "run"
+    assert step["run"].splitlines() == [
+        'python3 -m issue_assistant attachments --issue "$ISSUE"',
+        # What of them came, or is gone (tests/test_real_attachments.py).
+        'python3 scripts/real_attachments.py "$ISSUE"',
     ]
-    (script,) = re.findall(r"^python3 - <<'PY'\n(.+)^PY$", run, re.M | re.S)
-    folder = tmp_path / assistant.attachments.ATTACHMENTS
-    folder.mkdir(parents=True)
-    (folder / assistant.attachments.INDEX).write_text(json.dumps(index), "utf-8")
-    result = subprocess.run(
-        [sys.executable, "-c", script],
-        cwd=tmp_path,
-        capture_output=True,
-        encoding="utf-8",
-        check=False,
-    )
-    assert result.returncode == bool(missing), result.stderr
-    assert result.stderr == (
-        f"::error::No {missing} of the issue came from GitHub; the lines above say "
-        "why.\n"
-        if missing
-        else ""
-    )
-    assert (
-        "- not downloaded GitHub sent the download on to storage.example"
-        in (result.stdout)
-    ) is (SENT_ELSEWHERE in index)
+    assert step["env"]["GH_TOKEN"] == "${{ github.token }}"
+    assert step["env"]["ISSUE"].isdecimal()
 
 
 @pytest.mark.parametrize(

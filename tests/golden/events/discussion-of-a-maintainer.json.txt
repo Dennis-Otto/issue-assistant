@@ -1,0 +1,13 @@
+{
+  "plan": {
+    "issue": 12,
+    "mode": "none",
+    "notes": [
+      "Opened by a maintainer: no answer."
+    ],
+    "answers": null,
+    "marks": {}
+  },
+  "writes": [],
+  "requests": []
+}

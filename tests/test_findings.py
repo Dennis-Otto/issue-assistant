@@ -653,6 +653,24 @@ def test_the_scan_of_several_pull_requests_looks_after_each(
     assert all(alert["state"] == "open" for alert in github.alert_store)
 
 
+def test_the_open_alerts_of_every_scanned_pull_request_are_named(
+    monkeypatch, tmp_path, root, config, capsys
+):
+    github = FakeGitHub(config)
+    github.alert_store = [
+        make_alert(4, "CodeQL", pull_request=12),
+        make_alert(6, "CodeQL", pull_request=14),
+    ]
+    code, summary, _ = pull_request_findings(
+        monkeypatch, tmp_path, root, github, capsys, scan(numbers=[14, 12])
+    )
+    assert code == 0
+    assert (
+        f"- Alert #4 is open in pull request #12: {link(4)}\n"
+        f"- Alert #6 is open in pull request #14: {link(6)}\n"
+    ) in summary
+
+
 @pytest.mark.parametrize(
     ("store", "line"),
     [

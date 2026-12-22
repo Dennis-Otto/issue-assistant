@@ -1,0 +1,33 @@
+{
+  "plan": {
+    "issue": 12,
+    "mode": "none",
+    "notes": [
+      "#12 waits for the reporter."
+    ],
+    "answers": null,
+    "marks": {}
+  },
+  "writes": [
+    "add needs-info to #12",
+    "react with eyes to comment 5"
+  ],
+  "requests": [
+    [
+      "POST",
+      "issues/12/labels",
+      {
+        "labels": [
+          "needs-info"
+        ]
+      }
+    ],
+    [
+      "POST",
+      "issues/comments/5/reactions",
+      {
+        "content": "eyes"
+      }
+    ]
+  ]
+}

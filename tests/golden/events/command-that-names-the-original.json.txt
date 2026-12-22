@@ -1,0 +1,41 @@
+{
+  "plan": {
+    "issue": 12,
+    "mode": "none",
+    "notes": [
+      "Marked as a duplicate of #7; it closes in 3 days unless someone objects."
+    ],
+    "answers": null,
+    "marks": {}
+  },
+  "writes": [
+    "add possible-duplicate to #12",
+    "comment on #12",
+    "react with eyes to comment 5"
+  ],
+  "requests": [
+    [
+      "POST",
+      "issues/12/labels",
+      {
+        "labels": [
+          "possible-duplicate"
+        ]
+      }
+    ],
+    [
+      "POST",
+      "issues/12/comments",
+      {
+        "body": "<!-- issue-assistant:duplicate lang=de duplicate=7 -->\n@reporter, ein Maintainer hat dieses Issue als Duplikat von #7 markiert. Falls das stimmt, musst du nichts tun: Das Issue wird in 3 Tagen als Duplikat von #7 geschlossen, damit alles an einer Stelle bleibt. Ein 👍 bei #7 zeigt, dass mehr Leute betroffen sind. Geht es um etwas anderes, schreib einen Kommentar oder reagiere auf diesen Kommentar mit 👎, dann bleibt es offen.\n\n<sub>[So arbeitet der Assistent](https://github.com/owner/project/blob/HEAD/SUPPORT.md#what-happens-with-your-issue)</sub>\n"
+      }
+    ],
+    [
+      "POST",
+      "issues/comments/5/reactions",
+      {
+        "content": "eyes"
+      }
+    ]
+  ]
+}

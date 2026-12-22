@@ -1,0 +1,23 @@
+{
+  "plan": {
+    "issue": 12,
+    "mode": "none",
+    "notes": [
+      "#12 already waits for the reporter."
+    ],
+    "answers": null,
+    "marks": {}
+  },
+  "writes": [
+    "react with eyes to comment 5"
+  ],
+  "requests": [
+    [
+      "POST",
+      "issues/comments/5/reactions",
+      {
+        "content": "eyes"
+      }
+    ]
+  ]
+}

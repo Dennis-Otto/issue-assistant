@@ -39,6 +39,9 @@ schemas = importlib.util.module_from_spec(_spec)
 sys.modules[_spec.name] = schemas
 _spec.loader.exec_module(schemas)
 
+# The variables that pointed Git at a repository when the run began, which conftest.py
+# takes from every test: they may be what finds this checkout, as in a container.
+OWN_REPOSITORY: dict[str, str] = {}
 # The folder of the package, whose code package_source() reads.
 PACKAGE = Path(assistant.__file__).parent
 REPOSITORY = "owner/project"
@@ -143,13 +146,15 @@ def at(days_ago: float = 0) -> str:
 
 
 class Frozen(datetime):
-    """The clock of the tests, NOW, in place of the real one of main, which the
-    sweep reads: monkeypatch.setattr(assistant.cli, "datetime", Frozen). Without it, a
-    test of a sweep would change its result as the days pass."""
+    """The clock of every command that run_main runs, NOW in place of the real one,
+    unless a test moves `moment` on. With the real clock, a test of a sweep would
+    change its result as the days pass, and at the turn of a month."""
+
+    moment = NOW
 
     @classmethod
     def now(cls, tz=None):
-        return NOW.astimezone(tz)
+        return cls.moment.astimezone(tz)
 
 
 API = f"https://api.github.com/repos/{REPOSITORY}"
@@ -601,6 +606,13 @@ def paged(items, query, pages):
     return deepcopy(items[(page - 1) * size : page * size])
 
 
+# The most characters that GitHub takes of the text of an issue or a comment, of the
+# rationale of a label or a closing, as its GraphQL schema says of each, and of the
+# title of an issue.
+MOST_OF_A_BODY = 65_536
+MOST_OF_A_RATIONALE = 280
+MOST_OF_A_TITLE = 256
+
 # The reactions that GitHub knows.
 REACTIONS = {"+1", "-1", "laugh", "confused", "heart", "hooray", "rocket", "eyes"}
 
@@ -693,8 +705,10 @@ class FakeGitHub(assistant.GitHub):
         # The pages of merged pull requests read, which no test needs many of.
         self.pages = 0
         self.release_store: list[dict] = []
-        # Pairs of a merge commit and the tag of a release that contains it.
+        # Pairs of a merge commit and the tag of a release that contains it, and of
+        # one and the tag of a release that was made of that very commit.
         self.contained: set[tuple[str, str]] = set()
+        self.released: set[tuple[str, str]] = set()
         self.milestone_store: list[dict] = []
         # The open code scanning alerts; None where code scanning isn't set up.
         self.alert_store: list[dict] | None = []
@@ -763,19 +777,25 @@ class FakeGitHub(assistant.GitHub):
             None,
         )
 
+    def _happened(self, number, event, **details):
+        """A write of the assistant to an issue: GitHub adds its event to the
+        timeline and moves `updated_at` on."""
+        self._issue(number)["updated_at"] = self.time()
+        self.event_store.setdefault(number, []).append(
+            {
+                "event": event,
+                **details,
+                "actor": BOT_USER,
+                "created_at": self.time(),
+            }
+        )
+
     def _add(self, number, names):
         issue = self._issue(number)
         for name in names:
             if name not in assistant.label_names(issue):
                 issue["labels"].append({"name": name})
-                self.event_store.setdefault(number, []).append(
-                    {
-                        "event": "labeled",
-                        "label": {"name": name},
-                        "actor": BOT_USER,
-                        "created_at": self.time(),
-                    }
-                )
+                self._happened(number, "labeled", label={"name": name})
 
     def _gh(self, args, data=None, *, read=True):
         """GitHub's search of issues, the one call that the script sends to gh
@@ -934,11 +954,15 @@ class FakeGitHub(assistant.GitHub):
                 tag = unquote(match[2])
                 if tag not in {item["tag_name"] for item in self.release_store}:
                     raise not_found()
+                if (match[1], tag) in self.released:
+                    return {"status": "identical"}
                 inside = (match[1], tag) in self.contained
                 return {"status": "ahead" if inside else "diverged"}
         if method == "POST":
             if route == "issues":
                 has_keys(data, {"title", "body", "labels"})
+                assert 0 < len(data["title"]) <= MOST_OF_A_TITLE, data
+                assert len(data["body"]) <= MOST_OF_A_BODY, len(data["body"])
                 number = max(self.store, default=99) + 1
                 self.store[number] = make_issue(
                     number,
@@ -950,10 +974,13 @@ class FakeGitHub(assistant.GitHub):
                 ) | {"user": deepcopy(BOT_USER)}
                 return deepcopy(self.store[number])
             if match := re.fullmatch(r"issues/(\d+)/comments", route):
+                issue = self._issue(int(match[1]))
                 has_keys(data, {"body"})
+                assert 0 < len(data["body"]) <= MOST_OF_A_BODY, len(data["body"])
                 comment = make_comment(1000 + len(self.calls), "bot", data["body"], 0)
                 comment["created_at"] = self.time()
                 self.comment_store.setdefault(int(match[1]), []).append(comment)
+                issue.update(updated_at=self.time(), comments=issue["comments"] + 1)
                 return comment
             if match := re.fullmatch(r"issues/(\d+)/assignees", route):
                 has_keys(data, {"assignees"})
@@ -966,13 +993,8 @@ class FakeGitHub(assistant.GitHub):
                         assignees
                     ):
                         assignees.append({"login": user})
-                        self.event_store.setdefault(int(match[1]), []).append(
-                            {
-                                "event": "assigned",
-                                "assignee": {"login": user},
-                                "actor": BOT_USER,
-                                "created_at": self.time(),
-                            }
+                        self._happened(
+                            int(match[1]), "assigned", assignee={"login": user}
                         )
                 return issue
             if match := re.fullmatch(r"issues/(\d+)/labels", route):
@@ -1009,9 +1031,7 @@ class FakeGitHub(assistant.GitHub):
             issue = self._issue(int(match[1]))
             assert data == {"lock_reason": "resolved"}
             issue.update(locked=True, active_lock_reason="resolved")
-            self.event_store.setdefault(int(match[1]), []).append(
-                {"event": "locked", "actor": BOT_USER, "created_at": self.time()}
-            )
+            self._happened(int(match[1]), "locked")
             return None
         if method == "DELETE" and (
             match := re.fullmatch(r"issues/(\d+)/labels/(.+)", route)
@@ -1027,6 +1047,7 @@ class FakeGitHub(assistant.GitHub):
             issue["labels"] = [
                 label for label in issue["labels"] if label["name"] != name
             ]
+            self._happened(int(match[1]), "unlabeled", label={"name": name})
             return None
         if method == "PATCH":
             if match := re.fullmatch(r"issues/(\d+)", route):
@@ -1044,18 +1065,14 @@ class FakeGitHub(assistant.GitHub):
                     "duplicate",
                 }, data
                 issue = self._issue(int(match[1]))
+                before = issue["state"]
                 issue.update(data, updated_at=self.time())
-                if data.get("state") == "closed":
+                if data.get("state") == "closed" != before:
                     issue["closed_at"] = self.time()
-                if data.get("state") == "open":
-                    issue["state_reason"] = "reopened"
-                    self.event_store.setdefault(int(match[1]), []).append(
-                        {
-                            "event": "reopened",
-                            "actor": BOT_USER,
-                            "created_at": self.time(),
-                        }
-                    )
+                    self._happened(int(match[1]), "closed")
+                if data.get("state") == "open" != before:
+                    issue.update(state_reason="reopened", closed_at=None)
+                    self._happened(int(match[1]), "reopened")
                 return issue
             if match := re.fullmatch(r"issues/comments/(\d+)", route):
                 has_keys(data, {"body"})
@@ -1185,6 +1202,7 @@ class FakeGitHub(assistant.GitHub):
                 if item["id"] == variables["discussion"]
             ]
             assert set(variables) == {"discussion", "body"}, variables
+            assert 0 < len(variables["body"]) <= MOST_OF_A_BODY, variables
             comment = discussion_comment("bot", variables["body"])
             comment["createdAt"] = self.time()
             found["comments"]["nodes"].append(comment)
@@ -1306,10 +1324,13 @@ class FakeGitHub(assistant.GitHub):
             return {"updateIssueIssueType": {"clientMutationId": None}}
         if "addLabelsToLabelable" in query:
             names = [item["labelId"].removeprefix("L_") for item in variables["labels"]]
+            for item in variables["labels"]:
+                assert len(item["rationale"]) <= MOST_OF_A_RATIONALE, item
             self._add(number, names)
             for item in variables["labels"]:
                 self.rationales[(number, item["labelId"])] = item["rationale"]
             return {"addLabelsToLabelable": {"clientMutationId": None}}
+        assert len(variables["rationale"]) <= MOST_OF_A_RATIONALE, variables
         if "isSuggestion: true" in query:
             self.suggestions.append(variables)
             return {"closeIssue": {"issue": {"number": number}}}
@@ -1322,9 +1343,7 @@ class FakeGitHub(assistant.GitHub):
             issue["state_reason"] = variables["reason"].lower()
             issue["duplicate_of"] = variables["duplicate"]
             issue["rationale"] = variables["rationale"]
-            self.event_store.setdefault(number, []).append(
-                {"event": "closed", "actor": BOT_USER, "created_at": self.time()}
-            )
+            self._happened(number, "closed")
             return {"closeIssue": {"issue": {"number": number}}}
         raise AssertionError(f"unexpected query {query}")
 
@@ -1550,12 +1569,13 @@ def own_details(body):
 
 
 def stray_problems(body, numbers, config, author="reporter", *, security=False):
-    """What the oracle finds in a comment of the assistant beyond its own words: its
-    marker, the thanks that mention the reporter, the HTML of its footer and its link
-    to the project, of the fold of its links and of its summary for the maintainers and, in the comment on a possible security report, the link to
-    the security policy, in an answer, the link to the question of #12 that it
-    answers, and in the first answer to a bug or a feature request in Discussions,
-    the link to the form of an issue, each once at most."""
+    """What the oracle finds in a comment of the assistant beyond its own words, each
+    of which stands there once at most: its marker, the thanks that mention the
+    reporter, its footer with the link to the project, and the folds of its links and
+    of its summary for the maintainers; in the comment on a possible security report,
+    the link to the security policy; in an answer, the link to the question of #12
+    that it answers; and in the first answer to a bug or a feature request in
+    Discussions, the link to the form of an issue."""
     marker = body.partition("\n")[0]
     question = re.match(r"<!-- issue-assistant:answer .*?\bto=(\d+)", marker)
     # The first answer to a bug or a feature request in Discussions links the form
@@ -1618,6 +1638,7 @@ def run_main(monkeypatch, tmp_path, root, github, *argv, **env):
         monkeypatch.delenv(key, raising=False)
     for key, value in env.items():
         monkeypatch.setenv(key, value)
+    monkeypatch.setattr(assistant.cli, "datetime", Frozen)
     if github is not None:
         monkeypatch.setattr(assistant.cli, "GitHub", lambda repository, dry_run: github)
     code = assistant.main(list(argv))

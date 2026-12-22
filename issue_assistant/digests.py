@@ -713,7 +713,7 @@ def quality(
     )
     _, up, down = reactions_on(activity, "analysis")
     rows = [
-        ("Analyses posted", f"{analyses}, on {len(first)} issues"),
+        ("Analyses posted", f"{analyses}, on {plural(len(first), 'issue')}"),
         (
             "Median time from a new issue to its analysis",
             duration(median(waits)) if waits else "no new issue analyzed",

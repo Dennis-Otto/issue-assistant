@@ -26,6 +26,9 @@ examples:
 - **Link reference definitions,** where markdown-it reads more of them than
   CommonMark (2026-11-20): none runs over the line under a heading, and in a
   destination, a backslash before a space, a tab or a line feed escapes nothing.
+- **HTML blocks.** GitHub's parser takes the block tags of CommonMark 0.29, where a
+  `<source>` starts a block and a `<search>` stands in a paragraph; markdown-it takes
+  those of 0.31, where it is the other way round (2026-12-22).
 - **Depth.** GitHub builds the HTML only so deep: text inside more than 255
   elements shows as nothing, and neither does anything after it (2026-11-21). The
   parser nests as deep as the text, and the browser reads the elements by the rules
@@ -44,18 +47,20 @@ the delimiter row or a quote holds that row, and it counts what either finds.
 """
 
 import html
+import importlib
 import re
 import string
 import unicodedata
 from collections import Counter
 from collections.abc import Collection, Iterable, Iterator
 from dataclasses import dataclass
-from types import SimpleNamespace
+from types import FunctionType, SimpleNamespace
 from typing import Any
 from urllib.parse import unquote
 
 import markdown_it.helpers
 from markdown_it import MarkdownIt, rules_block
+from markdown_it.common.html_blocks import block_names
 from markdown_it.rules_block import StateBlock
 from markdown_it.token import Token
 
@@ -79,6 +84,9 @@ class Parser(MarkdownIt):
             **{**vars(markdown_it.helpers), "parseLinkDestination": destination}
         )
         self.block.ruler.at("reference", reference)
+        self.block.ruler.at(
+            "html_block", html_block, {"alt": ["paragraph", "reference", "blockquote"]}
+        )
 
     def parse(self, src: str, env: Any = None) -> list[Token]:
         # markdown-it-py 4.3.0 raises an IndexError in StateBlock.getLines for a
@@ -139,6 +147,30 @@ def reference(state: StateBlock, start: int, end: int, silent: bool) -> bool:
         return rules_block.reference(state, start, min(end, last), silent)
     finally:
         state.lineMax = limit
+
+
+# The names of the tags that start an HTML block for GitHub.
+BLOCK_TAGS = "|".join(sorted({*block_names, "source"} - {"search"}))
+# The module of the rule, whose name in its package is that of the function.
+html_block_module = importlib.import_module("markdown_it.rules_block.html_block")
+# markdown-it's rule for an HTML block with those names, on a copy of its variables, so
+# that every other parser keeps its own.
+html_block: Any = FunctionType(
+    html_block_module.html_block.__code__,
+    {
+        **vars(html_block_module),
+        "HTML_SEQUENCES": [
+            (
+                re.compile(
+                    opening.pattern.replace("|".join(block_names), BLOCK_TAGS),
+                    opening.flags,
+                ),
+                *rest,
+            )
+            for opening, *rest in html_block_module.HTML_SEQUENCES
+        ],
+    },
+)
 
 
 PARSER = Parser("commonmark").disable("text_join")

@@ -115,7 +115,9 @@ HEADING_MARKS = re.compile(
 # rule. Escaped wherever it might be one: in indented code that shows a backslash,
 # and right below a kept code block it makes a rule text, which costs only looks.
 SETEXT_LINE = re.compile(r"^((?:[ \t]*>)*[ \t]*)(?=(?:=+|-+)[ \t]*$)", re.MULTILINE)
-QUOTE_MARKS = re.compile(r"(?:[ \t]*>)*[ \t]*")
+# A blank line above it, perhaps in quotes. A `>` indented by four columns starts no
+# quote below a line of text: GitHub shows it as text, which the line then underlines.
+BLANK_LINE = re.compile(r"(?: {0,3}>(?: {0,4}>)*)?[ \t]*")
 
 
 def allowed_url(url: str, config: Config) -> bool:
@@ -331,7 +333,7 @@ def underline(text: str, start: int) -> str:
     begins = text.rfind("\n", 0, max(start - 1, 0)) + 1
     above = text[begins : start - 1]
     first = not start or not begins
-    return "\\" if first or run(QUOTE_MARKS, above, 0) < len(above) else ""
+    return "\\" if first or not BLANK_LINE.fullmatch(above) else ""
 
 
 def cross_reference(text: str, names: dict[str, str]) -> str | None:

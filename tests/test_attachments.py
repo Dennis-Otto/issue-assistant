@@ -1238,11 +1238,21 @@ def test_the_command_counts_the_files_and_goes_on_when_github_fails(
     )
     github = FakeGitHub(config, issue)
     github.public = lambda: True
-    opener({LOG: b"log"})
+    downloaded = opener({LOG: b"log"})
     code, outputs, _ = run_main(
         monkeypatch, tmp_path, root, github, "attachments", ISSUE="12", GH_TOKEN="t"
     )
     assert (code, outputs) == (0, "count=1\n")
+    # A private repository gives its files only to the token of the job, which no
+    # download of a public one needs.
+    github.public = lambda: False
+    run_main(
+        monkeypatch, tmp_path, root, github, "attachments", ISSUE="12", GH_TOKEN="t"
+    )
+    assert [request.get_header("Authorization") for request in downloaded.requests] == [
+        None,
+        "Bearer t",
+    ]
     github.fail("^GET issues/12$")
     code, outputs, _ = run_main(
         monkeypatch, tmp_path, root, github, "attachments", ISSUE="12"

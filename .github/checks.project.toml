@@ -227,11 +227,12 @@ autofix = """What the AI should read of an issue is the decision of a person."""
 [check."the attachments of a real issue"]
 title = "The download of the attachments of a real issue"
 problem = """`attachments` got no text file or no image of an issue of a public repository
-that uses the action, whose reporter attached a log and screenshots. The lines above
-the error say why each file didn't come. Most often GitHub sends the download on to a
-host of its storage that `STORAGE_HOSTS` of `issue_assistant/attachments.py` doesn't
-name; or Harden-Runner blocked a host, GitHub didn't answer, or the reporter took the
-files out of the issue.
+that uses the action, whose reporter attached a log and screenshots, while github.com
+still has one. The lines above the error say why each file didn't come. Most often
+GitHub sends the download on to a host of its storage that `STORAGE_HOSTS` of
+`issue_assistant/downloads.py` doesn't name; or Harden-Runner blocked a host, or
+GitHub didn't answer. Files that the reporter took out of the issue fail nothing: the
+check names them in a notice.
 When the step *Make sure that Harden-Runner blocks* stopped the job, Harden-Runner
 had no agent that blocks, mostly because an outage of GitHub kept it from downloading
 it: that is no problem of the code, and the check passes when it runs again."""
@@ -243,11 +244,12 @@ fix = """When the reason is a host, make sure that it is GitHub's: the
 it to `STORAGE_HOSTS` and to the endpoints of the job `attachments` in
 `.github/workflows/reusable-issue-assistant.yml` and in the Action test, which
 `tests/test_templates.py` keeps equal, and to decision 0033. When GitHub didn't answer,
-run the check again; when the files are gone, choose another issue with both kinds. It
-runs on your machine with the GitHub CLI signed in, and writes its files into
+run the check again. When a notice says that the files are gone, choose another issue
+with both kinds. It runs on your machine with the GitHub CLI signed in, and writes its files into
 `.issue-assistant/`:"""
 commands = [
   "GH_REPO=Dennis-Otto/homedarts-for-autodarts python3 -m issue_assistant attachments --issue 909",
+  "GH_REPO=Dennis-Otto/homedarts-for-autodarts python3 scripts/real_attachments.py 909",
 ]
 docs = "docs/architecture/testing.md#how-the-requests-to-github-are-tested"
 autofix = """Which hosts a download may reach is a decision of the security design, for a

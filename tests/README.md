@@ -27,8 +27,9 @@
 | `test_coach.py` | The explanations of the checks of this project, which the PR coach shows when a job of the Action test fails |
 | `test_renovated_values.py` | No test names a value that Renovate moves, such as the commit of an action, the tag or digest of an image or a version below `# renovate:`, so that an update passes on Renovate's own branch |
 | `test_workflow_test.py` | The Workflow test: its calls of the reusable workflows, the smoke test and `scripts/workflow_test.py` |
+| `test_real_attachments.py` | `scripts/real_attachments.py`, with which the Action test tells an attachment that didn't come from one that its reporter took out of the issue |
 | `test_repository_settings.py` | The settings as code of this repository: every action that a workflow runs is one that `[actions.selected]` allows |
-| `conftest.py`, `sample/` | The sample repository with the assistant installed, which most tests read |
+| `conftest.py`, `sample/` | The sample repository with the assistant installed, which most tests read; it also takes the variables that point Git at a repository, such as `GIT_DIR`, from every test |
 | `fixtures/` | The issue that the canary analyzes, the answer that the smoke test of the Workflow test checks in place of the engine's, texts with GitHub's HTML of them for the cleaning and the converter, and GitHub's answers to requests of renderings |
 
 ## The fake GitHub
@@ -37,7 +38,8 @@
 
 - **A request has to be in GitHub's description.** A method, a path or a query parameter that the copy of GitHub's OpenAPI description in `github/` doesn't have, or that it deprecates, fails the test, as `described` in `support.py` checks.
 - **Lists come in pages.** A list of the REST API has pages of 30 items, or of up to 100 that the path asks for with `per_page`. A reader that pages, with `pages=True` as `gh api --paginate` does, gets every item; one that doesn't gets the page that the path names, the first unless it names another. `make_comments(150)` builds a thread longer than a page, and `test_every_list_is_read_to_its_last_page` holds each reader to the last one.
-- **A write has the body that GitHub reads.** A body without a key that GitHub needs, with one that it ignores, or with a reaction, a colour or a reason for closing that it doesn't know fails the test.
+- **A write has the body that GitHub reads.** A body without a key that GitHub needs, with one that it ignores, with a reaction, a colour or a reason for closing that it doesn't know, or with a text or a rationale longer than GitHub takes fails the test.
+- **A write leaves its event.** What the assistant labels, assigns, closes, reopens or locks stands on the timeline, `event_store`, and moves `updated_at`, as on GitHub: a second run in a test reads what the first one did.
 - **A failure is one call away.** `github.fail("^POST issues/12/comments")` lets every matching call fail, with a rate limit or with the error that it is given.
 
 `github.calls` lists every call, and `github.writes_made()` those that change something.

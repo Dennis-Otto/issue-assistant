@@ -13,9 +13,15 @@ import pytest
 from hypothesis import settings
 
 import issue_assistant as assistant
-from support import REF, REPOSITORY
+from support import OWN_REPOSITORY, REF, REPOSITORY
 
 SAMPLE = Path(__file__).parent / "sample"
+# The variables that point Git at a repository whatever folder it runs in, such as
+# GIT_DIR and GIT_INDEX_FILE: Git sets some for its hooks in a worktree, and an agent
+# for a worktree in a container.
+GIT_REPOSITORY_VARIABLES = subprocess.run(
+    ["git", "rev-parse", "--local-env-vars"], capture_output=True, check=True, text=True
+).stdout.split()
 
 # Property tests try fixed inputs in the CI, so that a run repeats exactly, and new
 # random ones locally and in the nightly Property tests workflow, which can replay a
@@ -115,6 +121,20 @@ def pytest_sessionfinish(session: pytest.Session) -> None:
             # A blank line first, so that the heading starts a line of its own even
             # where the summary of an earlier step does not end with one.
             file.write("\n" + timing_summary(TIMINGS))
+
+
+@pytest.fixture(scope="session", autouse=True)
+def no_repository_of_the_run() -> Iterator[None]:
+    """No test sees the variables that point Git at the repository that runs the
+    tests: the `git init` and the `git add` of the sample would replace its index, and
+    the commits of a test land on its branch. A test that asks Git about this very
+    checkout gives it OWN_REPOSITORY of support.py."""
+    with pytest.MonkeyPatch.context() as patch:
+        for name in GIT_REPOSITORY_VARIABLES:
+            if name in os.environ:
+                OWN_REPOSITORY[name] = os.environ[name]
+                patch.delenv(name)
+        yield
 
 
 def git(root: Path, *args: str) -> None:

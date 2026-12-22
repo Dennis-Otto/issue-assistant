@@ -1,0 +1,29 @@
+{
+  "plan": {
+    "issue": 12,
+    "mode": "none",
+    "notes": [
+      "#12 is no duplicate: it stays open."
+    ],
+    "answers": null,
+    "marks": {}
+  },
+  "writes": [
+    "remove possible-duplicate from #12",
+    "react with eyes to comment 5"
+  ],
+  "requests": [
+    [
+      "DELETE",
+      "issues/12/labels/possible-duplicate",
+      null
+    ],
+    [
+      "POST",
+      "issues/comments/5/reactions",
+      {
+        "content": "eyes"
+      }
+    ]
+  ]
+}

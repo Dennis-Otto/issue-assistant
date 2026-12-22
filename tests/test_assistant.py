@@ -6,6 +6,7 @@ import html.entities
 import html.parser
 import json
 import math
+import os
 import re
 import runpy
 import shlex
@@ -42,6 +43,7 @@ from support import (
     HOPELESS,
     NOW,
     OPT_OUT_RENDERED,
+    OWN_REPOSITORY,
     REF,
     REPOSITORY,
     WEB,
@@ -4139,6 +4141,12 @@ def test_the_digest_reads_no_comments_of_an_issue_that_a_person_closed(config):
     assert assistant.objected_closings(github, NOW) == []
     comments = [path for _, path, *_ in github.calls if "/comments" in path]
     assert comments == ["issues/12/comments?per_page=100"]
+    # Those that a person closed, which GitHub lists first, hide no objection.
+    github.comment_store[12] = [
+        make_comment(51, "bot", assistant.render_closed_duplicate(7, "en"), 3),
+        said(52, "reporter", 2),
+    ]
+    assert [item.number for item in assistant.objected_closings(github, NOW)] == [12]
 
 
 def test_a_comment_after_the_release_of_a_muted_issue_keeps_it_unlocked(config):
@@ -5226,6 +5234,27 @@ def test_the_box_of_the_option_keeps_the_ai_out_where_github_shows_it(
     head = next(case for case in OPT_OUT_BOXES if case["id"] == "v11")["text"]
     text = head.rpartition("\n- [x]")[0] + f"\n{box}\n\nThe end.\n"
     assert assistant.box_ticked(text, config) == (shown in ("ticked", "price"))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "### Automated analysis\n\n{mark}\n  {box} Keep it out.",
+        f"{{mark}}\n  {{box}} {OPTION}",
+    ],
+    ids=["below its field", "the words of the option"],
+)
+@pytest.mark.parametrize("mark", ["-", "*", "1.", "> -"])
+def test_a_box_below_the_mark_of_its_item_keeps_the_ai_out(config, text, mark):
+    """A list item may start with its mark alone on its row; GitHub shows the box on
+    the row below as ticked (`gh api markdown`, mode gfm, 2026-12-22)."""
+    config = with_starter_forms(config)
+    if mark == "1.":
+        text = text.replace("  {box}", "   {box}")
+    if mark == "> -":
+        text = text.replace("  {box}", ">   {box}")
+    assert assistant.box_ticked(text.format(mark=mark, box="[x]"), config)
+    assert not assistant.box_ticked(text.format(mark=mark, box="[ ]"), config)
 
 
 # The box of the option, or the box "Keep it out." below a heading of its field,
@@ -6907,6 +6936,22 @@ def test_each_other_issue_has_an_excerpt_and_its_whole_text(config):
     assert "every open issue, the 1000 closed ones that changed last" in prompt
     assert "`.issue-assistant/issues/<number>.md` holds the whole text" in prompt
     assert "the 1000 GitHub Discussions that changed last" in prompt
+
+
+# The context is written into config.root, which is then a copy of the sample.
+@pytest.mark.usefixtures("root")
+def test_the_engine_finds_the_words_of_other_languages_in_the_lists(config):
+    """The prompt has it search the lists with Grep, also in the reporter's language:
+    JSON's escapes, such as `\\u00fc` for `ü`, would hide each such word."""
+    github = FakeGitHub(
+        config, make_issue(), make_issue(7, title="Die Übersicht bleibt leer, 仪表板")
+    )
+    github.discussion_store = [make_discussion(title="Größere Schrift?")]
+    assistant.write_context(github, 12, "triage", config)
+    folder = config.root / ".issue-assistant"
+    found = (folder / "issues.jsonl").read_text("utf-8")
+    assert '"title": "Die Übersicht bleibt leer, 仪表板"' in found
+    assert "Größere Schrift?" in (folder / "discussions.jsonl").read_text("utf-8")
 
 
 # The context is written into config.root, which is then a copy of the sample.
@@ -8975,12 +9020,36 @@ def test_the_invisible_characters_are_those_that_unicode_names():
         assert not assistant.INVISIBLE.search(kept)
 
 
+# A run of its own of one test, which asks Git (tests/test_mutation_safety.py).
+@pytest.mark.mutation_unsafe
+def test_no_test_writes_into_a_repository_that_the_environment_names(tmp_path):
+    """Git sets GIT_DIR for its hooks in a worktree, and an agent for a worktree in a
+    container: every git of a test, also in a folder of its own, would follow it."""
+    named = tmp_path / "named"
+    named.mkdir()
+    conftest.git(named, "init", "-q", "--template=", "-b", "main")
+    (named / "kept.txt").write_text("Kept\n", encoding="utf-8")
+    conftest.git(named, "add", "-A")
+    before = conftest.contents(named)
+    golden = Path(__file__).with_name("test_golden.py")
+    test = f"{golden}::test_each_event_plans_as_its_golden_file[opened]"
+    subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", test],
+        cwd=assistant.TOOL,
+        env={**os.environ, "GIT_DIR": str(named / ".git")},
+        capture_output=True,
+        check=True,
+    )
+    assert conftest.contents(named) == before
+
+
 def test_no_file_of_the_project_hides_characters():
     """The script, the prompts, the tests and the documents hold no character that a
     review on GitHub can't see; the tests write such characters as escapes."""
     names = subprocess.run(
         ["git", "ls-files", "-z"],
         cwd=assistant.TOOL,
+        env={**os.environ, **OWN_REPOSITORY},
         capture_output=True,
         text=True,
         check=True,
@@ -11864,6 +11933,12 @@ def test_mentions_images_html_and_headings_are_removed(config):
         ("> Title\n> ===\n\n- Item\n  ---", "> Title\n> \\===\n\n- Item\n  \\---"),
         # Below code too, which may go on from the line of text above it.
         ("Run `make`\n---", "Run `make`\n\\---"),
+        # Below a `>` that is indented too far for a quote, which GitHub shows as text
+        # (`gh api markdown -f mode=gfm`, 2026-12-22), but not in an empty quote.
+        ("Text\n    >\n=", "Text\n    >\n\\="),
+        ("> Text\n>      >\n> ---", "> Text\n>      >\n> \\---"),
+        ("Text\n\t>\n===", "Text\n\t>\n\\==="),
+        ("> Text\n>    >\n> ===", "> Text\n>    >\n> ==="),
         # Below a blank line, a rule stays a rule.
         ("Text\n\n---\n\nMore", "Text\n\n---\n\nMore"),
         # The marks of a heading go in a quote and in a list item too, which keep
@@ -13778,6 +13853,54 @@ def test_other_duplicate_candidates_become_one_suggestion_and_related_issues(con
     assert "possible-duplicate" not in github.labels_of(12)
 
 
+def test_a_candidate_that_does_not_count_hides_none_after_it(config):
+    """An issue that doesn't exist, a newer one, the issue itself and one named twice
+    are skipped, each before one that counts."""
+    triaged = ("bug",)
+    github = FakeGitHub(
+        config,
+        *(make_issue(number, labels=triaged) for number in (5, 6, 7)),
+        make_issue(12),
+        make_issue(14, labels=triaged),
+    )
+    github.discussion_store = [make_discussion(104)]
+
+    def named(number, **more):
+        return {"number": number, "reason": f"Reason {number}.", **more}
+
+    answer = make_answer(
+        duplicates=[
+            named(99, confidence="high"),
+            named(14, confidence="high"),
+            named(5, confidence="medium"),
+        ],
+        related=[
+            named(5, kind="issue"),
+            named(12, kind="issue"),
+            named(6, kind="issue"),
+            named(6, kind="issue"),
+            named(104, kind="discussion"),
+        ],
+    )
+    assistant.apply_answer(github, "triage", 12, json.dumps(answer), config, "abc")
+    (body,) = github.posted(12)
+    assert (
+        "### Related\n\n- #5: Reason 5.\n- #6: Reason 6.\n"
+        "- #104 (discussion): Reason 104.\n"
+    ) in body
+    assert [item["duplicate"] for item in github.suggestions] == ["I_5"]
+    answer = make_answer(
+        duplicates=[
+            named(5, confidence="medium"),
+            named(5, confidence="medium"),
+            named(7, confidence="high"),
+        ]
+    )
+    github.comment_store.clear()
+    assistant.apply_answer(github, "triage", 12, json.dumps(answer), config, "abc")
+    assert "duplicate=7" in github.posted(12)[0].splitlines()[0]
+
+
 def test_the_reasons_on_the_timeline_are_cleaned_like_comments(config):
     """GitHub shows the rationale of labels and of a suggested duplicate on the
     timeline of the issue, where the engine's words mention nobody either."""
@@ -14005,6 +14128,27 @@ def test_a_first_analysis_also_searches_the_related_repositories(config, capsys)
     assistant.write_context(github, 12, "triage", config)
     assert (folder / "related-issues.jsonl").read_text("utf-8") == ""
     assert not [call for call in github.calls[calls:] if call[0] == "SIBLING"]
+
+
+# The context is written into config.root, which is then a copy of the sample.
+@pytest.mark.usefixtures("root")
+def test_a_first_analysis_reads_what_the_search_finds_in_each_related_repository(
+    config,
+):
+    names = ("owner/server", "owner/app")
+    config = related(config, *names)
+    github = FakeGitHub(config, make_issue(title="Live card", body=""))
+    for number, name in enumerate(names, start=31):
+        found = make_issue(number, title=f"Card of {name}")
+        github.sibling_store[name] = FakeGitHub(config, found, repository=name)
+        query = f"repo:{name} is:issue (live OR card)"
+        github.sibling_store[name].search_store[query] = [found]
+    assistant.write_context(github, 12, "triage", config)
+    lines = read_lines(config.root / ".issue-assistant" / "related-issues.jsonl")
+    assert [(line["repository"], line["number"]) for line in lines] == [
+        ("owner/server", 31),
+        ("owner/app", 32),
+    ]
 
 
 RELEASE = "https://github.com/owner/project/releases/tag/v1"
@@ -14314,6 +14458,25 @@ def test_sensitive_data_gets_a_notice_that_fits(config, sensitive, language, not
     assert notice in body and body.count("> [!") == 1
     replace = {"en": "replace the secret", "de": "ersetze das Geheimnis"}[language]
     assert (replace in body) == (sensitive == "secret")
+
+
+@pytest.mark.parametrize(
+    ("sensitive", "notice"),
+    [
+        ("secret", "> [!WARNING]\n> Dieses Issue scheint ein Geheimnis"),
+        ("personal", "> [!NOTE]\n> Dieses Issue scheint persönliche Daten"),
+    ],
+)
+def test_a_follow_up_warns_of_sensitive_data_in_its_language(config, sensitive, notice):
+    github = FakeGitHub(config, make_issue())
+    github.comment_store[12] = [
+        analysis(questions=1),
+        make_comment(2, "reporter", "Das Log", 0),
+    ]
+    answer = json.dumps(make_follow_up(sensitive_data=sensitive, language="de"))
+    assistant.apply_answer(github, "follow-up", 12, answer, config, "abc")
+    (body,) = github.posted(12)
+    assert notice in body and body.count("> [!") == 1
 
 
 def test_an_issue_without_sensitive_data_gets_no_notice(config):
@@ -15293,6 +15456,22 @@ def test_the_answer_to_a_maintainer_s_question_is_checked_and_posted_once(config
     assert apply(repeat=True) == ["Answer on #12 to the question of maintainer."]
 
 
+def test_a_german_answer_names_its_files_in_german_and_links_what_exists(config):
+    github = asked(config)
+    raw = question_answer(
+        language="de",
+        references=[
+            {"path": "src/app.py", "line": 5, "reason": "Wie in #7, nicht #8."}
+        ],
+    )
+    assistant.apply_answer(
+        github, "maintainer-question", 12, raw, config, "abc", comment_id=4
+    )
+    (body,) = github.posted(12)
+    assert "### Zum Nachlesen\n\n- [`src/app.py`, Zeile 5](" in body
+    assert "#L5): Wie in #7, nicht `#8`." in body
+
+
 def test_an_answer_goes_only_to_a_maintainer_s_question(config):
     github = asked(
         config,
@@ -15412,6 +15591,40 @@ def test_a_german_reporter_is_reminded_in_german(config):
         "deine Antwort auf [die Fragen oben]"
         "(https://github.com/owner/project/issues/12#issuecomment-1)."
     ) in body
+
+
+def test_a_german_reporter_reads_every_closing_in_german(config):
+    body = assistant.render_reminder("reporter", "de", NOW)
+    github = waiting(
+        config,
+        30,
+        labels=("bug", "needs-info", "stale"),
+        comments=(make_comment(2, "bot", body, 15),),
+        language="de",
+    )
+    assert assistant.sweep(github, NOW) == [
+        "#12: closed after 30 days without an answer."
+    ]
+    assert "Ich schließe dieses Issue" in github.posted(12)[0]
+    github = possible_duplicate(config)
+    marker = assistant.render_marker("analysis", lang="de", questions=0, duplicate=7)
+    github.comment_store[12][0]["body"] = marker
+    assert assistant.sweep(github, NOW) == ["#12: closed as a duplicate of #7."]
+    assert "Als Duplikat von #7 geschlossen" in github.posted(12)[0]
+
+
+def test_a_german_reporter_who_answers_a_closed_issue_reads_german(config):
+    github = closed_unanswered(config)
+    marker = assistant.render_marker("analysis", lang="de", questions=1)
+    answer = make_comment(9, "reporter", "Hier ist das Log", 0)
+    github.comment_store[12] = [
+        make_comment(1, "bot", marker, 31),
+        github.comment_store[12][1],
+        answer,
+    ]
+    payload = event("created", github.issue(12), comment=answer)
+    assistant.handle_event(github, "issue_comment", payload, config)
+    assert "Ich habe das Issue wieder geöffnet" in github.posted(12)[0]
 
 
 def test_a_chinese_issue_without_an_analysis_gets_a_chinese_reminder(config):
@@ -16083,6 +16296,68 @@ def test_the_follow_ups_are_limited_as_configured(config, most, mode):
     )
 
 
+def followed_up_once(config, state="open"):
+    """An issue whose reporter answered the questions of the first follow-up."""
+    github = FakeGitHub(config, make_issue(labels=("bug",), state=state))
+    asked = assistant.render_marker("follow-up", lang="en", questions=1)
+    github.comment_store[12] = [
+        analysis(1, questions=1, days_ago=4),
+        make_comment(2, "reporter", "Version 2.1", 3),
+        make_comment(3, "bot", asked, 2),
+        make_comment(4, "reporter", "Here is the log", 0.1),
+    ]
+    return github
+
+
+@pytest.mark.parametrize(("most", "due"), [(1, False), (2, True)])
+def test_every_job_keeps_to_the_configured_follow_ups(config, most, due):
+    """The apply job, which looks again after the AI wrote, a run by hand, and the
+    answer that reopens an issue: each counts up to the configured number."""
+    config = dataclasses.replace(
+        config, lifecycle=assistant.Lifecycle(max_follow_ups=most)
+    )
+    github = followed_up_once(config)
+    answer = json.dumps(make_follow_up())
+    assistant.apply_answer(github, "follow-up", 12, answer, config, "abc")
+    assert bool(github.posted(12)) is due
+    github = followed_up_once(config)
+    payload = {"inputs": {"issue": "12", "mode": "follow-up"}}
+    payload["sender"] = {"login": "owner", "type": "User"}
+    plan = assistant.handle_event(github, "workflow_dispatch", payload, config, "owner")
+    assert (plan.mode == "follow-up") is due
+    github = followed_up_once(config, state="closed")
+    closing = assistant.render_closed_unanswered("reporter", "en")
+    github.comment_store[12].insert(3, make_comment(5, "bot", closing, 0.5))
+    github.event_store[12] = [
+        {"event": "closed", "actor": BOT_USER, "created_at": at(0.5)}
+    ]
+    plan = assistant.handle_event(
+        github,
+        "issue_comment",
+        event("created", github.issue(12), comment=github.comment_store[12][-1]),
+        config,
+    )
+    assert github.store[12]["state"] == "open"
+    assert (plan.mode == "follow-up") is due
+
+
+def test_a_maintainer_who_reports_an_issue_joins_no_conversation_of_their_own(config):
+    """Their answer to the questions of a run by hand is the reporter's, not that of
+    a maintainer who takes over."""
+    github = followed_up_once(config)
+    github.store[12]["author_association"] = "MEMBER"
+    for comment in github.comment_store[12]:
+        if comment["user"]["login"] == "reporter":
+            comment["author_association"] = "MEMBER"
+    payload = {"inputs": {"issue": "12", "mode": "follow-up"}}
+    payload["sender"] = {"login": "owner", "type": "User"}
+    plan = assistant.handle_event(github, "workflow_dispatch", payload, config, "owner")
+    assert plan.mode == "follow-up"
+    answer = json.dumps(make_follow_up())
+    assistant.apply_answer(github, "follow-up", 12, answer, config, "abc")
+    assert len(github.posted(12)) == 1
+
+
 @pytest.mark.parametrize(
     ("language", "phrases"),
     [
@@ -16495,7 +16770,7 @@ def long_lists(github):
         {"content": "+1", "user": {"login": f"fan{number}"}} for number in numbers
     ]
     for number in numbers:
-        github.store[number] = make_issue(number, labels=("stale",))
+        github.store[number] = make_issue(number, labels=("stale",), user=BOT_USER)
     github.label_store = [
         {"name": f"topic {number}", "color": "ededed", "node_id": f"L_{number}"}
         for number in numbers
@@ -16507,6 +16782,8 @@ def long_lists(github):
         "events": lambda: github.events(12),
         "reactions": lambda: github.reactions(1),
         "open issues": lambda: github.open_issues("stale"),
+        "every open issue": github.every_open_issue,
+        "issues of the assistant": github.issues_of_the_assistant,
         "issues since": lambda: github.issues_since(since),
         # Those of #12 and those of the issue that the reactions are on.
         "comments since": lambda: github.comments_since(since),
@@ -16522,6 +16799,8 @@ def long_lists(github):
         "events",
         "reactions",
         "open issues",
+        "every open issue",
+        "issues of the assistant",
         "issues since",
         "comments since",
         "labels",
@@ -16531,6 +16810,17 @@ def long_lists(github):
 def test_every_list_is_read_to_its_last_page(config, reader):
     github = FakeGitHub(config)
     assert len(long_lists(github)[reader]()) == 150
+
+
+@pytest.mark.parametrize("reader", ["comments", "events"])
+def test_a_sweep_that_remembers_an_issue_remembers_its_last_page(config, reader):
+    """The morning sweep keeps the comments and events of an issue for its digest.
+    With the first page alone, it would miss a late answer, and close the issue."""
+    github = FakeGitHub(config)
+    read = long_lists(github)[reader]
+    github.remember()
+    assert len(read()) == 150
+    assert len(read()) == 150
 
 
 def test_the_closed_issues_of_a_label_are_read_to_the_last_page_without_pulls(config):
@@ -16635,6 +16925,24 @@ def test_an_objection_after_a_page_of_other_reactions_counts(config):
     assert github.store[12]["state"] == "open"
 
 
+@pytest.mark.parametrize("label", ["needs-info", "possible-duplicate"])
+def test_the_sweep_never_takes_a_pull_request_for_an_issue(config, label):
+    """REST lists the pull requests among the issues, so one that a maintainer gave
+    a label of the sweep comes with them: it gets no reminder, and the sweep doesn't
+    close it, as it would close the issue of the same age."""
+    for pull_request in (False, True):
+        github = waiting(config, 40, labels=("bug", label))
+        github.store[7] = make_issue(7, labels=("bug",))
+        marker = assistant.render_marker(
+            "analysis", lang="en", questions=1, duplicate=7
+        )
+        github.comment_store[12] = [make_comment(1, "bot", marker, 40)]
+        if pull_request:
+            github.store[12]["pull_request"] = {"url": "x"}
+        assert (assistant.sweep(github, NOW) == []) is pull_request
+        assert (github.writes_made() == []) is pull_request
+
+
 # A sweep that GitHub fails in part
 
 
@@ -16645,6 +16953,38 @@ def two_waiting(config):
     github.event_store[13] = github.event_store[12]
     github.comment_store[13] = list(github.comment_store[12])
     return github
+
+
+def test_a_sweep_names_what_each_of_its_steps_did(config):
+    github = two_waiting(config)
+    github.store[14] = make_issue(14, labels=("bug",))
+    github.pull_store = [make_pull(fixes=(14,))]
+    github.store[7] = make_issue(7, labels=("bug",))
+    github.store[15] = make_issue(15, labels=("bug", "possible-duplicate"))
+    marker = assistant.render_marker("analysis", lang="en", questions=0, duplicate=7)
+    github.comment_store[15] = [make_comment(50, "bot", marker, 3)]
+    github.store[16] = closed_long_ago(16)
+    assert assistant.sweep(github, NOW, lifecycle=LOCKING) == [
+        "#14: fixed by #40; closes with the next release.",
+        "#13: reminded the reporter after 16 days.",
+        "#12: reminded the reporter after 16 days.",
+        "#15: closed as a duplicate of #7.",
+        "#16: locked, closed for more than 90 days.",
+    ]
+
+
+def test_a_locked_or_exempt_issue_keeps_the_sweep_from_no_other(config):
+    """The sweep reads #13 before #12, and #11 before #12 where it locks."""
+    github = two_waiting(config)
+    github.store[13]["locked"] = True
+    assert assistant.sweep(github, NOW) == ["#12: reminded the reporter after 16 days."]
+    github = FakeGitHub(
+        config, closed_long_ago(11, reactions={"+1": 5}), closed_long_ago(12)
+    )
+    lifecycle = dataclasses.replace(LOCKING, exempt_upvotes=5)
+    assert assistant.sweep(github, NOW, lifecycle=lifecycle) == [
+        "#12: locked, closed for more than 90 days."
+    ]
 
 
 def test_one_issue_that_github_fails_stops_no_other(config, capsys):
@@ -17194,6 +17534,24 @@ def released(config, *, contained=True, labeled_days_ago=2, pulls=None, releases
     if contained:
         github.contained = {(f"{40:040x}", "v1.10.0")}
     return github
+
+
+@pytest.mark.parametrize(
+    ("status", "inside"),
+    [("ahead", True), ("identical", True), ("behind", False), ("diverged", False)],
+)
+def test_a_release_holds_a_commit_at_its_tag_or_before_it(
+    monkeypatch, tmp_path, status, inside
+):
+    """What GitHub says of the tag of the release beside the merge commit."""
+    fake_gh(monkeypatch, tmp_path, {"stdout": json.dumps({"status": status})})
+    assert assistant.GitHub(REPOSITORY).contains("abc", "v1.0.0") is inside
+
+
+def test_a_release_of_the_very_merge_of_a_fix_closes_its_issue(config):
+    github = released(config, contained=False)
+    github.released = {(f"{40:040x}", "v1.10.0")}
+    assert assistant.close_released(github) == ["#12: closed, released in v1.10.0."]
 
 
 def test_the_release_closes_the_fixed_issue_with_its_link(config):
@@ -19360,7 +19718,6 @@ def test_the_apply_command_fails_on_a_bad_answer(
 def test_the_sweep_and_label_commands_report_what_they_did(
     monkeypatch, tmp_path, sample_root, config
 ):
-    # The command uses the real clock, which may be hours before the tests' NOW.
     code, _, summary = run_main(
         monkeypatch, tmp_path, sample_root, waiting(config, 16), "sweep"
     )
@@ -19526,21 +19883,23 @@ def test_a_failed_count_of_the_feedback_leaves_the_sweep_green(
 
 
 @pytest.mark.parametrize(
-    ("event", "counted"),
+    ("event", "day", "counted", "quality"),
     [
-        ("schedule", True),
-        ("workflow_dispatch", True),
-        ("pull_request_target", False),
-        ("release", False),
-        ("workflow_run", False),
+        ("schedule", 7, True, False),
+        ("schedule", 1, True, True),
+        ("workflow_dispatch", 7, True, True),
+        ("pull_request_target", 1, False, False),
+        ("release", 1, False, False),
+        ("workflow_run", 1, False, False),
     ],
 )
 @pytest.mark.parametrize("failed", [False, True])
 def test_only_the_morning_and_a_sweep_by_hand_count_the_feedback(
-    monkeypatch, tmp_path, sample_root, config, event, counted, failed
+    monkeypatch, tmp_path, sample_root, config, event, day, counted, quality, failed
 ):
     """Merges and releases start a sweep too, often many a day; counting lists every
     comment of 30 days, which would spend the requests of the token for nothing."""
+    monkeypatch.setattr(Frozen, "moment", NOW.replace(month=11, day=day))
     github = two_waiting(config)
     if failed:
         github.fail("^GET issues/13/comments")
@@ -19551,10 +19910,9 @@ def test_only_the_morning_and_a_sweep_by_hand_count_the_feedback(
     assert "- #12: reminded the reporter after" in summary
     assert ("- Feedback of the last 30 days: " in summary) == counted
     assert ("#### Maintainer digest" in summary) == counted
-    # By hand, the quality numbers come with every sweep.
-    assert ("#### Assistant quality" in summary) == (
-        event == "workflow_dispatch" or (counted and datetime.now(UTC).day == 1)
-    )
+    # By hand, the quality numbers come with every sweep, and in the morning on the
+    # first of a month.
+    assert ("#### Assistant quality" in summary) == quality
     listed = [path for _, path, _ in github.calls if path.startswith("issues/comments")]
     assert bool(listed) == counted
 
@@ -20219,6 +20577,24 @@ def test_a_bot_s_or_too_many_people_s_thumbs_down_cost_no_calls(config, monkeypa
     asked = [path for _, path, _ in github.calls if path.startswith("collaborators/")]
     assert asked == ["collaborators/someone/permission"]
     assert "#65" not in learned(config)
+
+
+# The context is written into config.root, which is then a copy of the sample.
+@pytest.mark.usefixtures("root")
+def test_a_thumbs_down_counts_on_any_analysis_of_an_issue(config):
+    """A maintainer's 👎 stands on the later of two analyses, below one without a
+    reaction and among reactions of other kinds."""
+    github = learning_github(config)
+    (disliked,) = [item for item in github.comment_store[65] if item["id"] == 650]
+    first = make_comment(649, "bot", disliked["body"], 9)
+    github.comment_store[65].insert(0, first)
+    owners = github.reaction_store[650]
+    github.reaction_store[650] = [
+        {"content": "heart", "user": {"login": "fan", "type": "User"}},
+        *owners,
+    ]
+    assistant.write_context(github, 12, "triage", config)
+    assert "#65" in learned(config)
 
 
 def test_the_latest_comments_come_in_pages_up_to_their_limit(config):
@@ -21239,7 +21615,6 @@ def test_a_morning_sweep_reads_the_comments_and_events_of_an_issue_once(
     """The digest lists the issues that wait for their reporters with what the
     sweep's own step just read: the token's requests per hour are few."""
     github = digest_github(config)
-    monkeypatch.setattr(assistant.cli, "datetime", Frozen)
     code, _, summary = run_main(
         monkeypatch,
         tmp_path,
@@ -21281,6 +21656,22 @@ def test_a_write_forgets_what_was_read_of_its_issue(config):
     github.edit_comment(github.comments(5)[0]["id"], "Hi")
     github.events(6)
     assert len(reads()) == 4
+    # The events of an issue change with a write to it, as its comments do.
+    github.add_labels(6, ["stale"])
+    assert [event["event"] for event in github.events(6)] == ["labeled"]
+    github.remove_label(6, "stale")
+    assert [event["event"] for event in github.events(6)] == ["labeled", "unlabeled"]
+
+
+@pytest.mark.parametrize(
+    ("dry_run", "line"),
+    [(True, "Would comment on #12\n"), (False, "comment on #12\n")],
+)
+def test_the_log_tells_what_a_dry_run_only_would_write(config, capsys, dry_run, line):
+    github = FakeGitHub(config, make_issue(), dry_run=dry_run)
+    github.comment(12, "Hello")
+    assert capsys.readouterr().out == line
+    assert bool(github.posted(12)) is not dry_run
 
 
 def test_a_repository_without_settings_is_told_what_to_add(

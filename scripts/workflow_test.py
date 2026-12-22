@@ -261,7 +261,7 @@ def changes_command() -> int:
     return 0
 
 
-def tolerated(job: Job, annotations: Sequence[Annotation] | None) -> bool:
+def tolerated(annotations: Sequence[Annotation] | None) -> bool:
     """Whether the job of the findings failed on open alerts of the default branch
     alone."""
     if annotations is None:
@@ -390,7 +390,7 @@ def judge(
         call == FINDINGS
         and conclusion == "failure"
         and ran == "failure"
-        and tolerated(job, annotations(job))
+        and tolerated(annotations(job))
     ):
         return "failed on open alerts of the default branch", ""
     return (
