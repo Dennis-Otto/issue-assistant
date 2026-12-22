@@ -303,7 +303,11 @@ def add_notices(root: Path) -> list[str]:
         if not path.resolve().is_relative_to(root.resolve()):
             done.append(f"kept {name}, which is outside the repository")
             continue
-        text = path.read_text(encoding="utf-8") if path.is_file() else "# Support\n"
+        try:
+            text = path.read_text(encoding="utf-8") if path.is_file() else "# Support\n"
+        except UnicodeDecodeError:
+            done.append(f"kept {name}, which is no UTF-8 text")
+            continue
         language = notice_language(name)
         if engine.name in text and engine.vendor in text:
             # As the file has it, with the ends of its lines.
@@ -389,10 +393,19 @@ def install(root: Path, ref: str, version: str, repository: str = "") -> list[st
         write(DISCUSSION_WORKFLOW)
     ignore = root / ".gitignore"
     entry = f"/{CONTEXT}/"
-    lines = ignore.read_text(encoding="utf-8").splitlines() if ignore.is_file() else []
+    # A byte that is no UTF-8, as in a comment of an old file, stays as it is.
+    text = (
+        ignore.read_text(encoding="utf-8", errors="surrogateescape")
+        if ignore.is_file()
+        else ""
+    )
+    lines = text.splitlines()
     if entry not in lines:
         ignore.write_text(
-            "\n".join([*lines, entry]) + "\n", encoding="utf-8", newline="\n"
+            "\n".join([*lines, entry]) + "\n",
+            encoding="utf-8",
+            errors="surrogateescape",
+            newline="\n",
         )
         done.append(f"added {entry} to .gitignore")
     # Last, as the chooser links the notice.

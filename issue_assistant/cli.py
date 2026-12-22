@@ -16,7 +16,7 @@ from typing import Any
 
 from .accuracy import ACCURACY_PAGE, measurement_of, page_with_numbers
 from .applying import BacklogRow, apply_answer, render_backlog_row
-from .attachments import attachments_command
+from .attachments import attachments_command, may_have_attachments
 from .cleaning import repository_refs
 from .code_scanning import (
     ALERT_LEFT,
@@ -799,6 +799,9 @@ def event_command(
     reader.notice()
     output("issue", str(plan.issue or ""))
     output("mode", plan.mode)
+    if plan.issue and plan.mode not in {"none", *DISCUSSION_MODES}:
+        found = may_have_attachments(github, plan.issue)
+        output("attachments", str(found).lower())
     run.title = f"Issue assistant: #{plan.issue}, next task {plan.mode}"
     if isinstance(plan, BacklogPlan):
         run.title = f"Issue assistant: the {BACKLOG}"

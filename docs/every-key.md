@@ -54,7 +54,7 @@ The group `lifecycle` needs the seven labels that the assistant sets: `needs-tri
 | `[related] repositories` | list of strings | `[]` | Public repositories that share users and topics with this one, as `owner/name`: a first analysis also searches their issues, links those that help, and says when an issue may belong in one of them, which a maintainer then transfers by hand; see [related repositories](features/related-repositories.md) | Each is a repository, `owner/name`, other than this one, and named once; at most 5 |
 | `[discussions] answer_categories` | list of strings | `[]` | The categories of GitHub Discussions, such as `Q&A`, whose new discussions get a [first answer](features/discussions.md) of the AI, in any case, once `.github/workflows/discussion-assistant.yml` is there, which `install` writes then; the starter names `Q&A`, the [chooser](getting-started.md#what-install-writes) of a new set-up links the first, and `[]` answers no discussion | Each names a category, once in any case; with any, the workflow of the discussions is there and equals its template |
 | `[maintainers] language` | string | `"en"` | The language that the maintainers read: an analysis, a follow-up or a first answer in Discussions that the AI writes in another language, such as Japanese, folds a [summary for the maintainers](features/languages.md) in this one below its text | The code of a catalog in `locales/`, such as `de` or `en`; `check` lists the known ones |
-| `[links] hosts` | list of strings | `[]` | The hosts that links in the comments may lead to, besides the repository itself | Each is a host name, such as `docs.example.com` |
+| `[links] hosts` | list of strings | `[]` | The hosts that links in the comments may lead to, besides the repository itself | Each is a host name in small letters, such as `docs.example.com` |
 | `[forms] area_field` | string | `"Area"` | The dropdown of the issue forms whose answer chooses an area label | Each of its options belongs to one label, or to `unmapped_options` |
 | `[forms] unmapped_options` | list of strings | `["Other"]` | Answers of that dropdown that choose no label | A list of strings |
 | `[forms] opt_out_field` | string | `"Automated analysis"` | The box of the issue forms with which a reporter [keeps the AI out](features/opt-out.md) of their issue | Where a form has a field of this name, it is checkboxes with one box that is not required; a name other than the default is in a form |
@@ -82,7 +82,7 @@ The group `lifecycle` needs the seven labels that the assistant sets: `needs-tri
 
 | Key | Type | Default | What it does | What `check` makes sure of |
 | --- | --- | --- | --- | --- |
-| `[links] hosts` | list of strings | `[]` | More hosts that links in the comments may lead to, besides those of `config.toml` and the repository itself | Each is a host name, such as `docs.example.com` |
+| `[links] hosts` | list of strings | `[]` | More hosts that links in the comments may lead to, besides those of `config.toml` and the repository itself | Each is a host name in small letters, such as `docs.example.com` |
 | `[transparency] files` | list of strings | `[]` | More files that tell reporters which AI reads their issue, after those of `config.toml` | As for `[transparency] files` of `config.toml` |
 
 ## findings.toml

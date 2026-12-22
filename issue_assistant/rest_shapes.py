@@ -13,7 +13,8 @@ def as_rest(
     with `closed_by`, the number of the pull request that fixed it, if one did.
 
     That is the last merged pull request of this repository that names the issue,
-    such as `Fixes #12`, else the pull request that closed it last. A release
+    such as `Fixes #12`, else the one of this repository that closed it last: the
+    number of a pull request of another would name another one here. A release
     closes the issues that its pull requests fix (`close_with_release`), so the
     closing is often the bot's and not the pull request's."""
     closer = None
@@ -24,7 +25,8 @@ def as_rest(
             if pull["merged"] and owns(pull)
         ]
         events = node["timelineItems"]["nodes"]
-        closed = ((events[-1] if events else {}).get("closer") or {}).get("number")
+        last = (events[-1] if events else {}).get("closer") or {}
+        closed = last["number"] if "number" in last and owns(last) else None
         closer = fixes[-1] if fixes else closed
     return {
         "number": node["number"],

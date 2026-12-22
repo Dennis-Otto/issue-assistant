@@ -102,6 +102,9 @@ class GitHub:
                 input=None if data is None else json.dumps(data),
                 text=True,
                 encoding="utf-8",
+                # An answer that breaks off within a character is a failed call, not
+                # a traceback.
+                errors="replace",
                 capture_output=True,
                 check=False,
             )
@@ -230,6 +233,7 @@ class GitHub:
             input=json.dumps(request),
             text=True,
             encoding="utf-8",
+            errors="replace",
             capture_output=True,
             check=False,
             timeout=timeout,
@@ -300,6 +304,9 @@ class GitHub:
         return self._remembered(f"issues/{number}/comments?per_page=100")
 
     def events(self, number: int) -> list[dict[str, Any]]:
+        if self.from_fixture("issue", number):
+            # The issue of a fixture has no history, and GitHub none to ask for.
+            return []
         return self._remembered(f"issues/{number}/events?per_page=100")
 
     def reactions(self, comment_id: int) -> list[dict[str, Any]]:
@@ -396,7 +403,11 @@ class GitHub:
                             timelineItems(itemTypes: [CLOSED_EVENT], last: 1) {
                               nodes {
                                 ... on ClosedEvent {
-                                  closer { ... on PullRequest { number } }
+                                  closer {
+                                    ... on PullRequest {
+                                      number repository { nameWithOwner }
+                                    }
+                                  }
                                 }
                               }
                             }

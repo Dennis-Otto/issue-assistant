@@ -3,16 +3,17 @@ the comment that the assistant posts comes out, judged by tests/oracle.py.
 
 fuzz/fuzz_sanitize.py fuzzes the cleaning of one text. This fuzzer fuzzes what
 reporters see: an answer of the engine, built from its schema, passes the checks of
-`apply` and becomes a first analysis or a follow-up, with every text where the
-comment puts it, under a heading, in a list or behind an issue number, next to the
-assistant's own words. Only those may mention the reporter, show HTML or link to the
-security policy.
+`apply` and becomes a first analysis, a follow-up or the first answer to a discussion,
+with every text where the comment puts it, under a heading, in a list or behind an
+issue number, next to the assistant's own words. Only those may mention the reporter,
+show HTML or link to the security policy.
 
     pip install --require-hashes -r requirements-fuzz.txt
     python fuzz/fuzz_render.py -max_total_time=60
 
-An input is two bytes, the choices and then the text, as UTF-8. The first byte is
-the kind of comment, odd for a follow-up; the second says how many bytes of choices
+An input is two bytes, the choices and then the text, as UTF-8. The two lowest bits of
+the first byte are the kind of comment: 0 a first analysis, 1 a follow-up, 2 and 3 the
+first answer to a discussion; the second byte says how many bytes of choices
 follow, which choose the kind of issue, the language, how many items each list has
 and the like. Without a choice left, the answer shows the text the most: every
 field and list item, and no security report, whose comment shows none of it. The
@@ -95,8 +96,7 @@ class Choices:
 
 
 def test_one_input(data: bytes) -> None:
-    # The first byte chooses the comment: triage, follow-up, or, for 2 and 3 in its
-    # lowest bits, the first answer to a discussion.
+    # The two lowest bits of the first byte choose the comment.
     first = data[0] & 3 if data[:1] else 0
     mode = ("triage", "follow-up", "discussion-answer", "discussion-answer")[first]
     count = data[1] if len(data) > 1 else 0

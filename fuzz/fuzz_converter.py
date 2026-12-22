@@ -1,10 +1,10 @@
 """Coverage-guided fuzzing of the converter of way D with Atheris: no HTML is slow.
 
-The converter (issue_assistant/converter.py, #520) is to read GitHub's HTML of every
-text that anyone can write, and GitHub's HTML of a text can be twice as long as the
-text. This fuzzer builds HTML of up to twice GitHub's 65,536 characters from a
-fuzzed start, a fuzzed piece repeated many times and a fuzzed end, the shape of the
-texts that make a reading grow faster than its text. It fails when the converting of
+The converter (issue_assistant/converter.py, #520) reads GitHub's HTML of every text
+that anyone can write, which can be twice as long as the text. This fuzzer builds HTML
+of up to twice GitHub's 65,536 characters from a fuzzed start, a fuzzed piece repeated
+many times and a fuzzed end, the shape of the texts that make a reading grow faster
+than its text. It fails when the converting of
 one grows faster than its text, as the timing tests judge a reading, or when the
 Markdown outgrows the bound of its length. The dictionary fuzz/fuzz_converter.dict
 gives it the tags, attributes and classes of the closed list.

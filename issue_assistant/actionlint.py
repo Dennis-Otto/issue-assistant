@@ -45,12 +45,16 @@ def load_yaml(path: Path, where: str = "") -> Any:
         else:
             try:
                 return json.loads(result.stdout.decode("utf-8"))
-            except UnicodeDecodeError as error:
+            except ValueError as error:
+                # Bytes that are no UTF-8, or more than one document, which yq writes
+                # one after the other.
                 reason = str(error)
     else:
         try:
             return yaml.safe_load(path.read_text(encoding="utf-8"))
-        except (yaml.YAMLError, UnicodeDecodeError) as error:
+        except (yaml.YAMLError, ValueError) as error:
+            # A ValueError are bytes that are no UTF-8, and a date that no calendar
+            # has, such as the placeholder 0000-00-00 of an issue form.
             reason = str(error)
     raise SettingsError([f"{where or path} is no valid YAML: {reason}"])
 

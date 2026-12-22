@@ -6,6 +6,7 @@ a hostile file, and the last tests show that none can change what is posted.
 """
 
 import dataclasses
+import http.client
 import io
 import json
 import re
@@ -28,6 +29,7 @@ from support import (
 )
 
 attachments = assistant.attachments
+downloads = assistant.downloads
 
 FILES = "https://github.com/user-attachments/files"
 LOG = f"{FILES}/101/home-assistant.log"
@@ -59,7 +61,7 @@ class Opener:
         self.requests = []
 
     def __call__(self, request, timeout):
-        assert timeout == attachments.TIMEOUT
+        assert timeout == downloads.TIMEOUT
         self.requests.append(request)
         found = self.files[request.full_url]
         if isinstance(found, Exception):
@@ -71,10 +73,18 @@ class Opener:
 def opener(monkeypatch):
     def install(files):
         fake = Opener(files)
-        monkeypatch.setattr(attachments, "opener", lambda: fake)
+        monkeypatch.setattr(downloads, "opener", lambda: fake)
         return fake
 
     return install
+
+
+@pytest.fixture(autouse=True)
+def waits(monkeypatch):
+    """The seconds that a download waited before it ran once more, without the wait."""
+    waited = []
+    monkeypatch.setattr(downloads.time, "sleep", waited.append)
+    return waited
 
 
 def issue_with(body, *comments, author="reporter"):
@@ -678,7 +688,7 @@ def test_no_address_makes_a_download_raise_anything_else(monkeypatch, url):
     def unused():
         raise AssertionError("no request")
 
-    monkeypatch.setattr(attachments, "opener", unused)
+    monkeypatch.setattr(downloads, "opener", unused)
     with pytest.raises(assistant.AttachmentError, match="holds a character"):
         assistant.download(url, "token")
 
@@ -924,31 +934,86 @@ def test_every_kind_of_image_link_is_an_image():
         assert assistant.Attachment(link, 0).kind == "image", link
 
 
+# Whether the job attachments runs at all
+
+
+def test_the_event_job_leaves_the_download_out_only_without_an_address(config):
+    """The job attachments takes half a minute, for which the AI waits, and most
+    issues have no file. Only the reporter's files count, as for the AI."""
+
+    def may(*bodies, by="reporter"):
+        body, *comments = bodies
+        github = FakeGitHub(config, make_issue(body=body))
+        github.comment_store = {
+            12: [
+                make_comment(100 + index, by, text, 1)
+                for index, text in enumerate(comments)
+            ]
+        }
+        return assistant.may_have_attachments(github, 12)
+
+    assert not may("It fails, see https://github.com/owner/project/issues/3.")
+    assert not may(None)
+    assert not may("It fails.", "Still.")
+    for address in (LOG, IMAGE, ZIP, OLD_IMAGE):
+        assert may(f"It fails.\n\n[file]({address})"), address
+        assert may("It fails.", "Here:", f"![shot]({address})"), address
+    assert not may("It fails.", f"Mine: {LOG}", by="someone")
+
+
+def test_every_file_that_the_ai_would_read_lets_the_download_run(config):
+    """The question is asked of the texts as written, so it says yes to more than
+    the page shows, and must never say no to a file that counts on either reading."""
+    asked = 0
+    for case in [*ADDRESS_SEARCH["texts"], *RENDERED_ADDRESSES["texts"]]:
+        text = case["text"]
+        if found(text) or rendered_found(text, case["html"]):
+            asked += 1
+            github = FakeGitHub(config, make_issue(body=text))
+            assert assistant.may_have_attachments(github, 12), text
+    assert asked > 100
+
+
+def test_a_read_that_github_fails_loses_no_attachment(config):
+    for path in ("^GET issues/12$", "^GET issues/12/comments"):
+        github = FakeGitHub(config, make_issue(body="It fails."))
+        assert not assistant.may_have_attachments(github, 12)
+        github.fail(path)
+        assert assistant.may_have_attachments(github, 12), path
+
+
 # How a download reaches GitHub
 
 
 def test_a_download_follows_github_only_to_its_storage_and_without_the_token():
-    handler = attachments.Redirects()
+    handler = downloads.Redirects()
     request = urllib.request.Request(LOG)
     request.add_unredirected_header("Authorization", "Bearer token")
-    storage = "https://objects.githubusercontent.com/github-production/1?X-Amz=1"
-    onward = handler.redirect_request(request, None, 302, "Found", {}, storage)
-    assert onward.full_url == storage
-    assert not onward.has_header("Authorization")
+    # Where GitHub sent a log and an image of a public repository on 2026-12-22.
+    for storage in (
+        "https://objects.githubusercontent.com/github-production/1?X-Amz=1",
+        "https://github-production-user-asset-6210df.s3.amazonaws.com/12/3.png?X-Amz=1",
+    ):
+        onward = handler.redirect_request(request, None, 302, "Found", {}, storage)
+        assert onward.full_url == storage
+        assert not onward.has_header("Authorization")
     for target in (
         "https://example.com/steal",
         "http://objects.githubusercontent.com/1",
         "https://objects.githubusercontent.com.example.com/1",
+        # Any other bucket of the same storage service is anyone's.
+        "https://evil.s3.amazonaws.com/1",
+        "https://s3.amazonaws.com/github-production-user-asset-6210df/1",
         "file:///etc/passwd",
     ):
         with pytest.raises(assistant.AttachmentError, match="none of its hosts"):
             handler.redirect_request(request, None, 302, "Found", {}, target)
-    assert attachments.Redirects.max_redirections == attachments.MOST_REDIRECTS
+    assert downloads.Redirects.max_redirections == downloads.MOST_REDIRECTS
 
 
 def test_the_opener_follows_redirects_with_the_check():
-    handlers = attachments.opener().__self__.handlers
-    assert any(isinstance(item, attachments.Redirects) for item in handlers)
+    handlers = downloads.opener().__self__.handlers
+    assert any(isinstance(item, downloads.Redirects) for item in handlers)
 
 
 def test_a_download_starts_only_at_github_and_sends_the_token_there_alone(opener):
@@ -991,12 +1056,88 @@ def test_a_failed_download_names_its_reason(opener):
         ("Grüße".encode()[:-2], True, "Grü"),
         ("Grüße".encode()[:-2], False, None),
         (b"\x00\x01PNG", False, None),
-        ("UTF-16".encode("utf-16"), False, None),
+        # UTF-16 in either order of its bytes, as PowerShell writes `> log.txt`; cut
+        # within a character, or within the two halves of one.
+        ("\ufeffGerät 😀".encode("utf-16-le"), False, "Gerät 😀"),
+        ("\ufeffGerät".encode("utf-16-be"), False, "Gerät"),
+        ("\ufeffab".encode("utf-16-le")[:-1], True, "a"),
+        ("\ufeffa😀".encode("utf-16-le")[:-2], True, "a"),
+        # A binary file that happens to start as UTF-16, and UTF-32, whose characters
+        # have null bytes of their own; UTF-16 without its mark has them too.
         (b"\xff\xfe\xfa", False, None),
+        (b"\xff\xfe\x00\xd8a\x00", False, None),
+        ("ab".encode("utf-32"), False, None),
+        ("ab".encode("utf-16-le"), False, None),
+        # One character in ten may be a byte of another encoding, as a degree sign in
+        # a log of Windows, and no more.
+        (b"at 21.5 \xb0C", False, "at 21.5 \ufffdC"),
+        (b"123456789\xb0", False, "123456789\ufffd"),
+        (b"12345678\xb0", False, None),
+        ("Датчик".encode("cp1251"), False, None),
+        (b"", False, ""),
     ],
 )
-def test_only_utf_8_without_a_null_byte_is_text(data, cut, expected):
+def test_only_a_text_without_a_null_character_is_read(data, cut, expected):
     assert assistant.decoded(data, cut) == expected
+
+
+def test_a_log_of_windows_reaches_the_ai(config, root, opener):
+    """`command > log.txt` in Windows PowerShell writes UTF-16, which every engine
+    reads in attachments.md as any other log."""
+    log = "\ufeffFEHLER: Gerät antwortet nicht\r\n".encode("utf-16-le")
+    text = context_with(config, opener, make_issue(body=LOG), files={LOG: log})
+    assert "```\nFEHLER: Gerät antwortet nicht\n```" in text
+
+
+def test_a_download_that_github_fails_for_a_moment_runs_once_more(monkeypatch, waits):
+    """After a server error, a rate limit or a broken connection; not after an answer
+    of GitHub about the file, nor after a wait that took the time of the download, of
+    which a few would take the minutes of the job."""
+
+    def failing(code):
+        return urllib.error.HTTPError(LOG, code, "x", {}, None)
+
+    def asked(*answers):
+        left = list(answers)
+
+        def answer(request, timeout):
+            found = left.pop(0)
+            if isinstance(found, Exception):
+                raise found
+            return Response(found)
+
+        monkeypatch.setattr(downloads, "opener", lambda: answer)
+        waits.clear()
+        try:
+            return assistant.download(LOG, ""), len(left), list(waits)
+        except assistant.AttachmentError as error:
+            return str(error), len(left), list(waits)
+
+    once_more = (b"log", False), 0, [downloads.RETRY_WAIT]
+    for passing in (
+        failing(502),
+        failing(500),
+        failing(429),
+        urllib.error.URLError(ConnectionResetError("reset")),
+        ConnectionResetError("reset"),
+    ):
+        assert asked(passing, b"log") == once_more, passing
+    assert asked(failing(502), failing(503), b"log") == (
+        "GitHub answered 503",
+        1,
+        [downloads.RETRY_WAIT],
+    )
+    for lasting, reason in (
+        (failing(404), "GitHub answered 404"),
+        (failing(499), "GitHub answered 499"),
+        (TimeoutError("timed out"), "no answer: timed out"),
+        (
+            urllib.error.URLError(TimeoutError("timed out")),
+            "no answer: <urlopen error timed out>",
+        ),
+        (http.client.InvalidURL("no port"), "no answer: no port"),
+    ):
+        assert asked(lasting, b"log") == (reason, 1, []), lasting
 
 
 # What the job attachments keeps
@@ -1201,6 +1342,14 @@ def test_the_text_loses_what_hides_or_leaks_before_the_ai_reads_it(
     assert "Removed 2 invisible characters" in capsys.readouterr().out
 
 
+START_ALONE = (
+    "Only its first 20,000 characters are read, as the file has more than 5 MB."
+)
+START_AND_END = (
+    "Only its start and its end are read: what stands between them is left out."
+)
+
+
 def test_a_long_file_is_read_up_to_its_limit(config, root, opener):
     text = context_with(
         config,
@@ -1208,7 +1357,7 @@ def test_a_long_file_is_read_up_to_its_limit(config, root, opener):
         make_issue(body=LOG),
         files={LOG: ("ä" * (attachments.MOST_CHARACTERS + 10)).encode()},
     )
-    assert "Only its first 20,000 characters are read." in text
+    assert START_AND_END in text and START_ALONE not in text
     assert text.count("ä") == attachments.MOST_CHARACTERS
     # The download itself stopped at MOST_BYTES, within a character or not.
     text = context_with(
@@ -1217,7 +1366,108 @@ def test_a_long_file_is_read_up_to_its_limit(config, root, opener):
         make_issue(body=LOG),
         files={LOG: b"x" * (attachments.MOST_BYTES * 2)},
     )
-    assert "Only its first 20,000 characters are read." in text
+    assert START_ALONE in text and START_AND_END not in text
+    assert "The end of the file:" not in text
+
+
+def test_the_ai_reads_the_end_of_a_long_log(config, root, opener):
+    """A log says at its end what broke. The start and the end each stand in a fence
+    that nothing in either can close, in whole rows, and what looks like a secret or an
+    address goes from both and is counted once."""
+    token = "ghp_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8"
+    rows = [f"2026-12-22 09:00:00 row {number:05} of the log" for number in range(1500)]
+    rows[0] = f"`````\nstarts with {token} of a@example.org"
+    rows[-1] = f"``````\nTraceback: ends with {token} of b@example.org"
+    log = "\n".join(rows) + "\n"
+    text = context_with(config, opener, make_issue(body=LOG), files={LOG: log.encode()})
+    first, _, rest = text.partition("\n\nThe end of the file:\n\n")
+    head, start = first.split("\n\n``````\n")
+    assert head.rpartition("\n\n")[2] == (
+        f"{START_AND_END} 2 parts that look like a token or a key are replaced with "
+        "`[secret]`: the file shows them, as the issue would. 2 e-mail addresses are "
+        "replaced with `[e-mail address]`."
+    )
+    assert start.endswith("\n``````") and rest.startswith("```````\n")
+    assert rest.endswith("\n```````\n")
+    start, end = start.split("\n")[:-1], rest.split("\n")[1:-2]
+    assert start[:2] == ["`````", "starts with [secret] of [e-mail address]"]
+    assert end[-2:] == ["``````", "Traceback: ends with [secret] of [e-mail address]"]
+    assert start[2:] == rows[1 : len(start) - 1]
+    assert end[:-2] == rows[1500 - len(end) + 1 : -1]
+    kept = len("\n".join(start + end))
+    assert 0.99 * attachments.MOST_CHARACTERS < kept <= attachments.MOST_CHARACTERS
+    assert token not in text
+
+
+@pytest.mark.parametrize(
+    ("text", "start", "end"),
+    [
+        # Whole rows, as far as LONGEST_ROW gives way for one.
+        ("a" * 9_000 + "\n" + "b" * 12_000, 9_001, 10_000),
+        ("a" * 8_999 + "\n" + "b" * 12_000, 10_000, 10_000),
+        ("a" * 12_000 + "\n" + "b" * 9_001, 10_000, 9_001),
+        ("a" * 12_000 + "\n" + "b" * 8_999, 10_000, 10_000),
+        # Without a row to end, no word is cut in two, as a token in JSON on one row.
+        ("a" * 9_900 + '"' + "b" * 200 + '"' + "a" * 9_900, 9_901, 9_901),
+        ("a" * 9_999 + '"' + "b" * 10_002, 10_000, 10_000),
+        # A row that ends right at the cut is whole.
+        ("a" * 9_999 + "\n" + "b" * 1_000 + "\n" + "c" * 10_000, 10_000, 10_000),
+    ],
+)
+def test_the_start_and_the_end_of_a_text_are_whole_where_they_can_be(text, start, end):
+    assert downloads.start_and_end(text, False) == (text[:start], text[-end:])
+
+
+def test_the_start_of_a_text_without_a_known_end_ends_with_a_row():
+    text = "a" * 19_500 + "\n" + "b" * 10_000
+    assert downloads.start_and_end(text, True) == (text[:19_501], "")
+    whole = "a" * attachments.MOST_CHARACTERS
+    for cut in (False, True):
+        assert downloads.start_and_end(whole, cut) == (whole, "")
+
+
+def test_what_takes_more_than_one_word_of_a_secret_goes_whole():
+    """The patterns that refuse an answer read the file as they read an answer: hex
+    after the name of a credential, with a blank between, and a private key with every
+    row of it, also in JSON on one row; the name and the text around stay, and so does
+    a digest that its algorithm names, which is public."""
+    hexes = "677b136666dc555b" + "19b50d237c5234f66d2847e8"
+    digest = "9f86d081884c7d65" * 4
+    # Put together at runtime, so that the secret scan of the repository doesn't take
+    # it for a real key.
+    begin, end = (f"-----{word} RSA PRIVATE" + " KEY-----" for word in ("BEGIN", "END"))
+    rows = "Proc-Type: 4,ENCRYPTED\n\n" + "MIIEpAIBAAKCAQEA1c7" * 3 + "\nAb12cd=="
+    pgp = "-----{} PGP PRIVATE KEY BLOCK-----"
+    for text, expected, count in (
+        (f"Authorization: token {hexes}, x", "Authorization: token [secret], x", 1),
+        (f'"api_key": "{hexes}"', '"api_key": "[secret]"', 1),
+        (f"password is {hexes}{hexes[:8]}\n", "password is [secret]\n", 1),
+        (f"a\n{begin}\n{rows}\n{end}\nb", "a\n[secret]\nb", 1),
+        (f'{{"key": "{begin}\\nAb12\\n{end}\\n"}}', '{"key": "[secret]\\n"}', 1),
+        (f"{pgp.format('BEGIN')}\n\nAb12\n{pgp.format('END')}", "[secret]", 1),
+        # Without its end, as where the text is cut, only its first row and each row
+        # that looks like a key go, and the rest of the log stays.
+        (f"{begin} is missing\nrest", "[secret] is missing\nrest", 1),
+        (f"{begin}\nx\n{begin}\ny\n{end}", "[secret]\nx\n[secret]", 2),
+        (f"SHA-256: {digest} ok", f"SHA-256: {digest} ok", 0),
+        (f"image@sha256:{digest}", f"image@sha256:{digest}", 0),
+        (f"commit {hexes}", f"commit {hexes}", 0),
+    ):
+        assert downloads.without_secrets(text) == (expected, count), text
+
+
+def test_the_bytes_of_another_encoding_may_stand_all_in_one_part(config, root, opener):
+    """They count against the whole file, as the download judged it, not once more
+    against its start alone, which would then be named as not downloaded."""
+    log = b"\xb0" * 2_000 + b"\n" + b"a row of the log\n" * 2_000
+    text = context_with(config, opener, make_issue(body=LOG), files={LOG: log})
+    assert "\ufffd" * 2_000 in text and START_AND_END in text
+
+
+def test_a_file_without_a_word_is_named_as_empty(config, root, opener):
+    text = context_with(config, opener, make_issue(body=LOG), files={LOG: b"\n \n"})
+    assert text.endswith("in the text of the issue\n\n(empty)\n")
+    assert attachments.UNREAD["missing"] not in text
 
 
 def test_attachments_md_says_why_a_file_can_t_be_read(config, root, opener):
@@ -1248,6 +1498,7 @@ def test_a_file_that_wasn_t_downloaded_is_named_as_such(config, root, opener):
         '{"url": "x"}',
         json.dumps([{"url": LOG, "status": "read", "file": "../../secret.txt"}]),
         json.dumps([{"url": LOG, "status": "read", "file": "9.txt"}]),
+        json.dumps([{"url": LOG, "status": "read", "file": "8.txt"}]),
         json.dumps([{"url": LOG, "status": "unknown"}, "line", {"url": 1}]),
     ],
 )
@@ -1258,6 +1509,7 @@ def test_only_a_file_that_the_index_names_as_fetch_writes_it_is_read(
     folder.mkdir(parents=True)
     (folder / "index.json").write_text(index, encoding="utf-8")
     (root / "secret.txt").write_text("SECRET", encoding="utf-8")
+    (folder / "8.txt").write_bytes(b"\xffSECRET")
     text = context_with(config, opener, make_issue(body=LOG))
     assert "SECRET" not in text
     assert attachments.UNREAD["missing"] in text
@@ -1883,7 +2135,7 @@ def test_a_download_of_the_most_bytes_exactly_has_nothing_more(opener):
 def test_only_the_part_of_a_word_that_looks_like_a_key_goes():
     token = "ghp_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8"
     secrets = []
-    assert attachments.hidden(f"key:{token}", secrets) == "key:[secret]"
+    assert downloads.hidden(f"key:{token}", secrets) == "key:[secret]"
     assert secrets == [f"key:{token}"]
 
 
@@ -1896,24 +2148,25 @@ def test_a_shortened_download_drops_the_character_that_it_cut(config, root, open
     kept = "x" + "ä" * (attachments.MOST_BYTES // 2 - 1)
     assert attachments.decoded(data[: attachments.MOST_BYTES], True) == kept
     text = context_with(config, opener, make_issue(body=LOG), files={LOG: data})
-    assert "Only its first 20,000 characters are read." in text
+    assert START_ALONE in text
     assert attachments.UNREAD["missing"] not in text
     assert "x" + "ä" * (attachments.MOST_CHARACTERS - 1) in text
     assert "�" not in text
 
 
-def test_a_shortened_download_says_so_whatever_its_length(config, root, opener):
-    """Four bytes a character: the MOST_BYTES of the download hold MOST_CHARACTERS
-    exactly, and the text still says that it was shortened."""
+def test_a_text_of_one_character_too_many_says_so(config, root, opener):
+    """Four bytes a character, of which the download counts none: the characters of the
+    text decide."""
     data = ("😀" * (attachments.MOST_CHARACTERS + 1)).encode()
     text = context_with(config, opener, make_issue(body=LOG), files={LOG: data})
-    assert "Only its first 20,000 characters are read." in text
+    assert START_AND_END in text
+    assert text.count("😀") == attachments.MOST_CHARACTERS
 
 
 def test_a_text_of_the_most_characters_exactly_is_whole(config, root, opener):
     data = b"x" * attachments.MOST_CHARACTERS
     text = context_with(config, opener, make_issue(body=LOG), files={LOG: data})
-    assert "Only its first" not in text
+    assert "Only its" not in text
     assert text.count("x" * attachments.MOST_CHARACTERS) == 1
 
 

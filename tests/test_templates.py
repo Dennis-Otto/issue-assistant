@@ -762,8 +762,18 @@ def test_the_attachments_are_downloaded_without_the_ai_and_reach_only_github():
     assert job["permissions"] == {"contents": "read", "issues": "read"}
     assert "secrets." not in json.dumps(job) and "environment" not in job
     condition = words(job["if"])
-    for part in ("!inputs.smoke", "!inputs.canary", "vars.ISSUE_ASSISTANT_AI != 'off'"):
+    for part in (
+        "!inputs.smoke",
+        "!inputs.canary",
+        "vars.ISSUE_ASSISTANT_AI != 'off'",
+        # Not for an issue without a file, whose AI then waits for nothing; also not
+        # skipped where the event job says nothing.
+        "needs.event.outputs.attachments != 'false'",
+    ):
         assert part in condition
+    assert JOBS["event"]["outputs"]["attachments"] == (
+        "${{ steps.event.outputs.attachments }}"
+    )
     download, keep = (
         step
         for step in job["steps"]
@@ -773,7 +783,7 @@ def test_the_attachments_are_downloaded_without_the_ai_and_reach_only_github():
     assert download["uses"] == TOOL
     assert download["with"]["command"] == "attachments"
     assert keep["with"] == {
-        "name": "issue-assistant-attachments",
+        "name": ATTACHMENTS_ARTIFACT,
         "path": ".issue-assistant/attachments/",
         "if-no-files-found": "error",
         "retention-days": 1,
@@ -792,7 +802,7 @@ def test_the_attachments_are_downloaded_without_the_ai_and_reach_only_github():
         take = JOBS[name]["steps"][engine + 1]
         assert take["uses"].startswith("actions/download-artifact@")
         assert take["with"] == {
-            "name": "issue-assistant-attachments",
+            "name": ATTACHMENTS_ARTIFACT,
             "path": ".issue-assistant/attachments",
         }
         # A failed handover leaves only the attachments out of the analysis.
@@ -837,12 +847,13 @@ ENDPOINTS = {
 }
 # The step of the jobs of the AI that takes the files of the job attachments.
 TAKE_ATTACHMENTS = "Take the attachments of the issue"
-# GitHub's hosts for attachments, which the job attachments alone reaches.
-ATTACHMENT_HOSTS = [
-    "objects.githubusercontent.com:443",
-    "private-user-images.githubusercontent.com:443",
-    "user-images.githubusercontent.com:443",
-]
+# The artifact with the files of the job attachments. The calls of the task backlog, one
+# for each issue, share one run, in which GitHub takes a name once: under one name for
+# them all, every issue but the first lost its files.
+ATTACHMENTS_ARTIFACT = "issue-assistant-attachments-${{ needs.event.outputs.issue }}"
+# GitHub's hosts for attachments, which the job attachments alone reaches: just those to
+# which the action follows a download, as the block stops one that it lacks.
+ATTACHMENT_HOSTS = [f"{host}:443" for host in assistant.downloads.STORAGE_HOSTS]
 # The steps of analyze that run an engine, by their ids.
 ENGINE_STEPS = ("claude", "codex", "gemini", "copilot")
 
@@ -1203,6 +1214,7 @@ def test_the_jobs_behind_harden_runner_are_found():
         ("reusable-issue-lifecycle.yml", "sweep"),
         ("reusable-labels.yml", "sync"),
         ("action-test.yml", "egress"),
+        ("action-test.yml", "attachments"),
         ("canary.yml", "start"),
         ("canary.yml", "queue"),
         ("canary.yml", "decide"),
@@ -1341,7 +1353,7 @@ def test_the_jobs_that_make_sure_that_harden_runner_blocks_are_found():
         for workflow, name, _, block in HARDENED_JOBS
         if block["with"]["egress-policy"] == "block"
     }
-    assert len(found) == 24
+    assert len(found) == 25
 
 
 def test_the_step_that_makes_sure_that_harden_runner_blocks_is_the_blueprint_s():
@@ -1393,7 +1405,7 @@ def test_a_check_whose_job_blocks_explains_a_harden_runner_that_doesnt():
         if check == "${{ matrix.check }}":
             check = job["strategy"]["matrix"]["include"][0]["check"]
         checks.add(check)
-    assert len(checks) == 9
+    assert len(checks) == 10
     for check in checks:
         assert (
             "When the step *Make sure that Harden-Runner blocks* stopped the job"
@@ -1738,9 +1750,10 @@ def test_the_action_runs_in_ci_behind_the_block_of_the_templates():
         and job["steps"][0]["with"]["egress-policy"] == "block"
         # The jobs of the AI's runner in reserve run no command that reads GitHub,
         # the engine contracts none of the action's (tests/test_engine_contract.py), and
-        # the refresh of the copies of GitHub's schemas only its own script.
+        # the refresh of the copies of GitHub's schemas only its own script; that of the
+        # attachments has a block of its own, which the next test holds.
         and not name.startswith("fallback")
-        and name not in {"engines", "schema-refresh"}
+        and name not in {"engines", "schema-refresh", "attachments"}
     ]
     assert job["runs-on"] == "${{ matrix.runner }}"
     assert job["steps"][0] == JOBS["event"]["steps"][0]
@@ -1761,6 +1774,78 @@ def test_the_action_runs_in_ci_behind_the_block_of_the_templates():
         "issues": "read",
         "pull-requests": "read",
     }
+
+
+def attachments_job():
+    """The job of the Action test that downloads the attachments of a real issue."""
+    return load(OWN / "action-test.yml")["jobs"]["attachments"]
+
+
+def test_the_attachments_of_a_real_issue_come_in_ci_behind_the_block_of_the_templates():
+    """GitHub chooses the host of its storage that a download ends at, and a failed
+    download only leaves its file out: for weeks no image of a public repository
+    reached the AI, and no run failed. So the Action test downloads a log and the
+    screenshots of a real issue behind the very block of the job attachments."""
+    job = attachments_job()
+    assert job["runs-on"] == RUNNER
+    assert job["steps"][0] == JOBS["attachments"]["steps"][0]
+    assert job["permissions"] == JOBS["attachments"]["permissions"]
+    step = step_named(job, "Download the attachments of a real issue")
+    assert step["run"].startswith("python3 -m issue_assistant attachments --issue ")
+    assert step["env"]["GH_TOKEN"] == "${{ github.token }}"
+
+
+TEXT_CAME = {"url": "a", "status": "shortened", "file": "1.txt"}
+IMAGE_CAME = {"url": "b", "status": "read", "file": "image-2.png"}
+SENT_ELSEWHERE = {
+    "url": "c",
+    "status": "not downloaded",
+    "reason": "GitHub sent the download on to storage.example, none of its hosts",
+}
+
+
+@pytest.mark.parametrize(
+    ("index", "missing"),
+    [
+        (
+            [TEXT_CAME, SENT_ELSEWHERE, IMAGE_CAME, {"url": "d", "status": "too many"}],
+            "",
+        ),
+        ([TEXT_CAME, SENT_ELSEWHERE], "image"),
+        ([SENT_ELSEWHERE, IMAGE_CAME], "text file"),
+        ([], "text file"),
+    ],
+    ids=["both kinds", "no image", "no text file", "no file"],
+)
+def test_the_check_of_the_attachments_needs_a_text_file_and_an_image(
+    tmp_path, index, missing
+):
+    """The check fails with the reason of each file that didn't come in its log."""
+    run = step_named(attachments_job(), "Download the attachments of a real issue")[
+        "run"
+    ]
+    (script,) = re.findall(r"^python3 - <<'PY'\n(.+)^PY$", run, re.M | re.S)
+    folder = tmp_path / assistant.attachments.ATTACHMENTS
+    folder.mkdir(parents=True)
+    (folder / assistant.attachments.INDEX).write_text(json.dumps(index), "utf-8")
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=tmp_path,
+        capture_output=True,
+        encoding="utf-8",
+        check=False,
+    )
+    assert result.returncode == bool(missing), result.stderr
+    assert result.stderr == (
+        f"::error::No {missing} of the issue came from GitHub; the lines above say "
+        "why.\n"
+        if missing
+        else ""
+    )
+    assert (
+        "- not downloaded GitHub sent the download on to storage.example"
+        in (result.stdout)
+    ) is (SENT_ELSEWHERE in index)
 
 
 @pytest.mark.parametrize(
@@ -2082,6 +2167,7 @@ def test_the_job_event_takes_the_canary_s_issue():
         "steps.smoke.outputs.mode }}",
         "endpoints": "${{ steps.endpoints.outputs.endpoints }}",
         "backlog": "${{ steps.event.outputs.backlog }}",
+        "attachments": "${{ steps.event.outputs.attachments }}",
     }
 
 

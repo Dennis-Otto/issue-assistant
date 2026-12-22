@@ -59,6 +59,9 @@ outputs:
   endpoints:
     description: The hosts of .github/egress-firewall.yaml with their ports, for Harden-Runner in the job analyze on the runner of ISSUE_ASSISTANT_AI_RUNNER; empty on the egress-firewall runner
     value: ${{ steps.run.outputs.endpoints }}
+  attachments:
+    description: Whether the issue or a comment of its reporter holds the address of an attached file, true or false, from event; empty without a task of an issue
+    value: ${{ steps.run.outputs.attachments }}
   engine:
     description: The engine of the repository's config.toml
     value: ${{ steps.run.outputs.engine }}

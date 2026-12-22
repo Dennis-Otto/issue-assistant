@@ -156,8 +156,9 @@ def plain_comment_close(text: str, position: int) -> int:
 SHA = re.compile(r"[0-9a-f]{40}")
 
 # The fence that opens a fenced block of code: three backticks or more, with no other
-# backtick on its line, or three tildes or more, indented by at most three blanks.
-FENCE = re.compile(r" {0,3}(`{3,}(?!.*`)|~{3,})")
+# backtick on its line, or three tildes or more, indented by at most three blanks. The
+# backticks give none back, so that a long run of them reads the rest of its row once.
+FENCE = re.compile(r" {0,3}(`{3,}+(?!.*`)|~{3,})")
 
 
 def fenced(rows: list[str]) -> list[bool]:

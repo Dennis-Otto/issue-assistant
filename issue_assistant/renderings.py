@@ -40,6 +40,11 @@ TEXT_BYTE = 8
 # dense `js`), and in one without.
 HIGHLIGHTED_BYTE = 40
 FENCED_BYTE = 12
+# Each byte in a fence with a language where the cap decides: GitHub rendered 65 kB of
+# a log to 1.0 B a byte in `text` and `log`, which it doesn't highlight, and to 1.4 to
+# 5.7 B in `console`, `bash`, `yaml`, `json`, `python` and `js`, ordinary code to 9.1 B
+# (`gh api -X POST markdown`, 2026-12-22), in at most 2 s also where it is dense.
+ORDINARY_BYTE = 12
 # `[^`: 384 B for each footnote reference, 460 B for each distinct footnote.
 FOOTNOTE_BYTES = 400
 # `[!`: 718 B for each short alert.
@@ -70,8 +75,8 @@ TABLE_BYTES = 150
 CELL_BYTES = 11
 ALIGNED_CELL_BYTES = 26
 
-# A text estimated above this is never asked for, and a rendering that arrives
-# larger is not taken: at most about 95,000 padded cells, 0.3 to 1.3 s to render.
+# A text whose likely rendering is above this is never asked for, and a rendering that
+# arrives larger is not taken: at most about 95,000 padded cells, 0.3 to 1.3 s to render.
 CAP = 1_000_000
 # A request asks for at most this much estimate, these many padded cells, which
 # GitHub renders as it reads them (358,800 took 4.5 to 4.8 s on their first read),
@@ -182,10 +187,21 @@ def size_of(text: str) -> int:
 
 @dataclass(frozen=True)
 class Estimate:
-    """What a text may render to: its bytes, and the table cells that GitHub pads."""
+    """What a text may render to: its bytes, with all of its highlighted code as dense
+    as code can be, by which the requests are packed; the table cells that GitHub
+    pads; and how many bytes of the text are such code."""
 
     size: int
     cells: int
+    highlighted: int = 0
+
+    @property
+    def likely(self) -> int:
+        """The bytes with its highlighted code as dense as ordinary code, by which the
+        cap decides whether the text is asked for: a log of any length in a fence
+        with a language, of which GitHub highlights little or nothing, is. Denser
+        code that arrives above the cap isn't taken."""
+        return self.size - (HIGHLIGHTED_BYTE - ORDINARY_BYTE) * self.highlighted
 
 
 def rendering_estimate(body: str, repository: str) -> Estimate:
@@ -201,6 +217,7 @@ def rendering_estimate(body: str, repository: str) -> Estimate:
     prose: list[str] = []
     outside: list[int] = []
     size = TEXT_BYTE * size_of(body)
+    highlighted = 0
     fence: tuple[str, int, int] | None = None
     for index, row in enumerate(rows):
         # Only a row with the character of a fence can open or close one.
@@ -216,7 +233,9 @@ def rendering_estimate(body: str, repository: str) -> Estimate:
             ):
                 fence = None
             else:
-                size += (fence[2] - TEXT_BYTE) * (size_of(row) + 1)
+                held = size_of(row) + 1
+                size += (fence[2] - TEXT_BYTE) * held
+                highlighted += held if fence[2] == HIGHLIGHTED_BYTE else 0
             continue
         opening = FENCE_OPENING.fullmatch(bare)
         if opening and not (opening[1][0] == "`" and "`" in opening[2]):
@@ -233,7 +252,7 @@ def rendering_estimate(body: str, repository: str) -> Estimate:
         + CELL_BYTES * (cells - aligned)
         + ALIGNED_CELL_BYTES * aligned
     )
-    return Estimate(size, cells)
+    return Estimate(size, cells, highlighted)
 
 
 def marks_of(text: str, repository: str) -> int:
@@ -750,7 +769,7 @@ class Reading:
             if text.hidden or not text.body.strip():
                 continue
             estimate = rendering_estimate(text.body, text.repository)
-            if estimate.size > CAP:
+            if estimate.likely > CAP:
                 self.fall([text], ESTIMATED_TOO_LARGE)
                 continue
             asked.append((text, estimate))

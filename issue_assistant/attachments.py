@@ -7,19 +7,15 @@ in number, size and type, and keeps them for the job of the AI, whose firewall
 reaches none of the hosts; `context` writes their text into attachments.md, cleaned
 and in fences, as the text of the reporter, and names each image for an engine that
 opens images. Nothing of a file is ever run or unpacked (decisions 0033 and 0034).
+The download of one file and the reading of its text are in downloads.py.
 """
 
 from __future__ import annotations
 
-import codecs
-import http.client
 import json
 import re
 import shutil
-import urllib.error
-import urllib.request
 from bisect import bisect_right
-from collections.abc import Callable
 from dataclasses import dataclass
 from functools import cached_property
 from html import unescape
@@ -27,8 +23,20 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlsplit
 
-from .answer import looks_secret
-from .cleaning import EMAIL, run, strip_definitions
+from .cleaning import run, strip_definitions
+from .downloads import (
+    EMAIL_NOTE,
+    LINKED_AS_WRITTEN,
+    MOST_BYTES,
+    MOST_CHARACTERS,
+    SECRET_NOTE,
+    AttachmentError,
+    cleaned,
+    decoded,
+    download,
+    image_suffix,
+    start_and_end,
+)
 from .errors import AssistantError, GitHubError
 from .github import GitHub
 from .issues import Visible, collapsed, text_of
@@ -72,11 +80,6 @@ INDEX = "index.json"
 TEXT_SUFFIXES = (".txt", ".log", ".json", ".yaml", ".yml")
 # The most text files of one issue that the job downloads; the others are named.
 MOST_FILES = 5
-# The most characters of a file that the AI reads, as of every text in issue.md.
-MOST_CHARACTERS = 20_000
-# The most bytes of a file that the job reads: enough for MOST_CHARACTERS
-# characters of four bytes each, and no more, however large the file is.
-MOST_BYTES = 4 * MOST_CHARACTERS
 # The most images of one issue that the job downloads, and the most bytes of each:
 # the limit of one image of the APIs of the engines. An image that is larger is
 # left out, since a part of one is none. GitHub gives a video the same link as an
@@ -85,30 +88,10 @@ MOST_BYTES = 4 * MOST_CHARACTERS
 MOST_IMAGES = 3
 MOST_IMAGE_TRIES = 2 * MOST_IMAGES
 MOST_IMAGE_BYTES = 5_000_000
-# The kinds of images that the engines open, by the bytes that each starts with,
-# and the end of the name of the file that the job gives it; WebP, whose start has
-# its size in between, is in image_suffix. No SVG, which is a document that may
-# hold scripts, and nothing that only its name calls an image.
-IMAGE_STARTS = {
-    b"\x89PNG\r\n\x1a\n": ".png",
-    b"\xff\xd8\xff": ".jpg",
-    b"GIF87a": ".gif",
-    b"GIF89a": ".gif",
-}
-# The names that fetch gives the files, the only ones that attachments.md reads.
-TEXT_FILE = re.compile(r"\d{1,2}\.txt")
+# The names that fetch gives the files, the only ones that attachments.md reads; the
+# end of a long text is a file of its own beside its start.
+TEXT_FILE = re.compile(r"\d{1,2}(?:-end)?\.txt")
 IMAGE_FILE = re.compile(r"image-\d\.(?:png|jpg|gif|webp)")
-# Seconds for each download, after which it counts as failed.
-TIMEOUT = 20
-# The hosts that a download may reach: github.com, where every link of an
-# attachment points, and the hosts of GitHub's storage, to which it sends it on.
-START_HOST = "github.com"
-STORAGE_HOSTS = (
-    "objects.githubusercontent.com",
-    "private-user-images.githubusercontent.com",
-    "user-images.githubusercontent.com",
-)
-MOST_REDIRECTS = 3
 
 # A character that ends a link in Markdown or in the attribute of an HTML tag.
 LINK_END = r"\s()<>\[\]\"'`"
@@ -170,19 +153,13 @@ IMAGE_LINK = re.compile(
 # chose: letters, digits, dots, hyphens and underscores, nothing that Markdown reads.
 NAME_CHARACTER = re.compile(r"[^A-Za-z0-9._-]")
 LONGEST_NAME = 100
-# The escape sequences of a terminal, which colour a log, and the control
-# characters, which no text shows, but tabs and line breaks.
-TERMINAL_ESCAPE = re.compile(r"\x1b\[[0-9;?]{0,32}[ -/]{0,4}[@-~]")
-CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
-# A word that could be a token or a key, which looks_secret judges.
-WORD = re.compile(r"[\w+/=-]+")
-SECRET_NOTE = "[secret]"
-EMAIL_NOTE = "[e-mail address]"
-
 # What became of an attached file, by the status in the index: what attachments.md
 # says in place of a text that the AI can't read.
 UNREAD = {
-    "not text": "Not read: its content is no text, but a binary file.",
+    "not text": (
+        "Not read: its content is no text in UTF-8 or UTF-16, such as that of a "
+        "binary file."
+    ),
     "not downloaded": "Not read: the download failed ({reason}).",
     "too many": (
         f"Not read: the issue has more than {MOST_FILES} text files, and the "
@@ -288,11 +265,6 @@ SCHEME = re.compile(r"(https?):", re.IGNORECASE)
 # and the reading replaces with it first.
 MARK = "\x00"
 MARKED = re.compile(r"\x00(\d++)\x00")
-# The characters of an address that GitHub links as they are written: any other,
-# such as a backslash, a space, a character outside ASCII or a control character,
-# it percent-encodes, so that the page links another address than the text holds.
-LINKED_AS_WRITTEN = re.compile(r"[A-Za-z0-9!#$%&'()*+,\-./:;=?@_~]++")
-
 
 # The characters of a link, up to one of LINK_END, and those that end it.
 LINK_RUN = re.compile(rf"[^{LINK_END}]*+")
@@ -999,96 +971,23 @@ def attachments_of(
     return list(found.values())
 
 
-class Redirects(urllib.request.HTTPRedirectHandler):
-    """Follows GitHub to its storage alone: a redirect to any other host, or one
-    without TLS, ends the download. The token is never sent on, as urllib sends no
-    header that the request added with add_unredirected_header."""
-
-    max_redirections = MOST_REDIRECTS
-
-    def redirect_request(
-        self,
-        req: urllib.request.Request,
-        fp: Any,
-        code: int,
-        msg: str,
-        headers: Any,
-        newurl: str,
-    ) -> urllib.request.Request | None:
-        target = urlsplit(newurl)
-        if target.scheme != "https" or target.hostname not in STORAGE_HOSTS:
-            raise AttachmentError(
-                f"GitHub sent the download on to {target.hostname or newurl}, "
-                "none of its hosts for attachments"
-            )
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
-
-
-class AttachmentError(Exception):
-    """A download that failed, with the reason that attachments.md names."""
-
-
-def opener() -> Callable[..., Any]:
-    """What opens a request: urllib's, with the redirects of Redirects."""
-    return urllib.request.build_opener(Redirects).open
-
-
-def download(url: str, token: str, most: int = MOST_BYTES) -> tuple[bytes, bool]:
-    """The first `most` bytes of an attached file, and whether it has more.
-
-    Only a link to github.com, or the older link of an image to GitHub's storage,
-    starts a download, and the token, which a private repository needs, goes to
-    github.com alone. An address with a character that a link holds only
-    percent-encoded starts none, and every error of the request is an
-    AttachmentError, so that no address can end the job.
-    """
-    if not LINKED_AS_WRITTEN.fullmatch(url):
-        raise AttachmentError("the link holds a character that GitHub encodes")
-    host = urlsplit(url).hostname
-    if host not in (START_HOST, *STORAGE_HOSTS) or not url.startswith("https://"):
-        raise AttachmentError(f"{url} is no link to {START_HOST}")
-    request = urllib.request.Request(url, headers={"User-Agent": "issue-assistant"})
-    if token and host == START_HOST:
-        request.add_unredirected_header("Authorization", f"Bearer {token}")
+def may_have_attachments(github: GitHub, number: int) -> bool:
+    """Whether the job attachments has something to look for: an address of an
+    attached file or image in the text of the issue or of a comment of its reporter,
+    as written, whatever the page shows of it, since `attachments_of` counts none that
+    no text holds. Without one, the event job leaves that job out, and the AI starts
+    without waiting for it. When GitHub fails, the answer is yes, so that no file is
+    lost for it."""
+    links = re.compile(file_link(github.repository) + "|" + IMAGE_LINK.pattern)
     try:
-        with opener()(request, timeout=TIMEOUT) as response:
-            data: bytes = response.read(most + 1)
-    except urllib.error.HTTPError as error:
-        raise AttachmentError(f"GitHub answered {error.code}") from error
-    except (
-        urllib.error.URLError,
-        OSError,
-        http.client.HTTPException,
-        ValueError,
-    ) as error:
-        # An address that urllib can't send, such as one with a port that is no
-        # number, fails before it sends anything, as one that GitHub doesn't answer.
-        raise AttachmentError(f"no answer: {error}") from error
-    return data[:most], len(data) > most
-
-
-def image_suffix(data: bytes) -> str | None:
-    """The end of the name of an image of a kind that the engines open, by the
-    bytes that it starts with; None for any other file."""
-    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
-        return ".webp"
-    return next(
-        (suffix for start, suffix in IMAGE_STARTS.items() if data.startswith(start)),
-        None,
-    )
-
-
-def decoded(data: bytes, cut: bool) -> str | None:
-    """The text of a file in UTF-8, or None for a file that is none: one with a
-    null byte, as UTF-16 and every binary file has, or that UTF-8 can't read. A file
-    that the download cut may end within a character, which goes."""
-    if b"\x00" in data:
-        return None
-    decoder = codecs.getincrementaldecoder("utf-8-sig")()
-    try:
-        return str(decoder.decode(data, final=not cut))
-    except UnicodeDecodeError:
-        return None
+        issue, comments = github.issue(number), github.comments(number)
+    except GitHubError:
+        return True
+    reporter = login(issue.get("user"))
+    texts = [issue] + [
+        comment for comment in comments if login(comment.get("user")) == reporter
+    ]
+    return any(links.search(text_of(item)) for item in texts)
 
 
 def fetch(
@@ -1105,7 +1004,8 @@ def fetch(
     each, and return the index.
 
     The files of the first MOST_FILES links of text files are downloaded, the bytes
-    that MOST_BYTES allows of each, and each that is no text is left out; so are
+    that MOST_BYTES allows of each, of which the start and the end of the text stay
+    (start_and_end), and each that is no text is left out; so are
     the first MOST_IMAGES uploads that are images of a kind that the engines open,
     each whole and up to MOST_IMAGE_BYTES, of at most MOST_IMAGE_TRIES uploads that
     the links of images name, as a video has one too. A failed download is
@@ -1163,15 +1063,25 @@ def fetch(
 
 
 def fetched(url: str, path: Path, token: str) -> dict[str, Any]:
-    """Download one file to `path`, and what became of it, for the index."""
+    """Download one text file to `path`, in UTF-8, and what became of it, for the
+    index: of a long one, the start, with its end in a file beside it."""
     try:
         data, cut = download(url, token)
     except AttachmentError as error:
         return {"status": "not downloaded", "reason": str(error)}
-    if decoded(data, cut) is None:
+    text = decoded(data, cut)
+    if text is None:
         return {"status": "not text"}
-    path.write_bytes(data)
-    return {"status": "shortened" if cut else "read", "file": path.name}
+    start, end = start_and_end(text, cut)
+    path.write_text(start, encoding="utf-8", newline="")
+    if start == text:
+        return {"status": "read", "file": path.name}
+    entry = {"status": "shortened", "file": path.name}
+    if not end:
+        return entry
+    rest = path.with_name(f"{path.stem}-end{path.suffix}")
+    rest.write_text(end, encoding="utf-8", newline="")
+    return {**entry, "end": rest.name}
 
 
 def fetched_image(url: str, stem: Path, token: str) -> dict[str, Any]:
@@ -1207,32 +1117,6 @@ def read_index(folder: Path) -> dict[str, dict[str, Any]]:
         for entry in entries
         if isinstance(entry, dict) and isinstance(entry.get("url"), str)
     }
-
-
-def cleaned(text: str, visible: Visible) -> tuple[str, int, int]:
-    """The text of a file as the AI reads it: without the escape sequences of a
-    terminal, control characters and invisible characters, with Windows' line
-    breaks as lines, and with what looks like a token or a key and every e-mail
-    address replaced; and how many of each went."""
-    text = text.replace("\r\n", "\n").replace("\r", "\n")
-    text = visible(CONTROL.sub("", TERMINAL_ESCAPE.sub("", text)))
-    secrets: list[str] = []
-    text = re.sub(r"\S+", lambda match: hidden(match[0], secrets), text)
-    text, emails = EMAIL.subn(EMAIL_NOTE, text)
-    return text, len(secrets), emails
-
-
-def hidden(word: str, secrets: list[str]) -> str:
-    """A word of a file with each part that looks like a token or a key replaced,
-    or the whole word, when no part alone looks like one, as a link of a webhook;
-    `secrets` gets each word that had one."""
-    if not looks_secret(word):
-        return word
-    secrets.append(word)
-    parts = WORD.sub(
-        lambda match: SECRET_NOTE if looks_secret(match[0]) else match[0], word
-    )
-    return parts if parts != word else SECRET_NOTE
 
 
 def where(item: Attachment, comments: list[dict[str, Any]], reporter: str) -> str:
@@ -1356,17 +1240,23 @@ def attachment_text(
     if status not in {"read", "shortened"}:
         reason = str((entry or {}).get("reason", "unknown"))
         return [UNREAD.get(status, UNREAD["missing"]).format(reason=reason)]
-    path = folder / str(file)
-    named = TEXT_FILE.fullmatch(str(file))
-    data = path.read_bytes() if named and path.is_file() else b""
-    text = decoded(data[:MOST_BYTES], status == "shortened")
-    if not data or text is None:
+    start = kept_text(folder, file)
+    if start is None:
         return [UNREAD["missing"]]
-    shortened = status == "shortened" or len(text) > MOST_CHARACTERS
-    text, secrets, emails = cleaned(text[:MOST_CHARACTERS], visible)
+    end = kept_text(folder, (entry or {}).get("end"))
+    text, secrets, emails = cleaned(start, visible)
+    last, more_secrets, more_emails = cleaned(end or "", visible)
+    secrets, emails = secrets + more_secrets, emails + more_emails
     notes = []
-    if shortened:
-        notes.append(f"Only its first {MOST_CHARACTERS:,} characters are read.")
+    if end is not None:
+        notes.append(
+            "Only its start and its end are read: what stands between them is left out."
+        )
+    elif status == "shortened":
+        notes.append(
+            f"Only its first {MOST_CHARACTERS:,} characters are read, as the file has "
+            f"more than {MOST_BYTES // 1_000_000} MB."
+        )
     if secrets:
         notes.append(
             f"{secrets} parts that look like a token or a key are replaced with "
@@ -1374,8 +1264,33 @@ def attachment_text(
         )
     if emails:
         notes.append(f"{emails} e-mail addresses are replaced with `{EMAIL_NOTE}`.")
+    return [
+        *([" ".join(notes), ""] if notes else []),
+        *in_fence(text),
+        *(["", "The end of the file:", "", *in_fence(last)] if end is not None else []),
+    ]
+
+
+def kept_text(folder: Path, name: object) -> str | None:
+    """The text of a file that fetch wrote, in UTF-8, at most MOST_CHARACTERS of it;
+    None for one of any other name or form, or one that isn't there."""
+    path = folder / str(name)
+    if not TEXT_FILE.fullmatch(str(name)) or not path.is_file():
+        return None
+    try:
+        return path.read_bytes().decode("utf-8")[:MOST_CHARACTERS]
+    except UnicodeDecodeError:
+        return None
+
+
+def in_fence(text: str) -> list[str]:
+    """The lines of a text in a code fence that nothing in it can close, or what stands
+    in their place for a text without a word."""
+    text = text.strip("\n")
+    if not text.strip():
+        return ["(empty)"]
     marks = fence(text)
-    return [*([" ".join(notes), ""] if notes else []), marks, text.strip("\n"), marks]
+    return [marks, text, marks]
 
 
 def image_text(entry: dict[str, Any] | None, folder: Path) -> list[str]:
