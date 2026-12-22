@@ -14943,7 +14943,7 @@ def test_again_posts_a_new_analysis_after_the_first(
         )
 
     code, outputs, _ = run("event", "/assistant again")
-    assert (code, outputs) == (0, "issue=12\nmode=triage\n")
+    assert (code, outputs) == (0, "issue=12\nmode=triage\nattachments=false\n")
     answer = {"ISSUE": "12", "MODE": "triage", "RESULT": json.dumps(make_answer())}
     code, _, summary = run("apply", "/assistant again", **answer)
     assert code == 0 and "Analysis on #12" in summary
@@ -18242,7 +18242,7 @@ def test_the_event_command_writes_the_next_task(
         GITHUB_EVENT_PATH=str(payload),
     )
     assert code == 0
-    assert outputs == "issue=12\nmode=triage\n"
+    assert outputs == "issue=12\nmode=triage\nattachments=false\n"
     assert "### Issue assistant: #12, next task triage" in summary
 
 
@@ -18418,6 +18418,96 @@ def test_a_run_that_stopped_at_a_limit_names_the_setting(
     assert ("cost of the analysis\n" in summary) == (mode is None)
     log = capsys.readouterr().out
     assert log.startswith(warning)
+    assert "Ignore" not in summary + log
+
+
+CONFIG_FILE = ".github/issue-assistant/config.toml"
+REFUSED = {
+    "secret": "The vendor refused the engine's secret, which is wrong, revoked or "
+    "expired: create it again, and set it in the environment issue-assistant.",
+    "account": "The vendor holds the account of the engine's secret back until its "
+    "owner acts: sign in there and follow its notice.",
+    "credit": "The account of the engine's secret has no credit left: add some in the "
+    "console of the vendor.",
+    "limit": "The account of the engine's secret reached its usage limit or its rate "
+    "limit: wait until it resets, or set a smaller model under [engine] in "
+    f"{CONFIG_FILE}.",
+    "model": "The vendor doesn't know the model claude-opus-5-5, or the account may "
+    "not use it: correct model or light_model under [engine] in "
+    f"{CONFIG_FILE}, or leave it empty for the engine's default.",
+    "service": "The vendor's service failed or had too many requests of everyone: run "
+    "the failed job again later.",
+}
+
+
+def refused_answer(error):
+    """The message that the engine writes in place of an answer when its vendor
+    refuses it, whose text may hold anything."""
+    return {
+        "type": "assistant",
+        "error": error,
+        "message": {"content": [{"text": SECRET}]},
+    }
+
+
+@pytest.mark.parametrize(
+    ("before", "fields", "reason"),
+    [
+        ([refused_answer("authentication_failed")], {}, "secret"),
+        ([refused_answer("oauth_org_not_allowed")], {}, "secret"),
+        ([refused_answer("account_on_hold")], {}, "account"),
+        ([refused_answer("verification_required")], {}, "account"),
+        ([refused_answer("billing_error")], {}, "credit"),
+        ([refused_answer("rate_limit")], {}, "limit"),
+        ([refused_answer("model_not_found")], {}, "model"),
+        ([refused_answer("overloaded")], {}, "service"),
+        ([refused_answer("server_error")], {}, "service"),
+        # The word wins over the status, which stands in for a word that is missing
+        # or that the assistant doesn't know.
+        ([refused_answer("rate_limit")], {"api_error_status": 401}, "limit"),
+        ([refused_answer("unknown")], {"api_error_status": 429}, "limit"),
+        ([], {"api_error_status": 401}, "secret"),
+        ([], {"api_error_status": 402}, "credit"),
+        ([], {"api_error_status": 404}, "model"),
+        ([], {"api_error_status": 500}, "service"),
+        ([], {"api_error_status": 529}, "service"),
+        # Any other failure keeps its line alone: an unknown word or status, a
+        # refusal before a later answer, or text in place of either.
+        ([], {}, None),
+        ([], {"api_error_status": 400}, None),
+        ([], {"api_error_status": "429"}, None),
+        ([refused_answer(SECRET)], {"api_error_status": SECRET}, None),
+        ([refused_answer(["rate_limit"])], {}, None),
+        (
+            [refused_answer("overloaded"), {"type": "assistant", "message": {}}],
+            {},
+            None,
+        ),
+        # A run that answered after all was refused by nobody.
+        ([refused_answer("overloaded")], {"is_error": False}, None),
+        # A limit of the task names its setting alone.
+        ([refused_answer("rate_limit")], {"subtype": "error_max_turns"}, "max_turns"),
+    ],
+)
+def test_a_run_that_the_vendor_refused_says_why_in_fixed_words(
+    monkeypatch, tmp_path, sample_root, capsys, before, fields, reason
+):
+    """The action of the engine keeps the vendor's words out of the log and fails with
+    a message about the missing answer, so a maintainer saw neither a spent limit nor
+    an expired token. The warning tells them apart by the words and the status of the
+    execution file, and no text of the file reaches the log."""
+    result = dict(RESULT, is_error=True, num_turns=1) | fields
+    code, _, summary = run_usage(
+        monkeypatch, tmp_path, sample_root, execution(result, before=before)
+    )
+    assert code == 0
+    log = capsys.readouterr().out
+    warnings = re.findall(r"(?m)^::warning::(.+)$", log)
+    if reason == "max_turns":
+        (warning,) = warnings
+        assert warning.startswith("The engine stopped after the 40 turns")
+    else:
+        assert warnings == ([REFUSED[reason]] if reason else [])
     assert "Ignore" not in summary + log
 
 

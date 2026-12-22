@@ -10,6 +10,9 @@ name: Issue assistant
 #          override of the one-comment rule that only a maintainer may give; for
 #          the task backlog, the issues that the caller's job backlog analyzes,
 #          one call of this workflow with the input backlog_issue for each
+# attachments
+#          no AI: downloads the text files and images that the reporter attached, from
+#          GitHub's hosts for them alone, and hands them to analyze as an artifact
 # analyze  the AI engine of .github/issue-assistant/config.toml reads the checkout and
 #          a context folder and answers with JSON; read-only token, read-only tools,
 #          egress-firewall runner (the caller's .github/egress-firewall.yaml)
@@ -113,6 +116,8 @@ jobs:
       issue: ${{ steps.event.outputs.issue }}
       mode: ${{ steps.event.outputs.mode || steps.canary.outputs.mode || steps.smoke.outputs.mode }}
       backlog: ${{ steps.event.outputs.backlog }}
+      # false for an issue without a file, which the job attachments leaves out.
+      attachments: ${{ steps.event.outputs.attachments }}
       # The endpoints of Harden-Runner for analyze-in-reserve, on the runner of
       # ISSUE_ASSISTANT_AI_RUNNER alone.
       endpoints: ${{ steps.endpoints.outputs.endpoints }}
@@ -336,9 +341,11 @@ jobs:
   attachments:
     name: Download the attachments of the issue
     needs: event
-    # Not for the canary and the smoke test, whose issue is that of a file.
+    # Not for the canary and the smoke test, whose issue is that of a file, nor for an
+    # issue to which nobody attached one: the AI then starts without waiting for this job.
     if: >-
       !inputs.smoke && !inputs.canary &&
+      needs.event.outputs.attachments != 'false' &&
       needs.event.outputs.issue != '' &&
       needs.event.outputs.mode != '' &&
       needs.event.outputs.mode != 'none' &&
@@ -367,6 +374,7 @@ jobs:
             objects.githubusercontent.com:443
             private-user-images.githubusercontent.com:443
             user-images.githubusercontent.com:443
+            github-production-user-asset-6210df.s3.amazonaws.com:443
             results-receiver.actions.githubusercontent.com:443
       - *harden-runner-blocks
       - name: Wait until Harden-Runner lets the hosts through
@@ -378,6 +386,7 @@ jobs:
             objects.githubusercontent.com:443
             private-user-images.githubusercontent.com:443
             user-images.githubusercontent.com:443
+            github-production-user-asset-6210df.s3.amazonaws.com:443
             results-receiver.actions.githubusercontent.com:443
         run: *warm-up
       - *event-workflow-commit
@@ -391,12 +400,14 @@ jobs:
           issue: ${{ needs.event.outputs.issue }}
           mode: ${{ needs.event.outputs.mode }}
           reading: ${{ inputs.reading }}
-      # For a day: the job analyze of this run takes it within minutes.
+      # For a day: the job analyze of this run takes it within minutes. Under a name of
+      # its issue: the calls of the task backlog share one run, in which a name exists
+      # once, so that a second issue could keep no files and its AI took the first's.
       - name: Keep the attachments for the AI
         if: steps.attachments.outputs.count != '' && steps.attachments.outputs.count != '0'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: issue-assistant-attachments
+          name: issue-assistant-attachments-${{ needs.event.outputs.issue }}
           path: .issue-assistant/attachments/
           if-no-files-found: error
           retention-days: 1
@@ -409,7 +420,7 @@ jobs:
   analyze:
     name: Analyze with the AI engine
     # After the attachments, which a run without any skips: without a status
-    # function, that skip would skip this job too. A failed download only leaves the
+    # function, that skip would skip this job too. A failed job only leaves the
     # attachments out.
     needs: [event, attachments]
     # The smoke test runs no engine: apply takes the answer of its file.
@@ -546,7 +557,7 @@ jobs:
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: issue-assistant-attachments
+          name: issue-assistant-attachments-${{ needs.event.outputs.issue }}
           path: .issue-assistant/attachments
       - &context
         name: Collect the issue, earlier issues and discussions

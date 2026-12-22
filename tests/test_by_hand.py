@@ -246,7 +246,7 @@ def test_the_jobs_of_a_run_by_hand_answer_again_with_override(
     code, _, summary = run("apply", {}, **answer)
     assert "#12 already has this triage; nothing posted." in summary
     code, outputs, summary = run("event", {"override": "true"})
-    assert (code, outputs) == (0, "issue=12\nmode=triage\n")
+    assert (code, outputs) == (0, "issue=12\nmode=triage\nattachments=false\n")
     assert "Override of the one-comment rule by @owner" in summary
     code, _, summary = run("apply", {"override": "true"}, **answer)
     assert code == 0
