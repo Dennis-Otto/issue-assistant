@@ -621,10 +621,13 @@ def issue_author(issue):
 
 def as_graphql(issue):
     """An issue of the fake as GitHub's GraphQL gives it. Its `closer`, if it has
-    one, is that of its last closing: {"number": 31} for a pull request, {} for a
-    commit and None for a person. Its `fixes` are the pull requests that name it,
-    as GraphQL gives them."""
-    closings = [{"closer": issue["closer"]}] if "closer" in issue else []
+    one, is that of its last closing: {"number": 31} for a pull request of the
+    repository, {} for a commit and None for a person. Its `fixes` are the pull
+    requests that name it, as GraphQL gives them."""
+    closer = issue.get("closer")
+    if closer:
+        closer = {"repository": {"nameWithOwner": REPOSITORY}, **closer}
+    closings = [{"closer": closer}] if "closer" in issue else []
     return {
         "number": issue["number"],
         "title": issue["title"],

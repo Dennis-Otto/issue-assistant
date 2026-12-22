@@ -238,7 +238,7 @@ def test_the_job_event_names_the_issues_of_the_backlog_for_the_matrix(
         {},
         ISSUE_ASSISTANT_BACKLOG_ISSUE="3",
     )
-    assert (code, outputs) == (0, "issue=3\nmode=triage\n")
+    assert (code, outputs) == (0, "issue=3\nmode=triage\nattachments=false\n")
     assert "### Issue assistant: #3, next task triage" in summary
     code, _, summary = run_on_backlog(
         monkeypatch,

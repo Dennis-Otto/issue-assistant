@@ -399,7 +399,7 @@ REQUESTS = {
                     "pageInfo": PAGE,
                     "nodes": [
                         issue_node(12),
-                        issue_node(7, {"__typename": "PullRequest", "number": 31}),
+                        issue_node(7, {"__typename": "PullRequest", **pull(31)}),
                         issue_node(5, {"__typename": "Commit", "oid": REF}),
                         issue_node(3, {"__typename": "ProjectV2", "number": 2}),
                         # Closed by the release after the pull requests that fix it
@@ -421,6 +421,15 @@ REQUESTS = {
                             },
                         ),
                         issue_node(2, labels=None),
+                        # Closed by a pull request of another repository, whose number
+                        # would name another one of this repository.
+                        issue_node(
+                            1,
+                            {
+                                "__typename": "PullRequest",
+                                **pull(38, repository="someone/else"),
+                            },
+                        ),
                     ],
                 }
             }
@@ -432,6 +441,7 @@ REQUESTS = {
             issue_as_rest(3, **CLOSED_ISSUE),
             issue_as_rest(4, **CLOSED_ISSUE, closed_by=35),
             issue_as_rest(2, labels=[]),
+            issue_as_rest(1, **CLOSED_ISSUE),
         ],
     ),
     # A duplicate, one marked as a duplicate, one of another repository's, one

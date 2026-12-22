@@ -262,7 +262,14 @@ def test_install_writes_the_hosts_of_the_engine_of_config_toml(tmp_path, engine)
 
 @pytest.mark.parametrize(
     "text",
-    [None, "not toml [", "engine = 1\n", '[engine]\nname = "llama"\n', "[lifecycle]\n"],
+    [
+        None,
+        "not toml [",
+        "engine = 1\n",
+        '[engine]\nname = "llama"\n',
+        '[engine]\nname = ["gemini"]\n',
+        "[lifecycle]\n",
+    ],
 )
 def test_install_writes_the_hosts_of_the_default_engine_otherwise(tmp_path, text):
     if text is not None:
@@ -915,6 +922,15 @@ def test_copilot_s_answer_is_its_text_as_it_is(config):
         copilot_event("assistant.message", content=answer),
     )
     assert assistant.event_answer(cli, printed) == (answer, None)
+    # JSON holds the separators of lines and paragraphs of Unicode as they are, which
+    # an answer may quote from an issue: they end no event.
+    quoting = json.dumps(
+        make_answer(analysis="It says a\u2028b\u2029c\x85d."), ensure_ascii=False
+    )
+    event = {"type": "assistant.message", "data": {"content": quoting}}
+    printed = copilot_output(json.dumps(event, ensure_ascii=False))
+    assert "\u2028" in printed
+    assert assistant.event_answer(cli, printed) == (quoting, None)
     # Neither a subagent's message after it nor an event of another kind with a
     # text is the answer.
     printed = copilot_output(

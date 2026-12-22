@@ -12,8 +12,8 @@ show-patched-versions: true
 retry-on-snapshot-warnings: true
 allow-ghsas: []
 
-# The licenses a new dependency may have: free licenses that the MIT
-# license of this project can carry.
+# The licenses a new dependency may have: free licenses that the AGPL-3.0-or-later of
+# this project can carry.
 allow-licenses:
   - 0BSD
   - Apache-2.0

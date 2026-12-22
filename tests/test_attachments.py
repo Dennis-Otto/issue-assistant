@@ -926,6 +926,54 @@ def test_every_kind_of_image_link_is_an_image():
         assert assistant.Attachment(link, 0).kind == "image", link
 
 
+# Whether the job attachments runs at all
+
+
+def test_the_event_job_leaves_the_download_out_only_without_an_address(config):
+    """The job attachments takes half a minute, for which the AI waits, and most
+    issues have no file. Only the reporter's files count, as for the AI."""
+
+    def may(*bodies, by="reporter"):
+        body, *comments = bodies
+        github = FakeGitHub(config, make_issue(body=body))
+        github.comment_store = {
+            12: [
+                make_comment(100 + index, by, text, 1)
+                for index, text in enumerate(comments)
+            ]
+        }
+        return assistant.may_have_attachments(github, 12)
+
+    assert not may("It fails, see https://github.com/owner/project/issues/3.")
+    assert not may(None)
+    assert not may("It fails.", "Still.")
+    for address in (LOG, IMAGE, ZIP, OLD_IMAGE):
+        assert may(f"It fails.\n\n[file]({address})"), address
+        assert may("It fails.", "Here:", f"![shot]({address})"), address
+    assert not may("It fails.", f"Mine: {LOG}", by="someone")
+
+
+def test_every_file_that_the_ai_would_read_lets_the_download_run(config):
+    """The question is asked of the texts as written, so it says yes to more than
+    the page shows, and must never say no to a file that counts on either reading."""
+    asked = 0
+    for case in [*ADDRESS_SEARCH["texts"], *RENDERED_ADDRESSES["texts"]]:
+        text = case["text"]
+        if found(text) or rendered_found(text, case["html"]):
+            asked += 1
+            github = FakeGitHub(config, make_issue(body=text))
+            assert assistant.may_have_attachments(github, 12), text
+    assert asked > 100
+
+
+def test_a_read_that_github_fails_loses_no_attachment(config):
+    for path in ("^GET issues/12$", "^GET issues/12/comments"):
+        github = FakeGitHub(config, make_issue(body="It fails."))
+        assert not assistant.may_have_attachments(github, 12)
+        github.fail(path)
+        assert assistant.may_have_attachments(github, 12), path
+
+
 # How a download reaches GitHub
 
 
@@ -933,14 +981,21 @@ def test_a_download_follows_github_only_to_its_storage_and_without_the_token():
     handler = attachments.Redirects()
     request = urllib.request.Request(LOG)
     request.add_unredirected_header("Authorization", "Bearer token")
-    storage = "https://objects.githubusercontent.com/github-production/1?X-Amz=1"
-    onward = handler.redirect_request(request, None, 302, "Found", {}, storage)
-    assert onward.full_url == storage
-    assert not onward.has_header("Authorization")
+    # Where GitHub sent a log and an image of a public repository on 2026-12-22.
+    for storage in (
+        "https://objects.githubusercontent.com/github-production/1?X-Amz=1",
+        "https://github-production-user-asset-6210df.s3.amazonaws.com/12/3.png?X-Amz=1",
+    ):
+        onward = handler.redirect_request(request, None, 302, "Found", {}, storage)
+        assert onward.full_url == storage
+        assert not onward.has_header("Authorization")
     for target in (
         "https://example.com/steal",
         "http://objects.githubusercontent.com/1",
         "https://objects.githubusercontent.com.example.com/1",
+        # Any other bucket of the same storage service is anyone's.
+        "https://evil.s3.amazonaws.com/1",
+        "https://s3.amazonaws.com/github-production-user-asset-6210df/1",
         "file:///etc/passwd",
     ):
         with pytest.raises(assistant.AttachmentError, match="none of its hosts"):

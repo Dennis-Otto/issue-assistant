@@ -11,10 +11,7 @@
 # A check by the name that GitHub shows, where a * stands for any text. Each has a
 # title, problem, why and fix, and may have commands, one per line, and docs, a link or
 # a file of the repository with its anchor. Each says in autofix how it fixes itself:
-# the commands that fix what it finds, or the reason why no command can. The fix bot
-# commits only the fixes of the runs of Lint and of the CI, not yet those of a
-# workflow of the project's own (Dennis-Otto/repo-blueprint#225), so a person runs
-# the commands of such a check.
+# the commands that fix what it finds, or the reason why no command can.
 #
 # Each job of the Action test, .github/workflows/action-test.yml, ends with the step
 # "Explain the failure": it explains each of its parts that failed, by the keys below,
@@ -70,8 +67,10 @@ change each of them. The Workflow security workflow reports the findings of the
 workflows of this repository to code scanning; this step stops a finding in a
 template before any repository gets it."""
 fix = """Open the documentation of the audit that the log names, which shows the fix,
-and fix the template in `templates/`. A finding that the project accepts on purpose
-goes into `.github/zizmor.yml` with the reason. zizmor runs on your machine as well:"""
+and fix the template in `templates/`. A finding that the project accepts on purpose is
+ignored at its line, with `# zizmor: ignore[<audit>]` and the reason, which every
+repository gets with the template; `.github/zizmor.yml` belongs to the blueprint. zizmor
+runs on your machine as well:"""
 commands = ["pipx run zizmor --config .github/zizmor.yml templates"]
 docs = "https://docs.zizmor.sh/audits/"
 autofix = """A weakness of a template needs a person, and no bot writes a template that
@@ -224,6 +223,35 @@ commands = [
 ]
 docs = "docs/architecture/testing.md#how-the-requests-to-github-are-tested"
 autofix = """What the AI should read of an issue is the decision of a person."""
+
+[check."the attachments of a real issue"]
+title = "The download of the attachments of a real issue"
+problem = """`attachments` got no text file or no image of an issue of a public repository
+that uses the action, whose reporter attached a log and screenshots. The lines above
+the error say why each file didn't come. Most often GitHub sends the download on to a
+host of its storage that `STORAGE_HOSTS` of `issue_assistant/attachments.py` doesn't
+name; or Harden-Runner blocked a host, GitHub didn't answer, or the reporter took the
+files out of the issue.
+When the step *Make sure that Harden-Runner blocks* stopped the job, Harden-Runner
+had no agent that blocks, mostly because an outage of GitHub kept it from downloading
+it: that is no problem of the code, and the check passes when it runs again."""
+why = """A download that fails leaves only its file out of the analysis, so no run in any
+repository fails when GitHub changes the host of its storage: the AI just stops seeing
+the logs or the screenshots of the reporters."""
+fix = """When the reason is a host, make sure that it is GitHub's: the
+`Content-Security-Policy` of `https://github.com` names those of its storage. Then add
+it to `STORAGE_HOSTS` and to the endpoints of the job `attachments` in
+`.github/workflows/reusable-issue-assistant.yml` and in the Action test, which
+`tests/test_templates.py` keeps equal, and to decision 0033. When GitHub didn't answer,
+run the check again; when the files are gone, choose another issue with both kinds. It
+runs on your machine with the GitHub CLI signed in, and writes its files into
+`.issue-assistant/`:"""
+commands = [
+  "GH_REPO=Dennis-Otto/homedarts-for-autodarts python3 -m issue_assistant attachments --issue 909",
+]
+docs = "docs/architecture/testing.md#how-the-requests-to-github-are-tested"
+autofix = """Which hosts a download may reach is a decision of the security design, for a
+person."""
 
 # ---------------------------------------------------------------- the AI's runner in reserve
 
@@ -468,17 +496,18 @@ boundary of an engine."""
 [check.fuzz]
 title = "The fuzzing"
 problem = """Atheris found an input that one of the targets in `fuzz/` fails on: the
-reading of issues, the cleaning of the AI's text or a whole comment raises an
-exception, lets through a text that `tests/oracle.py` judges unsafe, or stays busy for
-too long. The log of the target shows the input, also as Base64, and the
-traceback."""
+reading of issues, the converter of GitHub's renderings, the cleaning of the AI's text
+or a whole comment raises an exception, lets through a text that `tests/oracle.py`
+judges unsafe, or takes longer than a text of its length may. The log of the target
+shows the input, also as Base64, and the traceback."""
 why = """Anyone can write an issue, and the AI's answer is untrusted too: an input that
 crashes the reading or the cleaning stops the analysis of that issue, and one that
 slips past the cleaning reaches a comment."""
 fix = """Write the input of the log into a file, run the target that the log names
 with it to see the failure, and fix the code. Add the input to a test in
-`tests/test_properties.py` or `tests/test_assistant.py`, so that the failure can't come
-back, and to the seeds of the target in `fuzz/corpus/` when it helps the fuzzing. The
+`tests/test_properties.py`, `tests/test_assistant.py` or, for the converter,
+`tests/test_converter.py`, so that the failure can't come back, and to the seeds of the
+target in `fuzz/corpus/` when it helps the fuzzing. The
 targets run on your machine with Atheris, on Python 3.12:"""
 commands = [
   "pip install --require-hashes -r requirements-fuzz.txt",

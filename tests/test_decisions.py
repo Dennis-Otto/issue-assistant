@@ -889,7 +889,7 @@ def test_the_event_job_reads_the_renderings_of_its_reading(
         GITHUB_EVENT_PATH=str(payload),
         READING=given,
     )
-    assert (code, outputs) == (0, "issue=12\nmode=triage\n")
+    assert (code, outputs) == (0, "issue=12\nmode=triage\nattachments=false\n")
     assert "add area: cards to #12" in github.writes
     assert requests(github) == asked
     assert ("::notice::Renderings of GitHub: 1 read" in capsys.readouterr().out) is (
@@ -1226,6 +1226,21 @@ def test_an_issue_whose_rendering_can_t_be_read_counts_as_kept_out(boxed, case, 
     assert plan.backlog == []
     assert f"Left out, its rendering couldn't be read ({reason}): #12." in plan.notes
     assert plan.notes[-2].startswith("An issue left out because its rendering")
+
+
+def test_an_issue_with_a_long_log_in_a_fence_with_a_language_is_analyzed(boxed):
+    """A log of the largest length that GitHub takes, in a fence with a language,
+    keeps the AI from no issue: it is no text too large to render."""
+    log = "2026-12-01 10:00:00 ERROR (MainThread) [demo] KeyError: 'value'\n"
+    body = f"{BUG_BODY}\n\n```text\n"
+    body += log * ((65_536 - len(body) - 4) // len(log)) + "```\n"
+    issue = make_issue(body=body)
+    github = FakeGitHub(boxed, dict(issue))
+    plan = assistant.handle_event(
+        github, "issues", event("opened", issue), boxed, reader=reader()
+    )
+    assert plan.mode == "triage" and not muted(github)
+    assert not github.comment_store.get(12)
 
 
 def reader_of_now(github, issue):

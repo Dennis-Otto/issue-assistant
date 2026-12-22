@@ -13,8 +13,8 @@ name: Workflow test
 # issues and the discussions with the input smoke, which only this repository may
 # pass, since a pull request is no event of theirs: the job event takes the issue of
 # tests/fixtures/canary-issue.json, or the discussion of
-# tests/fixtures/smoke-discussion.json, analyze and analyze-in-reserve are skipped,
-# and apply checks the answer of tests/fixtures/smoke-answer.json, or of
+# tests/fixtures/smoke-discussion.json, attachments, analyze and analyze-in-reserve
+# are skipped, and apply checks the answer of tests/fixtures/smoke-answer.json, or of
 # tests/fixtures/smoke-discussion-answer.json, in place of the engine's; the engine
 # itself is the Canary's. On a pull request from a fork GitHub gives every job a
 # token that can only read, which a dry run needs.

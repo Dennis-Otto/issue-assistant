@@ -245,6 +245,23 @@ def test_a_number_shows_its_sign_and_a_minus_sign():
     assert assistant.figure(2.5) == "2.5"
 
 
+@pytest.mark.parametrize(
+    ("value", "shown"),
+    [
+        # A count above a million keeps each of its digits, as a sum of seconds does.
+        (1_234_567, "1234567"),
+        (assistant.MOST_WHOLE, "9007199254740991"),
+        (12_345.678, "12345.678"),
+        (0.1 + 0.2, "0.3"),
+        (8.2, "8.2"),
+        (4990.0, "4990"),
+        (0, "0"),
+    ],
+)
+def test_a_figure_is_as_short_as_it_is_exact(value, shown):
+    assert assistant.figure(value) == shown
+
+
 # The file
 
 
@@ -317,6 +334,9 @@ def test_every_value_of_the_file_refuses_a_text(tmp_path):
         (("arms",), "ADA", "arms is none of the values"),
         (("seed",), -1, "seed is no whole number"),
         (("seed",), 1.5, "seed is no whole number"),
+        (("seed",), 2**53 - 1, None),
+        (("seed",), 2**53, "seed is larger than 9007199254740991"),
+        (("samples", 0, "arms", "D", "turns"), 10**400, "turns is larger than"),
         (("complete",), 1, "complete is no boolean"),
         (("skipped",), "1,2", "skipped is no list"),
         (("skipped", 0), True, "skipped[0] is no whole number"),

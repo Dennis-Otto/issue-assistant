@@ -2524,6 +2524,18 @@ def test_every_page_names_a_job_beside_its_id_as_github_shows_it():
     assert shown in section("getting-started.md", "Check that it works")
 
 
+def test_the_troubleshooting_quotes_the_warnings_of_a_run_that_the_vendor_refused():
+    """The start of each warning, up to its first comma or colon, stands among the
+    symptoms, so that a search for it finds what to do."""
+    symptoms = " ".join(
+        line.split(" | ")[0]
+        for line in section("troubleshooting.md", "Symptoms").splitlines()
+    )
+    for text in assistant.REFUSAL_WARNINGS.values():
+        start = re.split(r"[,:]| \{", text)[0]
+        assert f"*{start}" in symptoms, start
+
+
 def test_the_troubleshooting_quotes_the_warnings_of_a_run_that_stopped_at_a_limit(
     tmp_path, capsys
 ):
@@ -2560,9 +2572,12 @@ def test_the_troubleshooting_quotes_the_warnings_of_a_run_that_stopped_at_a_limi
 @pytest.mark.parametrize(
     "words",
     [
-        "`authentication_error`",
-        "`rate_limit_error`",
-        "`not_found_error`",
+        "*The vendor refused the engine's secret*",
+        "*The account of the engine's secret reached its usage limit or its rate limit*",
+        "*The vendor doesn't know the model*",
+        "`invalid_api_key`",
+        "`rate_limit_exceeded`",
+        "`model_not_found`",
         "*The engine stopped at max_budget_usd*",
     ],
 )
