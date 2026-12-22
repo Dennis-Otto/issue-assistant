@@ -15,7 +15,7 @@ What waits on whom, from the morning sweep. The sweep writes this text anew ever
 
 | Number | Value |
 | --- | --- |
-| Analyses posted | 1, on 1 issues |
+| Analyses posted | 1, on 1 issue |
 | Median time from a new issue to its analysis | 24 h |
 | Labels of the AI kept for 14 days | 0 of 0 |
 | Labels that maintainers added within 7 days | 0 |

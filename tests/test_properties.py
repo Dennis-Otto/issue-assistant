@@ -837,32 +837,49 @@ HTML_TEXT = st.lists(
 
 
 def shown(text):
-    """What GitHub shows of a text: all of it up to where an HTML block holds a
-    `<!--` that no `-->` follows, without the tags that run past their rows. The
-    earlier pattern left such a comment and such a tag as text; now both go, as
-    GitHub hides them. Where they go,
+    """What GitHub shows of a text, up to the end of its last comment and after it:
+    all of it up to where an HTML block holds a `<!--` that no `-->` follows, without
+    the tags that run past their rows. The earlier pattern left such a comment and
+    such a tag as text; now both go, as GitHub hides them. Where they go,
     test_the_engine_reads_nothing_that_an_html_block_hides holds against a CommonMark
     parser and a browser's reading of its HTML."""
-    spans, _, end = assistant.html_parts(text)
-    return assistant.without(text, spans, 0, end)
+    spans, comments, end = assistant.html_parts(text)
+    comments = min(comments, end)
+    return (
+        assistant.without(text, spans, 0, comments),
+        assistant.without(text, spans, comments, end),
+    )
 
 
-# The earlier pattern, with `<!-->` and `<!--->` whole, and an instruction, a
-# declaration or a section of CDATA that ends on its row at its first `>`, which
-# the earlier pattern left as text, and which GitHub hides wherever it stands
-# outside code.
+# An instruction, a declaration or a section of CDATA that ends on its row at its
+# first `>`, which the earlier pattern left as text, and which GitHub hides wherever it
+# stands outside code.
+ROW_MARKUP = r"<(?:\?[^<>\r\n]*\?|![A-Za-z][^<>\r\n]*|!\[CDATA\[[^<>\r\n]*\]\])>"
+# The earlier pattern, with `<!-->` and `<!--->` whole, and with a comment that starts
+# within a tag, as in `<a<!--<b>-->`: the earlier one took the tag up to the first `>`
+# in the comment and left its `-->` as text, where GitHub hides the comment. The start
+# of the tag goes with it.
 EARLIER_HTML_AND_MARKUP = re.compile(
-    rf"<!---?>|{EARLIER_HTML.pattern}|<(?:\?[^<>\r\n]*\?|![A-Za-z][^<>\r\n]*"
-    r"|!\[CDATA\[[^<>\r\n]*\]\])>",
+    r"<!---?>|</?[A-Za-z][^>\n]*?(?=<!--(?:-?>|.*?-->))"
+    rf"|{EARLIER_HTML.pattern}|{ROW_MARKUP}",
     re.DOTALL,
 )
+# The same after the last comment. A `<!--` there is text, also where a tag between it
+# and a `>` goes, and leaves what looks like a comment: `x <!--<b\n/>>` shows as `x <!-->`.
+EARLIER_TAGS_AND_MARKUP = re.compile(rf"</?[A-Za-z][^>\n]*>|{ROW_MARKUP}")
 
 
 @hypothesis.example("<!a>")
 @hypothesis.example("<!--> a -->")
+@hypothesis.example("<a<!--<b>-->")
+@hypothesis.example("<B<!--\n-->")
+@hypothesis.example("x <!--<aB \n/>>")
 @given(HTML_TEXT)
 def test_html_is_removed_as_it_always_was(text):
-    assert assistant.strip_html(text) == EARLIER_HTML_AND_MARKUP.sub("", shown(text))
+    comments, rest = shown(text)
+    assert assistant.strip_html(text) == EARLIER_HTML_AND_MARKUP.sub(
+        "", comments
+    ) + EARLIER_TAGS_AND_MARKUP.sub("", rest)
 
 
 # Rows of HTML blocks and of the tags that run over them, at the top of the text, in
@@ -1796,17 +1813,21 @@ def test_no_text_of_math_or_a_drawing_reaches_the_engine_that_could_hide(text):
         assert not assistant.structures_of(shown).math, shown
 
 
+@hypothesis.example("<SVG><BR>0\n\n")
 @given(st.one_of(TEXT, TABLES, DRAWN, HTML_BLOCKS))
 def test_the_spans_that_strip_html_keeps_make_its_text(text):
     """The spans of shown_spans, joined, are the text of shown_html; their text is the
     text as it is written but for a space in place of each date that the page
-    draws."""
+    draws, and of the first character of what a tag without an end, such as `<br>`,
+    holds inside `<svg>` or `<math>`."""
     spaced, spans, cut = assistant.shown_spans(text)
     assert len(spaced) == len(text)
     assert "".join(spaced[start:end] for start, end in spans) == (
         assistant.strip_html(text)
     )
-    assert spaced == text or "<relative-time" in text.lower()
+    changed = {new for old, new in zip(text, spaced, strict=True) if new != old}
+    assert changed <= {" "}
+    assert not changed or re.search("<(?:relative-time|svg|math)", text, re.IGNORECASE)
     assert cut == assistant.shown_html(text)[1]
     assert all(end > start for start, end in spans)
     assert all(left[1] <= right[0] for left, right in itertools.pairwise(spans))

@@ -22,7 +22,6 @@ from support import (
     OPT_OUT_RENDERED,
     REPOSITORY,
     FakeGitHub,
-    Frozen,
     at,
     event,
     make_comment,
@@ -903,7 +902,6 @@ def test_the_sweep_reads_the_renderings_of_its_reading(
     monkeypatch, tmp_path, sample_root, config, given, asked
 ):
     github = merged_with(config, "deny-shown-only")
-    monkeypatch.setattr(assistant.cli, "datetime", Frozen)
     code, _, summary = run_main(
         monkeypatch, tmp_path, sample_root, github, "sweep", READING=given
     )
@@ -1185,6 +1183,18 @@ def unreadable(github, case):
         github.issue = lambda number: {**real(number), "body": BUG_BODY + "\nAgain."}
         return assistant.CHANGED
     return assistant.ESTIMATED_TOO_LARGE
+
+
+def test_a_german_reporter_reads_in_german_that_the_page_can_t_be_read(boxed):
+    """The issue has no words that could be read, so the language is that of the
+    assistant's comments on it, such as of a run that a maintainer started before."""
+    github = FakeGitHub(boxed, make_issue(body=BOX_UNTICKED))
+    marker = assistant.render_marker("analysis", lang="de", questions=0)
+    github.comment_store[12] = [make_comment(1, "bot", marker, 1)]
+    changes = github.edit(12, "reporter", body=BOX_UNTICKED + TOO_LARGE)
+    payload = event("edited", github.issue(12), "reporter", changes=changes)
+    assistant.handle_event(github, "issues", payload, boxed, reader=reader())
+    assert "ließ sich nicht lesen" in github.posted(12)[0]
 
 
 UNREADABLE = [

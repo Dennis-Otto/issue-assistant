@@ -12,6 +12,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 import pytest
+from markdown_it import MarkdownIt
 
 from oracle import (
     PARSER,
@@ -277,6 +278,19 @@ def test_the_oracle_reads_definitions_as_github_does(markdown, labels):
     environment: dict[str, dict[str, object]] = {}
     PARSER.parse(markdown, environment)
     assert list(environment.get("references", {})) == labels
+
+
+def test_the_oracle_takes_the_block_tags_that_github_takes():
+    """GitHub writes `<source> *a* b` as it is, and `<search> *a* b` as a paragraph
+    with emphasis (`gh api markdown -f mode=gfm`, 2026-12-22). With `<source>` in a
+    paragraph, the `<?` below was text and the `<video>` hid the rest, which GitHub
+    shows."""
+    assert "<em>" not in github_html("<source> *a* b")
+    assert "<em>a</em>" in github_html("<search> *a* b")
+    # Any other block tag as before, and the parser of every other reader as well.
+    assert "<em>" not in github_html("<section> *a* b")
+    assert "<em>" in MarkdownIt("commonmark").render("<source> *a* b")
+    assert "Zqa" in browser_text("<source><div><?<video>\n\nZqa")
 
 
 def test_a_backslash_before_a_tab_makes_no_link():

@@ -8,11 +8,14 @@ of the Codex action did in #561 (#566). A test reads the value from its file ins
 or makes one up, such as SHA in test_engine_contract.py.
 """
 
+import os
 import re
 import subprocess
 from pathlib import Path
 
 import pytest
+
+from support import OWN_REPOSITORY
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -111,7 +114,12 @@ def named(values, tests):
 def tracked():
     """The files of the repository, as Renovate sees them on its branch."""
     return subprocess.run(
-        ["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True, check=True
+        ["git", "ls-files", "-z"],
+        cwd=ROOT,
+        env={**os.environ, **OWN_REPOSITORY},
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout.split("\0")
 
 

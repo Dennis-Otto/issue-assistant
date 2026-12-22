@@ -386,6 +386,16 @@ def test_the_first_answer_is_checked_and_posted_once(answering):
     assert len(github.answers_posted(5)) == 1
 
 
+def test_a_german_answer_names_its_files_in_german_and_links_what_exists(answering):
+    github = with_discussions(answering, make_discussion(), issues=[make_issue(7)])
+    references = [{"path": "src/app.py", "line": 5, "reason": "Wie in #7, nicht #8."}]
+    answer = make_discussion_answer(language="de", references=references)
+    apply(github, answering, answer)
+    (body,) = github.answers_posted(5)
+    assert "### Zum Nachlesen\n\n- [`src/app.py`, Zeile 5](" in body
+    assert "#L5): Wie in #7, nicht `#8`." in body
+
+
 def test_the_answer_links_the_files_it_rests_on_and_lists_its_questions(answering):
     github = with_discussions(answering, make_discussion())
     answer = make_discussion_answer(
@@ -519,7 +529,9 @@ def test_a_possible_vulnerability_gets_no_summary_for_the_maintainers(answering)
     )
     apply(github, answering, answer)
     (body,) = github.answers_posted(5)
-    assert "[!CAUTION]" in body and "leaks" not in body and "<details>" not in body
+    # The link to the security policy stands in the words of the asker's language.
+    assert "[!CAUTION]" in body and "vulnerabilidade de segurança" in body
+    assert "leaks" not in body and "<details>" not in body
     assert "maint=" not in body.partition("\n")[0]
 
 
@@ -1297,8 +1309,9 @@ def answers_github(config):
             21,
             days_ago=5,
             comments=[
-                first_answer(5, down=1),
-                discussion_comment("helper", "Me too.", 4, up=3),
+                discussion_comment("helper", "Me too.", 5.1, up=3),
+                first_answer(5, up=1, down=1),
+                discussion_comment("helper", "Thanks!", 4, up=3),
             ],
         ),
         opened(22, days_ago=40, comments=[first_answer(40, answer=True, up=5)]),
@@ -1312,7 +1325,7 @@ def test_the_quality_counts_what_became_of_the_first_answers(answering):
     activity = assistant.Activity.read(github, NOW - assistant.FEEDBACK_PERIOD)
     table = assistant.quality(github, answering, activity).splitlines()
     assert table[-2:] == [
-        "| First answers in Discussions | 2 answers: marked 1, 👍 2, 👎 1 |",
+        "| First answers in Discussions | 2 answers: marked 1, 👍 3, 👎 1 |",
         "| Feedback on the analyses | 👍 0, 👎 0 |",
     ]
     without = dataclasses.replace(answering, answer_categories=())

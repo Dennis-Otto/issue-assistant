@@ -355,7 +355,9 @@ jobs:
   # chooses the host of its storage that a download ends at, and a download that fails
   # only leaves its file out of the analysis. So when GitHub sent the images of public
   # repositories to a host that neither the action nor the block named, no screenshot
-  # reached the AI and nothing failed; here it does.
+  # reached the AI and nothing failed; here it does. The files are those of the
+  # reporter of that issue: once they are gone from GitHub, the job says so in a
+  # notice and passes, since no change of this repository is the reason.
   attachments:
     name: the attachments of a real issue
     runs-on: ubuntu-24.04
@@ -472,20 +474,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: Dennis-Otto/homedarts-for-autodarts
           GH_TELEMETRY: "false"
+          ISSUE: "909"
         run: |
-          python3 -m issue_assistant attachments --issue 909
-          python3 - <<'PY'
-          import json, pathlib, sys
-          index = pathlib.Path(".issue-assistant/attachments/index.json")
-          entries = json.loads(index.read_text(encoding="utf-8"))
-          # Each file by its name here, or why it didn't come.
-          for entry in entries:
-              print("-", entry["status"], entry.get("file") or entry.get("reason", ""))
-          files = [entry.get("file", "") for entry in entries]
-          for kind, end in (("text file", ".txt"), ("image", (".png", ".jpg", ".gif", ".webp"))):
-              if not any(file.endswith(end) for file in files):
-                  sys.exit(f"::error::No {kind} of the issue came from GitHub; the lines above say why.")
-          PY
+          python3 -m issue_assistant attachments --issue "$ISSUE"
+          python3 scripts/real_attachments.py "$ISSUE"
       # The PR coach, as in the job action; this job has no parts.
       - name: Explain the failure
         if: failure() && steps.blocks.outcome != 'failure'

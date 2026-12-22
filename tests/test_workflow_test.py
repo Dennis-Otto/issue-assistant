@@ -576,7 +576,7 @@ TRACEBACK = {"annotation_level": "failure", "message": "Traceback (most recent c
 def test_only_open_alerts_excuse_a_failed_dry_run_of_the_findings(
     annotations, tolerated
 ):
-    assert script.tolerated({}, annotations) is tolerated
+    assert script.tolerated(annotations) is tolerated
 
 
 def job(call, name, conclusion, steps=()):

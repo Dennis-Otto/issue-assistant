@@ -28,7 +28,6 @@ from support import (
     REPOSITORY,
     SHAPES,
     FakeGitHub,
-    Frozen,
     at,
     done,
     make_answer,
@@ -2154,7 +2153,6 @@ def test_the_evaluate_command_writes_the_report_next_to_the_checkout(
         settings = root / assistant.SETTINGS / "config.toml"
         text = settings.read_text("utf-8")
         settings.write_text(f'{text}\n[context]\nreading = "{setting}"\n', "utf-8")
-    monkeypatch.setattr(assistant.cli, "datetime", Frozen)
     monkeypatch.setattr(assistant.shutil, "which", lambda name: f"/usr/bin/{name}")
     monkeypatch.setattr(
         assistant.subprocess,
@@ -2206,7 +2204,6 @@ def test_the_evaluate_command_writes_the_report_next_to_the_checkout(
 def test_the_evaluate_command_takes_another_engine_model_and_report(
     monkeypatch, tmp_path, root, github, as_root
 ):
-    monkeypatch.setattr(assistant.cli, "datetime", Frozen)
     monkeypatch.setattr(assistant.shutil, "which", lambda name: f"/usr/bin/{name}")
     calls = []
     answer = json.dumps(make_answer())
@@ -3246,7 +3243,6 @@ def test_a_paired_run_without_a_sample_ends_with_a_notice(config, capsys):
 def test_the_evaluate_command_replays_in_pairs(
     monkeypatch, tmp_path, root, config, github
 ):
-    monkeypatch.setattr(assistant.cli, "datetime", Frozen)
     monkeypatch.setattr(assistant.shutil, "which", lambda name: f"/usr/bin/{name}")
     answers = {number: make_answer() for number in (20, 21, 22)}
     monkeypatch.setattr(assistant.subprocess, "run", fake_claude(answers))

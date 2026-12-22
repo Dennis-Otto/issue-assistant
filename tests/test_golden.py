@@ -25,11 +25,11 @@ from support import (
     OPENED,
     SHAPES,
     FakeGitHub,
-    Frozen,
     analysis,
     assert_golden,
     at,
     discussion_comment,
+    discussion_event,
     discussion_reply,
     event,
     files_of,
@@ -347,18 +347,37 @@ def closed_unanswered(config):
     return github, name, payload
 
 
-def released(config):
-    """The reporter's comment two days after the release that closed the issue."""
+def released(config, days_ago=2):
+    """The reporter's comment, two days after the release that closed the issue."""
     github, name, payload = commented(
         config, "reporter", "Still broken in v1.10.0", labels=("bug",), state="closed"
     )
     notice = assistant.render_released("reporter", make_release(), [40], "en")
-    github.comment_store[12].insert(1, make_comment(2, "bot", notice, 2))
+    github.comment_store[12].insert(1, make_comment(2, "bot", notice, days_ago))
     github.event_store[12] = [
-        {"event": "closed", "actor": BOT_USER, "created_at": at(2)}
+        {"event": "closed", "actor": BOT_USER, "created_at": at(days_ago)}
     ]
     payload["issue"] = github.issue(12)
     return github, name, payload
+
+
+def commanded(config, text, *labels, author="maintainer", association="OWNER"):
+    """A command on #12, whose first analysis is in German, beside the older #7."""
+    github, name, payload = commented(
+        config, author, text, labels=("bug", *labels), association=association
+    )
+    marker = assistant.render_marker("analysis", lang="de", questions=1)
+    github.comment_store[12][0]["body"] = marker
+    github.store[7] = make_issue(7, labels=("bug",))
+    return github, name, payload
+
+
+def discussed(config, **options):
+    """A new discussion in a category whose questions get a first answer."""
+    discussion = make_discussion(12, **options)
+    github = FakeGitHub(config)
+    github.discussion_store = [discussion]
+    return github, "discussion", discussion_event(discussion)
 
 
 def by_hand(config):
@@ -413,9 +432,32 @@ EVENTS = {
     ),
     "answer that reopens": closed_unanswered,
     "comment after the release": released,
+    "comment long after the release": lambda config: released(config, 31),
     "command of a maintainer": lambda config: commented(
         config, "maintainer", "/assistant mute", labels=("bug",), association="OWNER"
     ),
+    "command that ends a mute": lambda config: commanded(
+        config, "/assistant unmute", "assistant-muted"
+    ),
+    "command that names the original": lambda config: commanded(
+        config, "/assistant duplicate #7"
+    ),
+    "command that denies a duplicate": lambda config: commanded(
+        config,
+        "/assistant not-duplicate",
+        "possible-duplicate",
+        author="reporter",
+        association="NONE",
+    ),
+    "command that waits for the reporter": lambda config: commanded(
+        config, "/assistant waiting"
+    ),
+    "command on an issue that waits already": lambda config: commanded(
+        config, "/assistant waiting", "needs-info"
+    ),
+    "discussion opened": discussed,
+    "discussion of a maintainer": lambda config: discussed(config, association="OWNER"),
+    "discussion of a bot": lambda config: discussed(config, author="bot"),
     "question to the assistant": lambda config: commented(
         config,
         "maintainer",
@@ -452,6 +494,8 @@ def request_of(call):
 
 @pytest.mark.parametrize("case", EVENTS)
 def test_each_event_plans_as_its_golden_file(config, case):
+    # The discussions of this category get a first answer; the issues don't care.
+    config = dataclasses.replace(config, answer_categories=("Q&A",))
     github, name, payload = EVENTS[case](config)
     plan = assistant.handle_event(github, name, payload, config)
     done = {
@@ -616,7 +660,6 @@ def test_each_job_summary_reads_as_its_golden_file(
         path = tmp_path / "event.json"
         path.write_text(json.dumps(event("opened", github.issue(12))), "utf-8")
         env = {**env, "GITHUB_EVENT_PATH": str(path)}
-    monkeypatch.setattr(assistant.cli, "datetime", Frozen)
     _, _, summary = run_main(monkeypatch, tmp_path, sample_root, github, *argv, **env)
     assert_golden(f"summaries/{case}.md.txt", summary)
 
@@ -625,7 +668,6 @@ def test_the_digest_issue_reads_as_its_golden_file(monkeypatch, tmp_path, root, 
     """What a sweep, here one with the quality, writes into the issue of the digest."""
     with_digest_issue(root)
     github = waiting_since(config, 16)
-    monkeypatch.setattr(assistant.cli, "datetime", Frozen)
     run_main(monkeypatch, tmp_path, root, github, "sweep")
     (issue,) = [item for item in github.store.values() if assistant.is_digest(item)]
     assert_golden(DIGEST_ISSUE, issue["body"])
