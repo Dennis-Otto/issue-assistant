@@ -4,6 +4,14 @@ All notable changes of the issue assistant. The complete notes of every version,
 
 ## Unreleased
 
+## [1.20.1](https://github.com/Dennis-Otto/issue-assistant/compare/v1.20.0...v1.20.1) (2026-12-23)
+
+
+### Bug fixes
+
+* **comments:** make no heading below an indented quote mark, and test what nothing checked ([#732](https://github.com/Dennis-Otto/issue-assistant/issues/732)) ([6c12c00](https://github.com/Dennis-Otto/issue-assistant/commit/6c12c0098f8e12d8f7efb19daa58b4638b727431))
+* **lifecycle:** a missed /assistant not-duplicate keeps the issue open ([#737](https://github.com/Dennis-Otto/issue-assistant/issues/737)) ([4e8cf66](https://github.com/Dennis-Otto/issue-assistant/commit/4e8cf66a9fdad553027ef4031cff88c93ca6680f))
+
 ## [1.20.0](https://github.com/Dennis-Otto/issue-assistant/compare/v1.19.8...v1.20.0) (2026-12-22)
 
 ### Features
