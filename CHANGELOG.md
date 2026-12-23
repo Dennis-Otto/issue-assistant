@@ -4,6 +4,24 @@ All notable changes of the issue assistant. The complete notes of every version,
 
 ## Unreleased
 
+## [1.22.0](https://github.com/Dennis-Otto/issue-assistant/compare/v1.21.0...v1.22.0) (2026-12-23)
+
+
+### Features
+
+* answers that start with what the reporter can do and are as long as the issue needs ([#745](https://github.com/Dennis-Otto/issue-assistant/issues/745)) ([260e295](https://github.com/Dennis-Otto/issue-assistant/commit/260e295dcc406db86fe1239113d4ccd7abc1a3e1))
+* leave the comments of the fix and the release out of issues that only maintainers take part in ([#747](https://github.com/Dennis-Otto/issue-assistant/issues/747)) ([260e295](https://github.com/Dennis-Otto/issue-assistant/commit/260e295dcc406db86fe1239113d4ccd7abc1a3e1))
+
+
+### Bug fixes
+
+* count what a reporter adds while the AI reads as the answer, and explain a wrong config.toml ([#746](https://github.com/Dennis-Otto/issue-assistant/issues/746)) ([260e295](https://github.com/Dennis-Otto/issue-assistant/commit/260e295dcc406db86fe1239113d4ccd7abc1a3e1))
+
+
+### Performance
+
+* **findings:** the findings of the last scan take the place of those that wait ([#744](https://github.com/Dennis-Otto/issue-assistant/issues/744)) ([260e295](https://github.com/Dennis-Otto/issue-assistant/commit/260e295dcc406db86fe1239113d4ccd7abc1a3e1))
+
 ## [1.21.0](https://github.com/Dennis-Otto/issue-assistant/compare/v1.20.1...v1.21.0) (2026-12-23)
 
 ### Features
