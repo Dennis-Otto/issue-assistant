@@ -1,9 +1,9 @@
 name: CI (github-action)
 
 # GitHub Action: the hash-pinned tools of requirements-dev.txt and the checks of
-# scripts/check.sh, the same ones that run locally, and a run of the action with
-# its defaults, as its users run it. The Newest Python workflow runs the checks with
-# the newest Python. https://github.com/Dennis-Otto/repo-blueprint
+# scripts/check.sh, the same ones that run locally. The Action test workflow runs the
+# action with its defaults, as its users run it, and the Newest Python workflow the
+# checks with the newest Python. https://github.com/Dennis-Otto/repo-blueprint
 
 on:
   push:

@@ -82,9 +82,6 @@ ANSWER = re.compile(r"^(owner|project_slug): (['\"]?)([\w.-]+)\2$", re.MULTILINE
 REPO = re.compile(r"[\w.-]+/[\w.-]+")
 # The oldest Python that the tools of a new repository run on, such as its lock files.
 MINIMUM_PYTHON = (3, 12)
-# The scopes of the token of gh that the steps need: repo creates the repository and
-# pushes, workflow pushes .github/workflows/, and read:org reads the membership in an
-# organization that owns it, which write:org and admin:org include.
 # git as gh repo create --push runs it: signed in by gh, without a change of config.
 PUSH_AS_GH = (
     "git",
@@ -93,6 +90,9 @@ PUSH_AS_GH = (
     "-c",
     "credential.helper=!gh auth git-credential",
 )
+# The scopes of the token of gh that the steps need: repo creates the repository and
+# pushes, workflow pushes .github/workflows/, and read:org reads the membership in an
+# organization that owns it, which write:org and admin:org include.
 WORKFLOW_SCOPE = "workflow"
 SCOPES = ("repo", WORKFLOW_SCOPE)
 ORGANIZATION_SCOPE = "read:org"
@@ -392,7 +392,8 @@ def signing_finding(run: Runner, root: Path) -> Finding:
     return Finding(True, "Git signs every commit, as the rules of main ask")
 
 
-def gh_finding(version: str) -> Finding:
+def gh_finding(version: str, command: str = "create") -> Finding:
+    """Whether the GitHub CLI is new enough for the command of blueprint.py."""
     match = VERSION.search(version)
     if match is None:
         return Finding(
@@ -404,7 +405,7 @@ def gh_finding(version: str) -> Finding:
         return Finding(True, f"GitHub CLI {shown}")
     return Finding(
         False,
-        f"GitHub CLI {shown}: create needs GitHub CLI {MINIMUM_GH} or later",
+        f"GitHub CLI {shown}: {command} needs GitHub CLI {MINIMUM_GH} or later",
         "update GitHub CLI: https://github.com/cli/cli#installation",
     )
 

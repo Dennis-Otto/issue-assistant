@@ -170,7 +170,7 @@ Every page meets WCAG 2.2 AA, in the light and the dark theme: the stylesheet of
 - **Checked after each build:** The check *docs* opens the pages in Chrome, at the width of a desktop and of a phone, and runs [axe-core](https://github.com/dequelabs/axe-core) on them, and each serious or critical violation fails it, with its page in its summary and as an annotation at the Markdown of the page, or at `mkdocs.yml` for a page without one.
 - **No sideways scrolling:** A page that scrolls sideways on a phone fails too, for which the check names the widest element that overflows: let that wrap, or put it in a frame that scrolls on its own.
 - **Redirects:** A page that leads to another address, by its refresh or its script, such as a page of an old address, is checked as it shows before it leaves, so it needs a language and a title of its own, and the summary names where it leads.
-- **Which pages:** A pull request opens only the pages that differ from `main`, and every page when a stylesheet, a script or `mkdocs.yml` differs; a push to `main` and a run each week open every page.
+- **Which pages:** A pull request and a push to `main` open only the pages that differ from `main` before, with their stylesheets and scripts, and every page when `mkdocs.yml` differs; a push to `main` also opens the pages that failed there before, and the run of each week every page.
 - **Accepted violations:** A violation that has to stay goes into `.github/a11y-accepted.toml`, with its page, its rule and the reason.
 
 To run it on your machine after a build, with Google Chrome, or another Chrome or Chromium named in `CHROME`:
@@ -265,7 +265,7 @@ The release bot keeps a pull request titled `chore: release x.y.z` with the next
 
 With the variable `RELEASE_MERGE = "daily"` under `[variables]` of `.github/repository.project.toml`, the release bot merges every release by itself, once a day in its daily run when its checks pass, and says when in a comment of the release pull request; for a fix that can't wait, start the workflow *Release* by hand (`gh workflow run release.yml`), which releases at once.
 
-A line `Release-As: 2.0.0-beta.1` in the description of a pull request sets the version of the next release, for a prerelease for example. After the merge, the release bot writes the title and such a line, or one of `BREAKING CHANGE:`, into the end of the description as an override in an HTML comment, which release-please reads instead of the squash commit, whose parser could fail on another line of the description. A prerelease leaves the fragments and the text of Unreleased to the release that follows it.
+A line `Release-As: 2.0.0-beta.1` in the description of a pull request sets the version of the next release, for a prerelease for example. After the merge, the release bot writes the title and such a line, or one of `BREAKING CHANGE:`, into the end of the description as an override in an HTML comment, which release-please reads instead of the squash commit, whose parser could fail on another line of the description. That counts only in a pull request of someone who belongs to the repository; of one of anyone else, only the title does. A prerelease leaves the fragments and the text of Unreleased to the release that follows it.
 
 A file that the release ships beside its package, such as the zip of a browser extension, comes from `scripts/release-assets.sh` of this project, if it has one.
 
