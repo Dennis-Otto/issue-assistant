@@ -631,14 +631,15 @@ def cron(expression: str, language: str, zone: str = "UTC") -> str:
 
 def weekdays(field: str, language: str) -> list[str]:
     """The days of the week of cron in the field of a schedule, such as 1,3 or 1-5,
-    by their names; none for a field that names them otherwise, such as MON."""
+    by their names, each once, since 0 and 7 are both Sunday; none for a field that
+    names them otherwise, such as MON."""
     days: list[int] = []
     for part in field.split(","):
         bounds = part.split("-")
         if len(bounds) > 2 or not all(b.isdigit() and int(b) <= 7 for b in bounds):
             return []
         days += range(int(bounds[0]), int(bounds[-1]) + 1)
-    return [WEEKDAYS[language][day % 7] for day in days]
+    return [WEEKDAYS[language][day] for day in dict.fromkeys(day % 7 for day in days)]
 
 
 def listing(items: list[str], conjunction: str) -> str:

@@ -242,9 +242,13 @@ env:
     # What gh prints when GitHub failed or gave no answer, as NO_ANSWER of
     # blueprint/github.py has it: a lookup of its address that failed comes in words of
     # gh's own, "error connecting to api.github.com", and GraphQL fails with a 200.
+    # The page of a gateway, which GitHub gives in place of JSON in an outage, has no
+    # status in the error of gh api with --jq, which fails on its first character or on
+    # its missing body, and another name in that of gh pr merge and gh release view.
     no_answer='HTTP 5[0-9]{2}|time(d )?out|deadline exceeded|connection (reset|refused)|unexpected EOF|: EOF$'
     no_answer+='|^error connecting to |network is unreachable|no route to host|http2: |stream error: '
-    no_answer+='|something went wrong while executing your query'
+    no_answer+='|something went wrong while executing your query|non-200 OK status code: 5'
+    no_answer+='|invalid character .+ looking for beginning of value|unexpected end of JSON input'
     calls() {
       local waits="$1" wait output
       shift
@@ -2637,7 +2641,14 @@ jobs:
     # for main alone (decision 1043). The Issue assistant sync moves the pin with that
     # of findings.yml. The reusable workflow keeps its group for the branch of the pull
     # request, in which the newest scan dismisses every accepted alert of it.
+    # Not when the coach found no open alert, as in nearly every pull request. Where a
+    # newer end took the place of the coach of this one, which GitHub cancels then, the
+    # job runs all the same: that end may be one of the title, after which the reusable
+    # workflow dismisses nothing.
+    needs: coach
     if: >-
+      always() &&
+      needs.coach.outputs.alerts != 'false' &&
       !github.event.repository.fork &&
       contains(fromJSON('["CodeQL", "OSV-Scanner", "Workflow security"]'), github.event.workflow_run.name) &&
       github.event.workflow_run.event == 'pull_request' &&
@@ -2833,6 +2844,11 @@ jobs:
       checks: read
       contents: read
       pull-requests: write
+      security-events: read # whether an alert of the pull request is open
+    # What the jobs fixes and findings have to do, or nothing where the look couldn't tell.
+    outputs:
+      fixes: ${{ steps.look.outputs.fixes }}
+      alerts: ${{ steps.look.outputs.alerts }}
     steps:
       - name: Block every host that the job doesn't need
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -2945,6 +2961,23 @@ jobs:
           sparse-checkout: |
             .github
             blueprint
+      # One look for the other bots, whose jobs start only when a check kept a fix or an
+      # alert of the pull request is open: nine of ten of them took a runner to find
+      # nothing. What it can't tell, it leaves out, and they look themselves.
+      - name: Look what the other bots have to do
+        id: look
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
+          # The run that ended, when it failed: GitHub's list may not say so yet.
+          FAILED: ${{ github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.id || '' }}
+        run: |
+          script=.github/blueprint.py
+          [[ -f "$script" ]] || script=blueprint.py
+          python3 "$script" --repo "$GH_REPO" coach look "$SHA" --pull "$NUMBER" \
+            ${FAILED:+--failed "$FAILED"} --output "$GITHUB_OUTPUT" >> "$GITHUB_STEP_SUMMARY"
       # Every run of the coach reads them anew, as a newer run takes the place of one
       # that waits: the run after the tests may never come. It runs for every run,
       # also one a bot started: the bots push to pull requests of people too. The
@@ -3013,25 +3046,24 @@ jobs:
 
   fixes:
     name: the fix bot
-    # After a run of any workflow of the list above that failed, for a pull request,
-    # also one from a fork, or on main, by a push, its schedule or by hand: on a pull
-    # request, a commit whose failed runs kept no fix ends it at once, and a quiet week
-    # starts no job of it. After every run of a check for the head of a pull request from
-    # a branch of this repository as well, however it ended: a fix waits for the job after
-    # the run that ends last, and no job waits for that run. The list
-    # leaves out the workflows that never keep a fix on a pull request; it is no list of
-    # those that do, since a project adds its own.
-    # After every run of the same checks that a push to main started and that passed,
-    # which also closes the pull request of the fixes of main once main needs none, and
-    # after Docs, whose first run of the accessibility check keeps the violations that it
-    # accepted. Both lists are the same, as a test keeps them.
+    # For a pull request, also one from a fork, after the end of any workflow of the list
+    # above once the coach found that a check of its head kept a fix: whichever run ended,
+    # as a newer end takes the place of a coach that still waits for a runner, and that
+    # one then sees every fix. A fix waits for the job after the run that ends last, and
+    # no job waits for that run. Where the coach couldn't tell, or failed, the job starts
+    # and looks itself; where a newer end took its place, or the commit is no longer the
+    # head, it doesn't.
+    # On main, by a push, its schedule or by hand, after a run that failed, and after
+    # every run of the checks that a push started and that passed, which also closes the
+    # pull request of the fixes of main once main needs none, and after Docs, whose first
+    # run of the accessibility check keeps the violations that it accepted. The list
+    # leaves out the workflows that never keep a fix; it is no list of those that do,
+    # since a project adds its own.
+    needs: coach
     if: >-
+      !cancelled() &&
       !github.event.repository.fork &&
-      ((github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'failure') ||
-      (github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.head_repository.full_name == github.repository &&
-      contains(github.event.workflow_run.pull_requests.*.head.sha, github.event.workflow_run.head_sha) &&
-      !contains(fromJSON('["Variants", "Windows", "Issue assistant sync", "Downstream", "CodeQL", "Docs", "Pull request title", "Quick checks", "Fuzzing", "Links", "OSV-Scanner", "Workflow security", "Release"]'), github.event.workflow_run.name)) ||
+      ((contains(fromJSON('["success", "failure"]'), needs.coach.result) && needs.coach.outputs.fixes != 'false') ||
       (contains(fromJSON('["push", "schedule", "workflow_dispatch"]'), github.event.workflow_run.event) &&
       github.event.workflow_run.head_branch == github.event.repository.default_branch &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
@@ -3174,7 +3206,9 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RUN: ${{ github.event.workflow_run.id }}
           SHA: ${{ github.event.workflow_run.head_sha }}
-          EVENT: ${{ github.event.workflow_run.event }}
+          # The checks that keep fixes run on pull_request, also when the end of the check
+          # of the title, on pull_request_target, started the job.
+          EVENT: ${{ github.event.workflow_run.event == 'pull_request_target' && 'pull_request' || github.event.workflow_run.event }}
           BRANCH: ${{ github.event.workflow_run.head_branch }}
           # A pull request from a fork isn't named in the run; its commit finds it.
           NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
@@ -3314,8 +3348,9 @@ jobs:
       # decided anything, has no finding to speak of.
       - name: Say on the pull request that the fix bot failed
         if: >-
-          failure() && github.event.workflow_run.event == 'pull_request' &&
-          (github.event.workflow_run.conclusion == 'failure' ||
+          failure() && startsWith(github.event.workflow_run.event, 'pull_request') &&
+          (needs.coach.outputs.fixes == 'true' ||
+          github.event.workflow_run.conclusion == 'failure' ||
           steps.collect.outputs.stopped == 'true' ||
           steps.collect.outputs.action != '') &&
           steps.blocks.outcome != 'failure'
@@ -3338,7 +3373,7 @@ jobs:
       # The issue of a failing bot of main: a failure opens it or brings it up to
       # date, and the next run that passes closes it.
       - name: Keep the issue of the fix bot of main current
-        if: always() && github.event.workflow_run.event != 'pull_request' && steps.blocks.outcome != 'failure'
+        if: always() && !startsWith(github.event.workflow_run.event, 'pull_request') && steps.blocks.outcome != 'failure'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}

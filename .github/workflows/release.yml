@@ -600,6 +600,9 @@ jobs:
           GH_REPO: ${{ github.repository }}
           MESSAGE: ${{ github.event.head_commit.message }}
         run: |
+          # An error of GitHub in a pipe ends the step: gh prints its body, and jq would
+          # make null of it, the version of a beta that nobody can take back.
+          set -euo pipefail
           subject="${MESSAGE%%$'\n'*}"
           pattern='^(feat|fix|perf)(\(([a-z0-9._/-]+)\))?(!)?: '
           if [[ ! "$subject" =~ $pattern || "${BASH_REMATCH[3]}" == deps* ]]; then
@@ -614,6 +617,10 @@ jobs:
           fi
           next="$(gh api --header "$API_VERSION_HEADER" -H "Accept: application/vnd.github.raw+json" \
             "repos/$GH_REPO/contents/.release-please-manifest.json?ref=$branch" | jq -r '.["."]')"
+          if [[ ! "$next" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]]; then
+            echo "::error::.release-please-manifest.json of $branch names no version of the next release, but $next, so no beta."
+            exit 1
+          fi
           if [[ "$next" == *-* ]]; then
             echo "The next release, $next, is a prerelease itself, so no beta." >> "$GITHUB_STEP_SUMMARY"
             exit 0
@@ -878,9 +885,12 @@ jobs:
             # The discussion may be missing although the release is public: GitHub
             # created the one of v1.11.1 only when the job made the call again. The
             # look goes through the REST API, as gh release view names no discussion.
-            if [[ " $* " == *" --discussion-category "* ]] &&
-              [[ -z "$(gh api --header "$API_VERSION_HEADER" "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '.discussion_url // empty')" ]]; then
-              return 1
+            # A look that GitHub fails names none either, though gh prints the body of
+            # the error.
+            if [[ " $* " == *" --discussion-category "* ]]; then
+              local discussion
+              discussion="$(gh api --header "$API_VERSION_HEADER" "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '.discussion_url // empty')" || return 1
+              [[ -n "$discussion" ]] || return 1
             fi
             echo "GitHub answered the call that makes $TAG public with an error, and made it public all the same." >> "$GITHUB_STEP_SUMMARY"
           }

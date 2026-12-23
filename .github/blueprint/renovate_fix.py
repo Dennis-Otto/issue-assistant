@@ -63,6 +63,7 @@ from blueprint.diagrams import COMMIT
 from blueprint.fixes import (
     AGENT_FILES,
     FILE_MODES,
+    MOST_BYTES,
     OPT_OUT,
     RIGHTS_FOLDERS,
     RIGHTS_SCRIPTS,
@@ -116,12 +117,10 @@ REFRESHES = (
 # that of the settings that its action writes for itself, which a fix never holds.
 CONTEXT = ".renovate-fix"
 ENGINE_FOLDER = ".claude"
-# What a fix holds at most: files, lines that it adds or removes, bytes of one file. The
-# largest file of tests of the blueprint has more than 1.5 MB, and an update of a tool
-# often fails there; what a fix changes of it is a matter of the lines.
+# What a fix holds at most: files, and lines that it adds or removes; one file holds as
+# many bytes as in a commit of the fix bot (MOST_BYTES of blueprint/fixes.py).
 MOST_FILES = 20
 MOST_LINES = 600
-MOST_BYTES = 4_000_000
 # What the context holds at most: jobs, lines of the log of each, characters of the
 # description of the pull request, annotations of a job and files of the list.
 MOST_JOBS = 5

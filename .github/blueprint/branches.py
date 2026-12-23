@@ -77,7 +77,7 @@ from pathlib import Path
 from blueprint.bot_health import code, default_branch
 from blueprint.coach import escape_data
 from blueprint.github import PAGE, Api, GitHubError, Json, run_gh_as
-from blueprint.outage import notice
+from blueprint.outage import catches_up, notice
 from blueprint.stale_runs import cancel_stale_runs
 from blueprint.update import LABEL, pages
 
@@ -558,9 +558,10 @@ class Line:
         self.notes.setdefault(pull.number, []).append(text)
 
     def refused(self, pull: Pull, error: GitHubError) -> None:
-        if error.unavailable:
-            # GitHub failed, not the request, as in an outage: the next run of the bot
-            # tries again, and a person has nothing to do (decision 0136).
+        if catches_up(error):
+            # GitHub failed, not the request, as in an outage, or the rate limit of a run
+            # of the schedule is used up: the next run of the bot tries again, and a
+            # person has nothing to do (decisions 0136 and 1471).
             self.note(
                 pull, f"GitHub failed: {code(str(error))}; the next run tries again."
             )
