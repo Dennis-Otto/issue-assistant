@@ -4,6 +4,13 @@ All notable changes of the issue assistant. The complete notes of every version,
 
 ## Unreleased
 
+## [1.21.0](https://github.com/Dennis-Otto/issue-assistant/compare/v1.20.1...v1.21.0) (2026-12-23)
+
+
+### Features
+
+* name what a repository lacks on GitHub, read more attached files and wait out a busy GitHub ([#735](https://github.com/Dennis-Otto/issue-assistant/issues/735)) ([eb76adc](https://github.com/Dennis-Otto/issue-assistant/commit/eb76adc54af837b05b3b9c389332f40555188cec))
+
 ## [1.20.1](https://github.com/Dennis-Otto/issue-assistant/compare/v1.20.0...v1.20.1) (2026-12-23)
 
 ### Bug fixes
