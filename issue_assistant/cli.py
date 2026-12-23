@@ -334,8 +334,9 @@ SCRIPT_OPTIONS: dict[str, dict[str, dict[str, Any]]] = {
         },
         "--setup": {
             "action": "store_true",
-            "help": "also create the environment issue-assistant on GitHub and set the "
-            "engine's secret",
+            "help": "also create the environment issue-assistant on GitHub, set the "
+            "engine's secret, and offer to turn on what the set-up links: Discussions "
+            "and the private reporting of vulnerabilities",
         },
     },
 }

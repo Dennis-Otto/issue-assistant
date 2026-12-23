@@ -42,7 +42,7 @@ Eine Einrichtung hat drei Teile: was `install` schreibt, was du bearbeitest und 
 
     `install` pinnt die Workflows auf Commit und Tag des Checkouts und schreibt die Einstellungen und Vorlagen, die dem Repository fehlen. Jeder Schritt prüft erst, ein zweiter Lauf ändert nur die Workflows.
 
-    `--setup` legt die Umgebung `issue-assistant` an, die nur der Standard-Branch nutzen darf, und fragt nach dem Secret der Engine. Für Claude ist das `CLAUDE_CODE_OAUTH_TOKEN`, das Token eines Abos aus `claude setup-token`; ein API-Schlüssel kommt stattdessen in `ANTHROPIC_API_KEY` derselben Umgebung.
+    `--setup` legt die Umgebung `issue-assistant` an, die nur der Standard-Branch nutzen darf, und fragt nach dem Secret der Engine. Für Claude ist das `CLAUDE_CODE_OAUTH_TOKEN`, das Token eines Abos aus `claude setup-token`; ein API-Schlüssel kommt stattdessen in `ANTHROPIC_API_KEY` derselben Umgebung. Danach bietet es an einzuschalten, worauf die Einrichtung verlinkt, Discussions und private Meldungen von Schwachstellen, und ändert ohne dein *y* nichts daran.
 
     **Für eine andere KI** hänge `--engine gemini`, `--engine codex` oder `--engine copilot` an. Die Einstellungen, die Hosts der Firewall-Richtlinie, das Secret und der Hinweis an Meldende sind dann von Anfang an die dieser Engine; [Die Engine wechseln](engines.md#change-the-engine) zeigt es für später.
 
@@ -56,7 +56,7 @@ Eine Einrichtung hat drei Teile: was `install` schreibt, was du bearbeitest und 
 
 3. **Lass das Release behobene Issues schließen:** Entferne unter *Settings → General → Issues* den Haken bei **Auto-close issues with merged linked pull requests**, der keine API hat. Ein Repository ohne Releases setzt `close_with_release = false` in `config.toml`, eines, dessen Release den [Sweep selbst startet](features/fix-to-release.md#how-a-release-starts-the-sweep), `sweep_after_release_workflow = false`.
 
-    **Schalte ein, worauf die Auswahl verlinkt,** wenn `install` `.github/ISSUE_TEMPLATE/config.yml` geschrieben hat, da beide Links sonst ins Leere führen: *Settings → General → Features → Discussions* und *Settings → Advanced Security → Private vulnerability reporting*. Private Meldungen gibt es nur für öffentliche Repositorys, ein privates streicht ihn.
+    **Schalte ein, worauf die Auswahl verlinkt,** falls du es in Schritt 1 nicht bestätigt hast und wenn `install` `.github/ISSUE_TEMPLATE/config.yml` geschrieben hat, da beide Links sonst ins Leere führen: *Settings → General → Features → Discussions* und *Settings → Advanced Security → Private vulnerability reporting*. Private Meldungen gibt es nur für öffentliche Repositorys, ein privates streicht ihn.
 
     **[Schalte Updates ein](getting-started.md#turn-on-updates)** durch Dependabot oder Renovate, falls noch keins von beiden das Repository betreut.
 

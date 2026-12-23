@@ -9,6 +9,7 @@ import subprocess
 from collections.abc import Iterator
 from fnmatch import fnmatchcase
 from pathlib import Path
+from typing import Any
 
 from .actionlint import add_to_actionlint
 from .cleaning import notice_link
@@ -51,6 +52,11 @@ from .setup_check import (
 
 # The environment that holds the engine's secret, limited to the default branch.
 ENVIRONMENT = "issue-assistant"
+
+# What the links of the chooser of new issues lead to, which GitHub shows only once the
+# repository turned it on.
+PRIVATE_REPORT = "/security/advisories/new"
+DISCUSSIONS = "/discussions"
 
 # The tags of the releases, such as v1.2.3, as git's --match takes them.
 RELEASE_TAGS = "v[0-9]*.[0-9]*.[0-9]*"
@@ -503,6 +509,65 @@ def repository_of_checkout(root: Path) -> str:
     return name
 
 
+def chooser_links(config: Config, page: str) -> bool:
+    """Whether the chooser of new issues links the page of a repository."""
+    chooser = config.root / CHOOSER
+    return chooser.is_file() and page in chooser.read_text(
+        encoding="utf-8", errors="replace"
+    )
+
+
+def confirmed(question: str) -> bool:
+    """Whether the person at the terminal says yes; anything else, also no answer at
+    all, is a no."""
+    try:
+        return input(f"{question} [y/N] ").strip().casefold() in {"y", "yes"}
+    except EOFError:
+        return False
+
+
+def turn_on_features(
+    github: GitHub, config: Config, about: dict[str, Any], *, ask: bool
+) -> Iterator[str]:
+    """Turn on Discussions and the private reporting of vulnerabilities, where the
+    settings or the chooser of the repository lead people there and the person at the
+    terminal says yes to each: they change what everyone sees of the repository. A
+    private repository has no private reporting."""
+    name = github.repository
+    if not about.get("has_discussions") and (
+        config.answer_categories or chooser_links(config, DISCUSSIONS)
+    ):
+        command_line = f"gh repo edit {name} --enable-discussions"
+        why = (
+            f"{SETTINGS / 'config.toml'} names categories that get answers"
+            if config.answer_categories
+            else f"{CHOOSER} links them"
+        )
+        if ask and confirmed(f"Turn on Discussions for {name}? {why}."):
+            if subprocess.run(command_line.split(), check=False).returncode:
+                raise AssistantError(f"gh turned nothing on; run {command_line}")
+            yield f"turned on Discussions for {name}"
+        else:
+            yield f"left for you: {command_line}, since {why}"
+    if (
+        about.get("visibility") == "public"
+        and chooser_links(config, PRIVATE_REPORT)
+        and not github.rest("private-vulnerability-reporting").get("enabled")
+    ):
+        why = f"{CHOOSER} links it"
+        if ask and confirmed(
+            f"Turn on the private reporting of vulnerabilities for {name}? {why}."
+        ):
+            github.rest("private-vulnerability-reporting", method="PUT")
+            yield f"turned on the private reporting of vulnerabilities for {name}"
+        else:
+            yield (
+                "left for you: turn on the private reporting of vulnerabilities under "
+                "Settings > Advanced Security, https://github.com/"
+                f"{name}/settings/security_analysis, since {why}"
+            )
+
+
 def set_up_github(github: GitHub, config: Config, *, ask: bool) -> Iterator[str]:
     """Set up on GitHub what the workflows need, and say what is left to do.
 
@@ -511,7 +576,8 @@ def set_up_github(github: GitHub, config: Config, *, ask: bool) -> Iterator[str]
     step looks first, so that running it again changes nothing; in a terminal, gh
     asks for the secret, which never passes through this script.
     """
-    branch = github.default_branch()
+    about = github.about()
+    branch = str(about["default_branch"])
     path = f"environments/{ENVIRONMENT}"
     try:
         environment = github.rest(path)
@@ -578,6 +644,7 @@ def set_up_github(github: GitHub, config: Config, *, ask: bool) -> Iterator[str]
         if asked.returncode:
             raise AssistantError(f"gh set no secret; run {command_line}")
         yield f"set the secret {engine.credentials[0]} of the environment {ENVIRONMENT}"
+    yield from turn_on_features(github, config, about, ask=ask)
     if config.releases:
         yield (
             "left for you: clear Settings > General > Issues > Auto-close issues with "

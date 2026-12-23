@@ -17,11 +17,17 @@ from .constants import ACTION, RUNNER_VARIABLE
 from .engines import ENGINES, engine_named
 from .errors import GitHubError
 from .github import GitHub
-from .installation import ENVIRONMENT, REUSABLE_PREFIX
+from .installation import (
+    ENVIRONMENT,
+    PRIVATE_REPORT,
+    REUSABLE_PREFIX,
+    chooser_links,
+)
 from .paths import (
     CHOOSER,
     DISCUSSION_WORKFLOW,
     LABELS_FILE,
+    SETTINGS,
     TEMPLATE_WORKFLOWS,
     WORKFLOWS,
 )
@@ -88,6 +94,49 @@ def repository_findings(github: GitHub, config: Config) -> Iterator[Finding]:
         )
 
 
+def categories_of(github: GitHub) -> list[str]:
+    """The names of the categories of the repository's Discussions; none while these
+    are turned off."""
+    data = github.graphql(
+        """
+        query($owner: String!, $name: String!) {
+          repository(owner: $owner, name: $name) {
+            discussionCategories(first: 100) { nodes { name } }
+          }
+        }
+        """,
+        {"owner": github.owner, "name": github.name},
+    )
+    return [
+        node["name"] for node in data["repository"]["discussionCategories"]["nodes"]
+    ]
+
+
+def category_findings(github: GitHub, config: Config) -> Iterator[Finding]:
+    """Each category of [discussions] answer_categories is on GitHub: a discussion in
+    any other gets no answer, and nothing says why."""
+    there = categories_of(github) if config.answer_categories else []
+    if not there:
+        return
+    known = {name.strip().casefold() for name in there}
+    missing = [
+        name
+        for name in config.answer_categories
+        if name.strip().casefold() not in known
+    ]
+    if missing:
+        yield Finding(
+            FIX,
+            "[discussions] answer_categories names what is no category on GitHub, "
+            f"{', '.join(missing)}, so nobody gets an answer there. The repository has "
+            f"{', '.join(there)}: correct the name in {SETTINGS / 'config.toml'}, or "
+            f"add the category on https://github.com/{github.repository}/discussions/"
+            "categories.",
+        )
+    else:
+        yield Finding(READY, "The categories that get answers are there.")
+
+
 def policy_findings(github: GitHub, config: Config) -> Iterator[Finding]:
     """GitHub Actions runs in the repository, and its policy lets the reusable
     workflows of the assistant and the actions that they run through."""
@@ -136,18 +185,17 @@ def policy_findings(github: GitHub, config: Config) -> Iterator[Finding]:
 
 
 def workflow_findings(github: GitHub, config: Config) -> Iterator[Finding]:
-    """Each workflow is on the default branch and turned on, and its last run passed."""
+    """Each workflow is on the default branch and turned on, and its last run passed.
+    Those that aren't there yet, mostly all of them right after install, come in one
+    finding, as one commit brings them."""
+    absent = []
     for name in needed_workflows(config):
         try:
             workflow = github.rest(f"actions/workflows/{name}")
         except GitHubError as error:
             if not error.missing():
                 raise
-            yield Finding(
-                FIX,
-                f"{WORKFLOWS / name} isn't on the default branch yet: commit what "
-                "install wrote, and push or merge it.",
-            )
+            absent.append(name)
             continue
         state = str(workflow.get("state"))
         if state != "active":
@@ -172,6 +220,17 @@ def workflow_findings(github: GitHub, config: Config) -> Iterator[Finding]:
             )
         else:
             yield Finding(READY, f"{WORKFLOWS / name} is turned on.")
+    if absent:
+        which = (
+            f"{WORKFLOWS / absent[0]} isn't"
+            if len(absent) == 1
+            else f"{', '.join(absent)} of {WORKFLOWS} aren't"
+        )
+        yield Finding(
+            FIX,
+            f"{which} on the default branch yet: commit what install wrote, and push "
+            "or merge it.",
+        )
 
 
 def environment_findings(github: GitHub, _: Config) -> Iterator[Finding]:
@@ -328,10 +387,7 @@ def label_findings(github: GitHub, config: Config) -> Iterator[Finding]:
 
 def report_findings(github: GitHub, config: Config) -> Iterator[Finding]:
     """The link of the chooser to the private report of a vulnerability leads there."""
-    chooser = config.root / CHOOSER
-    if not chooser.is_file() or "/security/advisories/new" not in chooser.read_text(
-        encoding="utf-8", errors="replace"
-    ):
+    if not chooser_links(config, PRIVATE_REPORT):
         return
     if github.rest("private-vulnerability-reporting").get("enabled"):
         yield Finding(READY, "Vulnerabilities can be reported privately.")
@@ -346,6 +402,7 @@ def report_findings(github: GitHub, config: Config) -> Iterator[Finding]:
 
 # The parts of the readiness, each with what it looks at, for one that GitHub refuses.
 PARTS: tuple[tuple[str, Callable[[GitHub, Config], Iterator[Finding]]], ...] = (
+    ("the categories of the discussions", category_findings),
     ("the policy of GitHub Actions", policy_findings),
     ("the workflows", workflow_findings),
     ("the environment", environment_findings),
