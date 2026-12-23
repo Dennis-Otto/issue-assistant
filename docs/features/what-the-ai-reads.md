@@ -26,7 +26,7 @@ Each task reads what it needs and no more, from the files that the `context` ste
 
 Whatever a reporter drags into the issue or into one of their comments is part of every task of the issue, in `attachments.md`:
 
-- **Text files are read,** up to 5 files of an issue and 20,000 characters of each: logs and notes (`.txt`, `.log`, `.debug`, `.md`), configurations, diagnostics and tables (`.json`, `.jsonc`, `.yaml`, `.yml`, `.xml`, `.csv`, `.tsv`), and patches and source code (`.patch`, `.sql`, `.sh`, `.c`, `.cpp`, `.cs`, `.css`, `.html`, `.java`, `.js`, `.php`, `.py`, `.ts`, `.tsx`). Those are the kinds of text that GitHub lets anyone attach, without e-mails and notebooks.
+- **Text files are read,** up to 5 files of an issue and 20,000 characters of each: logs and notes (`.txt`, `.log`, `.debug`, `.md`), configurations, diagnostics and tables (`.json`, `.jsonc`, `.yaml`, `.yml`, `.xml`, `.csv`, `.tsv`), and patches and source code (`.patch`, `.sql`, `.sh`, `.c`, `.cpp`, `.cs`, `.css`, `.htm`, `.html`, `.java`, `.js`, `.php`, `.py`, `.ts`, `.tsx`). Those are the kinds of text that GitHub lets anyone attach, without e-mails and notebooks.
 - **Of a longer file, the start and the end,** about half of the characters each, since a log says at its end what broke, up to the 25 MB that GitHub takes of a file.
 - **Logs of Windows, too:** a log in UTF-16, as PowerShell writes it, is read as one in UTF-8, and a few bytes of another encoding show as `�`.
 - **Images are seen, by an engine that opens images.** Claude and Gemini open a screenshot as PNG, JPEG, GIF or WebP, up to 3 images of an issue and 5 MB of each. Codex and Copilot read that an image is attached and that they can't open it. A video, which GitHub links as it links an image, takes no place of one.

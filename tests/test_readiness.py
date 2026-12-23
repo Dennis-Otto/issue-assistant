@@ -267,7 +267,7 @@ def test_the_environment_is_for_the_default_branch_and_holds_no_run_up(github, c
     assert findings(github, config)[0] == (
         FIX,
         "The environment issue-assistant, which holds the engine's secret, isn't "
-        "there: run install --setup, which creates it.",
+        "there: run install --setup, which creates it and asks for the secret.",
     )
 
 
@@ -335,8 +335,9 @@ def test_the_labels_that_are_missing_are_named(github, config):
     assert findings(github, config) == [
         (
             FIX,
-            f"Labels of .github/labels.toml are missing, {first.name}: gh workflow run "
-            f"labels.yml --repo {REPOSITORY}",
+            f"Labels of .github/labels.toml are missing, {first.name}: with "
+            "labels.yml on the default branch, gh workflow run labels.yml --repo "
+            f"{REPOSITORY} creates them",
         )
     ]
 
@@ -403,7 +404,8 @@ def test_a_repository_that_github_doesn_t_show_ends_the_check(github, config):
 def test_the_command_lists_what_there_is_to_fix_first(
     monkeypatch, tmp_path, root, github, capsys
 ):
-    """On a computer each finding once, in one list; in a runner also as annotations."""
+    """On a computer each finding once, in one list and as it is, also where Python
+    can't tell that it writes to a terminal; in a runner also as annotations."""
     monkeypatch.setattr(assistant.shutil, "which", lambda name: f"/bin/{name}")
 
     def run(actions="false"):
@@ -415,7 +417,9 @@ def test_the_command_lists_what_there_is_to_fix_first(
         assert head == f"### Issue assistant set-up of {REPOSITORY}\n"
         states = [line.partition(":")[0] for line in lines]
         assert states == sorted(states, key=[FIX, UNKNOWN, NOTE, READY].index)
-        return code, lines, capsys.readouterr().out.partition("::stop-commands::")[0]
+        out, stopped, _ = capsys.readouterr().out.partition("::stop-commands::")
+        assert bool(stopped) == (actions == "true")
+        return code, lines, out if stopped else out.removeprefix(summary)
 
     # A warning of the checkout, here of a host of another engine, is in the list too.
     with (root / assistant.FIREWALL).open("a", encoding="utf-8") as policy:
@@ -445,6 +449,18 @@ def test_the_command_lists_what_there_is_to_fix_first(
     assert code == 1 and lines[0].startswith("fix: .github/egress-firewall.yaml is")
 
 
+def test_a_repository_that_github_doesn_t_show_stops_the_command_in_plain_text(
+    monkeypatch, tmp_path, root, github, capsys
+):
+    del github.answers[""]
+    monkeypatch.setattr(assistant.shutil, "which", lambda name: f"/bin/{name}")
+    argv, env = ("check", "--github"), {"GITHUB_ACTIONS": "false"}
+    code, _, summary = run_main(monkeypatch, tmp_path, root, github, *argv, **env)
+    error, _, rest = capsys.readouterr().out.partition("\n")
+    assert code == 1 and rest == summary and "Stopped: GitHub failed" in summary
+    assert error.startswith("::error::GitHub failed, so the run stopped: gh api: Not")
+
+
 def test_the_command_finds_the_repository_and_needs_gh(
     monkeypatch, tmp_path, root, github, capsys
 ):
@@ -453,9 +469,8 @@ def test_the_command_finds_the_repository_and_needs_gh(
     monkeypatch.setattr(
         assistant.cli, "repository_of_checkout", lambda root: REPOSITORY
     )
-    code, _, summary = run_main(
-        monkeypatch, tmp_path, root, github, "check", "--github", GH_REPO=""
-    )
+    argv, env = ("check", "--github"), {"GH_REPO": "", "GITHUB_REPOSITORY": ""}
+    code, _, summary = run_main(monkeypatch, tmp_path, root, github, *argv, **env)
     assert code == 0 and f"set-up of {REPOSITORY}" in summary
     monkeypatch.setattr(assistant.shutil, "which", lambda name: None)
     code, _, _ = run_main(monkeypatch, tmp_path, root, github, "check", "--github")

@@ -15,7 +15,7 @@ The comment is not the only place that shows what the AI wrote. Each place gets 
   <img src="../images/diagrams/where-the-ai-s-words-go-and-how-each-place-is-guarded.svg" alt="Where the AI's words go and how each place is guarded: The answer of the AI must fit its schema and hold nothing like a secret. Its texts for the comment are cleaned before they are posted. Its reasons are put on one line and cleaned, at most 280 characters, before they become a rationale on the timeline or a line of the log and the job summary; a possible security report gets a fixed rationale. The log prints them while workflow commands are turned off with a random token, and errors are escaped. The schema and the model reach the command line of the engine only in a form that adds no arguments.">
 </picture>
 
-The log prints the lines and the comments of a dry run between `::stop-commands::` and a random token, so that the runner reads none of them as a workflow command. Only a terminal outside a runner, such as one running `check` on your own computer, shows them without the token.
+The log prints the lines and the comments of a dry run between `::stop-commands::` and a random token, so that the runner reads none of them as a workflow command. Outside a runner, a terminal, such as one running `check` on your own computer, shows them without the token, and so does `check --github`, which a person runs.
 
 ## How the text of the AI is cleaned
 

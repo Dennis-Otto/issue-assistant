@@ -370,11 +370,13 @@ def command_line() -> argparse.ArgumentParser:
 class CommandRun:
     """What the summary of a command that calls GitHub reports, also when GitHub
     fails: the title, which the command may change as it learns more, whether the run
-    is a dry run, and its GitHub, once there is one."""
+    is a dry run, its GitHub, once there is one, and whether a person runs it by hand,
+    as `check --github`."""
 
     title: str
     dry_run: bool
     github: GitHub | None = None
+    by_hand: bool = False
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -462,6 +464,7 @@ def main(argv: list[str] | None = None) -> int:
             ],
             dry_run,
             failed.previews if failed else (),
+            by_hand=run.by_hand,
         )
         return 1
 
@@ -524,7 +527,7 @@ def check_command(root: Path, repository: str, run: CommandRun | None = None) ->
     said += [("warning", warning) for warning in warnings if warning]
     title, lines = "Issue assistant set-up", problems or ["Everything fits."]
     if run is not None:
-        run.title, run.dry_run = title, False
+        run.title, run.dry_run, run.by_hand = title, False, True
         repository = set_up_repository(repository, root, "--github")
         title = f"{title} of {repository}"
         # It only reads.
@@ -544,7 +547,7 @@ def check_command(root: Path, repository: str, run: CommandRun | None = None) ->
     if run is None or os.environ.get("GITHUB_ACTIONS") == "true":
         for name, text in said:
             command(name, text)
-    summary(title, lines, False)
+    summary(title, lines, False, by_hand=run is not None)
     return 1 if problems else 0
 
 

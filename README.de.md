@@ -13,7 +13,7 @@ the German pages where there are any, and to the English ones otherwise. -->
 [![REUSE](https://api.reuse.software/badge/github.com/Dennis-Otto/issue-assistant)](https://api.reuse.software/info/github.com/Dennis-Otto/issue-assistant)
 [![Sponsor](https://img.shields.io/badge/sponsor-%E2%99%A5-db61a2?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/Dennis-Otto)
 
-**[Schnellstart](#schnellstart)** · [Live ansehen](https://github.com/Dennis-Otto/homedarts-for-autodarts/issues/521#issuecomment-6547309975) · [Dokumentation](https://dennis-otto.github.io/issue-assistant/de/) · [English version](https://github.com/Dennis-Otto/issue-assistant/blob/main/README.md)
+**[Schnellstart](#quick-start)** · [Live ansehen](https://github.com/Dennis-Otto/homedarts-for-autodarts/issues/521#issuecomment-6547309975) · [Dokumentation](https://dennis-otto.github.io/issue-assistant/de/) · [English version](https://github.com/Dennis-Otto/issue-assistant/blob/main/README.md)
 
 - **Prompt-Injection kann nicht schreiben.** Die KI läuft mit Werkzeugen, die nur lesen, hinter einer Firewall und mit einem Token, das nur liest, oder ganz ohne. Ihre Antwort erreicht GitHub nur über einen Job ohne KI, der sie gegen ein Schema, deine Labels und deine Issues prüft.
 - **Antworten, die sich zu lesen lohnen.** Die wahrscheinliche Ursache mit Links in den Code, was die meldende Person versuchen kann, die noch fehlenden Angaben, Duplikate und Labels, in ihrer Sprache.
@@ -22,6 +22,8 @@ the German pages where there are any, and to the English ones otherwise. -->
 **Was er nie tut:** Code ändern, den Code eines Pull Requests ausführen, auf Spam antworten, jemand anderen als die meldende Person erwähnen oder ein Issue wortlos schließen. Du liest jedes Issue und hast das letzte Wort.
 
 **Was er kostet:** Die Action ist kostenlos. Eine erste Analyse kostete mit Claude Opus 5.5 [0,20 $ zu den Preisen der API](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/faq.de.md#what-does-it-cost); ein Claude-Abo deckt sie in seinen Limits ab, und Gemini ist in den Tageslimits seiner kostenlosen Stufe gratis.
+
+<a id="quick-start"></a>
 
 ## Schnellstart
 
@@ -34,13 +36,13 @@ git clone --quiet --depth 1 --branch "$tag" https://github.com/Dennis-Otto/issue
   PYTHONPATH="$dir" python3 -P -m issue_assistant install --setup
 ```
 
-Das installiert die Workflows des neuesten Releases und fragt nach dem Secret von Claude. Für eine andere KI hänge `--engine gemini`, `codex` oder `copilot` an.
+Das installiert die Workflows des neuesten Releases und fragt nach Claudes Secret. Für eine andere KI hänge `--engine gemini`, `codex` oder `copilot` an.
 
-Dann [beschreibst du das Projekt, leerst eine Einstellung und probierst es aus](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/getting-started.de.md#set-up-a-repository). Ein Lauf von Hand startet als Probelauf: Er zeigt den Kommentar und postet nichts. [`check --github`](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/getting-started.de.md#see-what-is-missing-on-github) nennt, was dem Repository auf GitHub noch fehlt, etwa das Secret, und wie du es behebst.
+Dann [beschreibst du das Projekt, leerst eine Einstellung und probierst es aus](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/getting-started.de.md#set-up-a-repository). Ein Lauf von Hand startet als Probelauf: Er zeigt den Kommentar und postet nichts. [`check --github`](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/getting-started.de.md#see-what-is-missing-on-github) nennt, was auf GitHub noch fehlt, etwa das Secret, und die Abhilfe.
 
-Du kommst aus dem [GitHub Marketplace](https://github.com/marketplace/actions/read-only-issue-assistant)? Sein *Use latest version* bietet einen nackten Schritt mit leerem `command` an: Gib ihm `command: check`, um [die Einrichtung in deiner CI zu prüfen](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/getting-started.de.md#keep-it-checked). `install` oben schreibt die Workflows des Assistenten.
+Du kommst aus dem [GitHub Marketplace](https://github.com/marketplace/actions/read-only-issue-assistant)? Sein *Use latest version* bietet einen nackten Schritt mit leerem `command` an: Gib ihm `command: check`, um [die Einrichtung in deiner CI zu prüfen](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/getting-started.de.md#keep-it-checked). `install` oben schreibt die Workflows.
 
-**Live ansehen:** erste Analysen [eines Fehlers](https://github.com/Dennis-Otto/homedarts-for-autodarts/issues/521#issuecomment-6547309975), bis in den Code verfolgt, [eines Funktionswunsches](https://github.com/Dennis-Otto/paperless-sync/issues/84#issuecomment-6125470710) und [einer im Chinesisch des Meldenden](https://github.com/Dennis-Otto/paperless-sync/issues/345#issuecomment-6582461804), mit Zusammenfassung für den Maintainer, gepostet 2 min 32 s, 2 min 39 s und 3 min 7 s nach dem Öffnen des Issues.
+**Live ansehen:** erste Analysen [eines Fehlers](https://github.com/Dennis-Otto/homedarts-for-autodarts/issues/521#issuecomment-6547309975), bis in den Code verfolgt, [eines Funktionswunsches](https://github.com/Dennis-Otto/paperless-sync/issues/84#issuecomment-6125470710) und [einer im Chinesisch des Meldenden](https://github.com/Dennis-Otto/paperless-sync/issues/345#issuecomment-6582461804), mit Zusammenfassung für den Maintainer, gepostet 2 min 32 s, 2 min 39 s und 3 min 7 s nach dem Öffnen.
 
 <picture>
   <source media="(prefers-reduced-motion: reduce) and (max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Dennis-Otto/issue-assistant/main/docs/images/hero-mobile-still-dark.webp">
@@ -78,7 +80,7 @@ Eine GitHub Action, die sich um die Issues eines Repositorys kümmert. Jede Zeil
 - **[Labels als Code](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/configuration.md#githublabelstoml):** die Labels des Repositorys in `.github/labels.toml`, aus den Issue-Formularen und aus der Analyse, jedes mit seinem Grund.
 - **[Befunde des Code-Scannings](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/configuration.md#findings):** Was `.github/findings.toml` akzeptiert, wird mit seinem Grund verworfen, auch in einem Pull Request; jeder andere offene Befund lässt einen Lauf scheitern, damit GitHub einmal darüber mailt, ohne öffentliches Issue.
 
-Der Maintainer liest jedes Issue und hat das letzte Wort. Eine erste Analyse, auf einem Issue eines Demo-Projekts:
+Eine erste Analyse, auf einem Issue eines Demo-Projekts:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Dennis-Otto/issue-assistant/main/docs/images/analysis-dark.webp">
@@ -126,7 +128,7 @@ Der [Vergleich](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/co
 
 ## Dokumentation
 
-Die [Website](https://dennis-otto.github.io/issue-assistant/de/) hat all das auf einer Seite für jedes Thema, mit einer Suche; die Startseite, Loslegen, die FAQ und Was Meldende sehen gibt es auf Deutsch, den Rest auf Englisch:
+Die [Website](https://dennis-otto.github.io/issue-assistant/de/) hat all das auf einer Seite für jedes Thema, mit Suche; die Startseite, Loslegen, die FAQ und Was Meldende sehen gibt es auf Deutsch, den Rest auf Englisch:
 
 - **[Loslegen](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/getting-started.de.md):** was ein Repository braucht, jeder Schritt der Einrichtung und wie du prüfst, dass er läuft.
 - **[Configuration](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/configuration.md):** die Labels, die Einstellungen und die akzeptierten Befunde, und [jeder Schlüssel](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/every-key.md) mit seinem Standard.

@@ -33,9 +33,9 @@ git clone --quiet --depth 1 --branch "$tag" https://github.com/Dennis-Otto/issue
 
 This installs the workflows of the latest release and asks for the secret of Claude. For another AI, add `--engine gemini`, `codex` or `copilot`.
 
-Then [describe the project, clear one setting and try it](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/getting-started.md#set-up-a-repository) on an issue. A run by hand starts as a dry run: it shows the comment and posts nothing. [`check --github`](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/getting-started.md#see-what-is-missing-on-github) names what the repository still lacks on GitHub, such as the secret, and how to fix it.
+Then [describe the project, clear one setting and try it](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/getting-started.md#set-up-a-repository) on an issue. A run by hand starts as a dry run: it shows the comment and posts nothing. [`check --github`](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/getting-started.md#see-what-is-missing-on-github) names what is still missing on GitHub, such as the secret, and its fix.
 
-Coming from the [GitHub Marketplace](https://github.com/marketplace/actions/read-only-issue-assistant)? Its *Use latest version* offers a bare step with an empty `command`: give it `command: check` to [check the set-up in your CI](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/getting-started.md#keep-it-checked). `install` above writes the workflows of the assistant.
+Coming from the [GitHub Marketplace](https://github.com/marketplace/actions/read-only-issue-assistant)? Its *Use latest version* offers a bare step with an empty `command`: give it `command: check` to [check the set-up in your CI](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/getting-started.md#keep-it-checked). `install` above writes the workflows.
 
 **See it live:** first analyses of [a bug](https://github.com/Dennis-Otto/homedarts-for-autodarts/issues/521#issuecomment-6547309975), traced into the code, of [a feature request](https://github.com/Dennis-Otto/paperless-sync/issues/84#issuecomment-6125470710) and of [one in the reporter's Chinese](https://github.com/Dennis-Otto/paperless-sync/issues/345#issuecomment-6582461804), with a summary for the maintainer, posted 2 min 32 s, 2 min 39 s and 3 min 7 s after each issue was opened.
 
@@ -75,7 +75,7 @@ A GitHub Action that looks after the issues of a repository. Each line leads to 
 - **[Labels as code](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/configuration.md#githublabelstoml):** the labels of the repository in `.github/labels.toml`, from the issue forms and from the analysis, each with its reason.
 - **[Findings of code scanning](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/configuration.md#findings):** the findings that `.github/findings.toml` accepts are dismissed with their reason, also in a pull request; any other open finding fails one run, so GitHub mails about it once, without a public issue.
 
-The maintainer reads every issue and has the last word. A first analysis, on an issue of a demo project:
+A first analysis, on an issue of a demo project:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Dennis-Otto/issue-assistant/main/docs/images/analysis-dark.webp">

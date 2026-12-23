@@ -187,7 +187,7 @@ def environment_findings(github: GitHub, _: Config) -> Iterator[Finding]:
         yield Finding(
             FIX,
             f"The environment {ENVIRONMENT}, which holds the engine's secret, isn't "
-            "there: run install --setup, which creates it.",
+            "there: run install --setup, which creates it and asks for the secret.",
         )
         return
     branch = github.default_branch()
@@ -318,8 +318,9 @@ def label_findings(github: GitHub, config: Config) -> Iterator[Finding]:
     if missing:
         yield Finding(
             FIX,
-            f"Labels of {LABELS_FILE} are missing, {', '.join(missing)}: gh workflow "
-            f"run labels.yml --repo {github.repository}",
+            f"Labels of {LABELS_FILE} are missing, {', '.join(missing)}: with "
+            "labels.yml on the default branch, gh workflow run labels.yml --repo "
+            f"{github.repository} creates them",
         )
     else:
         yield Finding(READY, f"The labels of {LABELS_FILE} are there.")
