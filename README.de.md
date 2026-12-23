@@ -13,7 +13,7 @@ the German pages where there are any, and to the English ones otherwise. -->
 [![REUSE](https://api.reuse.software/badge/github.com/Dennis-Otto/issue-assistant)](https://api.reuse.software/info/github.com/Dennis-Otto/issue-assistant)
 [![Sponsor](https://img.shields.io/badge/sponsor-%E2%99%A5-db61a2?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/Dennis-Otto)
 
-[English version](https://github.com/Dennis-Otto/issue-assistant/blob/main/README.md)
+**[Schnellstart](#schnellstart)** · [Live ansehen](https://github.com/Dennis-Otto/homedarts-for-autodarts/issues/521#issuecomment-6547309975) · [Dokumentation](https://dennis-otto.github.io/issue-assistant/de/) · [English version](https://github.com/Dennis-Otto/issue-assistant/blob/main/README.md)
 
 - **Prompt-Injection kann nicht schreiben.** Die KI läuft mit Werkzeugen, die nur lesen, hinter einer Firewall und mit einem Token, das nur liest, oder ganz ohne. Ihre Antwort erreicht GitHub nur über einen Job ohne KI, der sie gegen ein Schema, deine Labels und deine Issues prüft.
 - **Antworten, die sich zu lesen lohnen.** Die wahrscheinliche Ursache mit Links in den Code, was die meldende Person versuchen kann, die noch fehlenden Angaben, Duplikate und Labels, in ihrer Sprache.
