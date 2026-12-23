@@ -560,6 +560,28 @@ def test_a_dry_run_goes_on_with_a_closed_issue(
     assert bool(out) is (dry_run == "true")
 
 
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"action": "synchronize", "number": 7, "pull_request": {"number": 7}},
+        {"schedule": "0 5 * * *"},
+        # A run by hand of a workflow of one's own, whose inputs name no issue.
+        {"inputs": {"since": "2026-10-01"}},
+        {"inputs": None},
+        event("opened", make_issue(13)),
+        discussion_event(make_discussion(13)),
+    ],
+)
+def test_a_workflow_of_another_event_reads_the_issue_that_it_names(
+    monkeypatch, tmp_path, root, config, payload
+):
+    """Such as the Action test, which reads a closed issue in a pull request: the
+    event started no task of the issue, so nothing of it can have gone by."""
+    github = FakeGitHub(config, make_issue(state="closed", locked=True))
+    github.comment_store[12] = [by_maintainer(1, "Fixed on main.", minutes(5))]
+    assert context(monkeypatch, tmp_path, root, github, "triage", payload)
+
+
 def test_a_prompt_that_someone_tries_on_their_computer_reads_every_issue(
     monkeypatch, tmp_path, root, config
 ):

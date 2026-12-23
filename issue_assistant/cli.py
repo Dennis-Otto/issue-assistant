@@ -200,16 +200,19 @@ def opened_of(number: int) -> datetime | None:
 
 def turn_of(number: int, mode: str) -> Turn | None:
     """The task as the event of this run started it, by which `context` sees whether
-    the conversation moved on meanwhile (nothing_left); None outside of GitHub
-    Actions, where someone tries a prompt, and in a dry run by hand of a workflow that
-    tells the other commands alone."""
+    the conversation moved on meanwhile (nothing_left). None where no event of the
+    issue or the discussion did, so that `context` always reads it: where someone
+    tries a prompt on their computer, in a dry run by hand, and in a workflow of
+    another event, such as a pull request or a schedule, that names a number itself."""
     event = run_event()
-    if not event or ticked((event.get("inputs") or {}).get("dry_run")):
+    inputs = event.get("inputs") or {}
+    if ticked(inputs.get("dry_run")):
         return None
-    payload = event_payload(number)
-    if not payload:
-        # By hand, or a discussion, whose event starts its one task.
-        return Turn(mode, asked="discussion" not in event)
+    if not (payload := event_payload(number)):
+        if (event.get("discussion") or {}).get("number") == number:
+            return Turn(mode)
+        by_hand = "issue" in inputs or "discussion" in inputs
+        return Turn(mode, asked=True) if by_hand else None
     comment = payload.get("comment")
     if not comment:
         opened = opened_of(number)
