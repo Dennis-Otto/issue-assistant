@@ -573,6 +573,8 @@ jobs:
           command: context
           issue: ${{ needs.event.outputs.issue }}
           mode: ${{ needs.event.outputs.mode }}
+          # A dry run also reads a closed issue, to show what it would post.
+          dry-run: ${{ inputs.dry_run }}
           reading: ${{ inputs.reading }}
 
       # The engines. Each one gets the rules before its task and the JSON schema,

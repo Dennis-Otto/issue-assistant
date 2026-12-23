@@ -41,6 +41,7 @@ from .issues import (
 )
 from .reading import CLEANED_READER, TextReader
 from .settings import Config, answers_category, label_names, limit
+from .turns import Turn, nothing_left
 from .values import command, created, login
 
 # The limits of the AI runs that people who don't maintain the repository start,
@@ -92,9 +93,17 @@ def limited(
     trigger: dict[str, Any],
     at: datetime,
     config: Config,
+    *,
+    first: bool = False,
+    asked: bool = False,
+    was_closed: bool = False,
 ) -> Plan:
     """The plan of a run of the AI that an event asks for, or none while the issue is
-    locked or muted or the run would pass a limit of the day; see within_limits.
+    locked or muted, the conversation has moved on (nothing_left) or the run would
+    pass a limit of the day; see within_limits. `first` is the analysis of a new
+    issue, `asked` one that its reporter asked for with a command, and `was_closed`
+    says that the event found the issue closed, so that a follow-up comes after the
+    reopening of this very run, which GitHub may not show yet.
 
     The issue is read anew: the event can have waited its turn behind the run that
     muted or locked it, and its own copy is older. On a locked issue the apply job
@@ -114,6 +123,21 @@ def limited(
             f"The assistant is muted on #{plan.issue} ({MUTED}): no AI run; "
             "/assistant unmute ends it.",
         )
+    if was_closed and plan.mode == "follow-up":
+        current["state"] = "open"
+    turn = Turn(
+        plan.mode,
+        trigger["id"] if plan.mode in {"maintainer-reply", "release-reply"} else None,
+        at,
+        first,
+        asked,
+    )
+    comments = github.comments(plan.issue) if current["comments"] or not first else []
+    if turn.comment_id not in {None, *(item["id"] for item in comments)}:
+        # GitHub's list may lag behind the event; `context` sees whether it is gone.
+        comments.append(trigger)
+    if reason := nothing_left(github, current, comments, turn, config):
+        return stopped(plan, f"{reason[0].upper()}{reason[1:]}: no AI run.")
     return within_limits(github, plan, trigger, at, config)
 
 
@@ -243,7 +267,7 @@ def again(
         if own_mute:
             plan = within_limits(github, plan, comment, at, config, requested=True)
         else:
-            plan = limited(github, plan, comment, at, config)
+            plan = limited(github, plan, comment, at, config, asked=True)
         if plan.mode == "none":
             return plan.notes[-1]
         if not records:

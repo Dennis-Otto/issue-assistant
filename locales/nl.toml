@@ -86,6 +86,9 @@ security = """\
   > [!CAUTION]\n> Dit beschrijft mogelijk een beveiligingslek. Meld het \
   vertrouwelijk, zoals beschreven in het [beveiligingsbeleid]({policy}), en verwijder \
   hier de details."""
+thread = """\
+  Dit gesprek is lang: ik heb {read} van de {count} reacties gelezen, de eerste en \
+  de nieuwste."""
 footer = """\
   <sub>🤖 Automatische eerste analyse door {engine}, op basis van de code, de \
   documentatie en eerdere issues. Ze kan fouten bevatten; de maintainers \

@@ -399,6 +399,8 @@ jobs:
           command: context
           issue: ${{ needs.event.outputs.issue }}
           mode: ${{ needs.event.outputs.mode }}
+          # A dry run also reads a closed discussion, to show what it would post.
+          dry-run: ${{ inputs.dry_run }}
           # The discussion assistant reads its texts cleaned in this step, whatever
           # [context] reading of config.toml says, so its runs show no notice of it.
           reading: cleaned

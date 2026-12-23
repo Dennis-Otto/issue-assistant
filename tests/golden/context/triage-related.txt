@@ -50,7 +50,7 @@ A kind of "spam" marks advertising or nonsense as invalid.
 The context files:
 
 - `.issue-assistant/issue.md`: the issue with its comments. Read it completely first.
-- `.issue-assistant/issues.jsonl`: the other issues of the repository, one JSON object per line with number, title, state, state_reason, labels, dates, the number of comments, `closed_by` (the pull request that fixed it, if one did) and an excerpt: every open issue, the 1000 closed ones that changed last, and older ones that a search for the words of this issue found. Search it with Grep. `.issue-assistant/issues/<number>.md` holds the whole text of each of them.
+- `.issue-assistant/issues.jsonl`: the other issues of the repository, one JSON object per line with number, title, state, state_reason, labels, dates, the number of comments, `closed_by` (the pull request that fixed it, if one did) and an excerpt: the 1000 open ones and the 1000 closed ones that changed last, and older ones that a search for the words of this issue found. Search it with Grep. `.issue-assistant/issues/<number>.md` holds the whole text of each of them.
 - `.issue-assistant/discussions.jsonl`: the 1000 GitHub Discussions that changed last, in the same form.
 - `.issue-assistant/related-issues.jsonl`: the issues of the related repository `owner/server`, which shares users and topics with this one, that a search for the words of this issue found there, in the form of `issues.jsonl` with the `repository` of each. `.issue-assistant/related/<owner>/<name>/<number>.md` holds the whole text of each of them.
 - `.issue-assistant/labels.md`: the labels you choose from.

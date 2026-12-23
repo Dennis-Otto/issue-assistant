@@ -46,7 +46,7 @@ from .issues import (
     objecting,
 )
 from .reading import CLEANED_READER, LeftOut, TextReader
-from .renderings import ARRIVED_TOO_LARGE, ESTIMATED_TOO_LARGE, Text
+from .renderings import ARRIVED_TOO_LARGE, ESTIMATED_TOO_LARGE, REQUEST_TEXTS, Text
 from .settings import DEFAULT_LIFECYCLE, Lifecycle, label_names, requests_a_feature
 from .values import command, created, day_of, days_between, login, moment, over
 
@@ -154,7 +154,9 @@ def sweep(
 
     Every step and every issue runs on its own: one that GitHub fails becomes a
     warning, the others go on, and SweepIncomplete names it at the end. Each step
-    can run twice, so the next sweep completes what one stopped. `reader` reads the
+    can run twice, so the next sweep completes what one stopped. When the hourly
+    limit of requests is used up, as in a repository where hundreds of issues wait,
+    the sweep ends there and is no failure: the next one goes on. `reader` reads the
     texts of what the sweep decides by itself, the denial of a fix and the language
     of its comments: on `rendered`, GitHub's renderings, within the limits of the
     command.
@@ -166,37 +168,58 @@ def sweep(
         try:
             return step()
         except GitHubError as error:
+            if error.exhausted():
+                raise
             failure = f"{name}: {error}"
             command("warning", failure)
             failed.append(failure)
             # What the step wrote before GitHub stopped it, and the write that failed.
             return github.writes[start:]
 
-    done = []
+    steps: list[tuple[str, Callable[[], list[str]]]] = []
     if releases:
-        done += isolate(
-            "Marking the fixed issues",
-            partial(mark_fixed, github, now, isolate, lifecycle, reader),
-        )
-        done += isolate(
-            "Closing the released issues",
-            partial(close_released, github, isolate, lifecycle, reader),
-        )
+        steps += [
+            (
+                "Marking the fixed issues",
+                partial(mark_fixed, github, now, isolate, lifecycle, reader),
+            ),
+            (
+                "Closing the released issues",
+                partial(close_released, github, isolate, lifecycle, reader),
+            ),
+        ]
     for label, step in (
         (NEEDS_INFO, sweep_waiting),
         (POSSIBLE_DUPLICATE, sweep_duplicate),
     ):
-        done += isolate(
-            f"The issues labeled {label}",
-            partial(
-                sweep_labeled, github, label, step, now, lifecycle, isolate, reader
-            ),
+        steps.append(
+            (
+                f"The issues labeled {label}",
+                partial(
+                    sweep_labeled, github, label, step, now, lifecycle, isolate, reader
+                ),
+            )
         )
     if lifecycle.lock_closed_after_days:
-        done += isolate(
-            "Locking the issues closed long ago",
-            partial(lock_closed, github, now, lifecycle, isolate, reader),
+        steps.append(
+            (
+                "Locking the issues closed long ago",
+                partial(lock_closed, github, now, lifecycle, isolate, reader),
+            )
         )
+    done = []
+    for name, run in steps:
+        start = len(github.writes)
+        try:
+            done += isolate(name, run)
+        except GitHubError as error:
+            note = (
+                f"{name}: the hourly limit of requests to GitHub is used up; the next "
+                "sweep goes on where this one stopped."
+            )
+            command("notice", f"{note} {error}")
+            done += [*github.writes[start:], note]
+            break
     if failed:
         raise SweepIncomplete(done, failed)
     return done
@@ -290,18 +313,26 @@ def sweep_labeled(
     reader: TextReader = CLEANED_READER,
 ) -> list[str]:
     """Decide for each open, unlocked issue with the label, read the language of
-    the comments, then write."""
-    entries: list[Entry] = []
-    for issue in github.open_issues(label):
-        if issue.get("locked"):
-            continue
-        name = f"#{issue['number']}"
-        decision = decided(
-            isolate, name, partial(step, github, issue, now, lifecycle, reader)
-        )
-        if decision is not None:
-            entries.append((name, decision))
-    return written(github, reader, isolate, entries)
+    the comments, then write: for REQUEST_TEXTS issues after the other, those that
+    changed the longest ago first, which are the first to be due, and the exempt ones
+    last. So a sweep that runs out of requests has done the most urgent ones, and the
+    next, on which these have changed, goes on with the others."""
+    issues = sorted(
+        (issue for issue in github.open_issues(label) if not issue.get("locked")),
+        key=lambda issue: (bool(exemption(issue, lifecycle)), issue["updated_at"]),
+    )
+    done = []
+    for start in range(0, len(issues), REQUEST_TEXTS):
+        entries: list[Entry] = []
+        for issue in issues[start : start + REQUEST_TEXTS]:
+            name = f"#{issue['number']}"
+            decision = decided(
+                isolate, name, partial(step, github, issue, now, lifecycle, reader)
+            )
+            if decision is not None:
+                entries.append((name, decision))
+        done += written(github, reader, isolate, entries)
+    return done
 
 
 def label_events(

@@ -35,6 +35,7 @@ from support import (
     make_answer,
     make_comment,
     make_issue,
+    rate_limited,
     run_main,
 )
 
@@ -445,6 +446,10 @@ REFUSED = {
     f"{CONFIG_FILE}, or leave it empty for the engine's default.",
     "service": "The vendor's service failed or had too many requests of everyone: run "
     "the failed job again later.",
+    "declined": "The model claude-opus-5-5 declined the task, as it does with some "
+    "subjects, whatever their purpose: nothing is posted, and the issue is yours to "
+    "answer. A second try mostly ends the same; another model under [engine] in "
+    f"{CONFIG_FILE} may not.",
 }
 
 
@@ -479,6 +484,9 @@ def refused_answer(error):
         ([], {"api_error_status": 404}, "model"),
         ([], {"api_error_status": 500}, "service"),
         ([], {"api_error_status": 529}, "service"),
+        # The model itself declined; the word of its last answer says nothing then.
+        ([refused_answer("invalid_request")], {"stop_reason": "refusal"}, "declined"),
+        ([], {"stop_reason": "refusal", "is_error": False}, None),
         # Any other failure keeps its line alone: an unknown word or status, a
         # refusal before a later answer, or text in place of either.
         ([], {}, None),
@@ -516,7 +524,40 @@ def test_a_run_that_the_vendor_refused_says_why_in_fixed_words(
         assert warning.startswith("The engine stopped after the 40 turns")
     else:
         assert warnings == ([REFUSED[reason]] if reason else [])
+        assert (" declined the task after " in summary) is (reason == "declined")
     assert "Ignore" not in summary + log
+
+
+def test_a_run_that_found_no_answer_in_its_form_says_so(
+    monkeypatch, tmp_path, sample_root, capsys
+):
+    result = dict(RESULT, is_error=True, subtype="error_max_structured_output_retries")
+    _, _, summary = run_usage(monkeypatch, tmp_path, sample_root, execution(result))
+    assert "claude-opus-5-5 found no answer in the form of its task after" in summary
+    assert "::warning::The engine found no answer in the form of" in (
+        capsys.readouterr().out
+    )
+
+
+@pytest.mark.parametrize("words", ["I can't help with that.", "", "Sorry (12)."])
+def test_an_engine_that_answers_in_words_posts_nothing_and_none_of_them(
+    monkeypatch, tmp_path, root, config, capsys, words
+):
+    github = FakeGitHub(config, make_issue())
+    code, _, summary = run_main(
+        monkeypatch,
+        tmp_path,
+        root,
+        github,
+        *("apply", "--issue", "12", "--mode", "triage"),
+        RESULT=words,
+    )
+    said = capsys.readouterr().out
+    assert code == 1 and not github.writes_made()
+    assert (
+        "::error::The engine's answer is no JSON but words of its own, as when" in said
+    )
+    assert not words or words not in said + summary
 
 
 @pytest.mark.parametrize(
@@ -1142,7 +1183,7 @@ def test_a_rate_limit_stops_the_context_instead_of_leaving_things_out(
     monkeypatch, tmp_path, root, config, capsys
 ):
     github = FakeGitHub(config, make_issue())
-    github.fail("^GET releases/latest")
+    github.fail("^GET releases/latest", rate_limited())
     code, outputs, _ = run_main(
         monkeypatch,
         tmp_path,
@@ -1166,13 +1207,13 @@ def test_a_sweep_that_github_failed_in_part_reports_both_and_fails(
     code, _, summary = run_main(monkeypatch, tmp_path, sample_root, github, "sweep")
     out = capsys.readouterr().out
     assert code == 1
-    assert "::warning::#13: gh api: API rate limit exceeded" in out
+    assert "::warning::#13: gh api: HTTP 502" in out
     assert (
         "::error::1 step(s) of the sweep failed on GitHub; the next sweep tries again."
         in out
     )
     assert "- #12: reminded the reporter after" in summary
-    assert "- Failed: #13: gh api: API rate limit exceeded" in summary
+    assert "- Failed: #13: gh api: HTTP 502" in summary
     # The feedback is counted all the same.
     assert "- Feedback of the last 30 days: analyses " in summary
 
@@ -1214,7 +1255,7 @@ def test_a_failed_count_of_the_feedback_leaves_the_sweep_green(
     code, _, summary = run_main(monkeypatch, tmp_path, sample_root, github, "sweep")
     assert code == 0
     assert (
-        "::warning::Reading the comments and issues of 30 days: gh api: API rate limit"
+        "::warning::Reading the comments and issues of 30 days: gh api: HTTP 502"
         in capsys.readouterr().out
     )
     assert "- #12: reminded the reporter after" in summary

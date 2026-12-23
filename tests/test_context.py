@@ -243,7 +243,7 @@ def test_each_other_issue_has_an_excerpt_and_its_whole_text(config):
     whole = (folder / "issues" / "7.md").read_text("utf-8")
     assert whole == f"# Issue #7: Issue 7\n\n```\n{text.strip()}\n```\n"
     prompt = (folder / "prompt.md").read_text("utf-8")
-    assert "every open issue, the 1000 closed ones that changed last" in prompt
+    assert "the 1000 open ones and the 1000 closed ones that changed last" in prompt
     assert "`.issue-assistant/issues/<number>.md` holds the whole text" in prompt
     assert "the 1000 GitHub Discussions that changed last" in prompt
 
@@ -256,7 +256,7 @@ def test_the_prompt_names_how_much_of_the_repository_the_settings_let_in(config)
     )
     github = FakeGitHub(config, make_issue())
     task = assistant.write_context(github, 12, "triage", config)["task"]
-    assert "every open issue, the 7 closed ones that changed last" in task
+    assert "the 1000 open ones and the 7 closed ones that changed last" in task
     assert "the 5 GitHub Discussions that changed last" in task
     assert "your analyses of the 3 issues analyzed last" in task
 
@@ -599,3 +599,23 @@ def test_the_engine_reads_at_most_20_000_characters_of_each_text():
         assistant.rendered_text(" <!-- only a comment --> ", assistant.Visible())
         == "(empty)"
     )
+
+
+def test_the_ai_reads_at_most_a_thousand_open_issues(config, monkeypatch, root, capsys):
+    """Those that changed last; the search for the words of the issue finds the others.
+    Every open issue of a large repository took minutes before the AI began."""
+    monkeypatch.setattr(assistant.github, "MOST_OPEN", 150)
+    monkeypatch.setattr(assistant.context, "MOST_OPEN", 150)
+    issues = [make_issue(number, days_ago=300 - number) for number in range(1, 261)]
+    github = FakeGitHub(config, *issues)
+    github.store[260]["title"] = "The card stays empty"
+    monkeypatch.setattr(github, "search_issues", lambda terms: [make_issue(3)])
+    assistant.write_context(github, 260, "triage", config)
+    others = read_lines(root / ".issue-assistant" / "issues.jsonl")
+    numbers = [item["number"] for item in others]
+    assert numbers == [*range(259, 110, -1), 3]
+    assert "::notice::The AI reads the 150 open issues that changed last" in (
+        capsys.readouterr().out
+    )
+    assistant.write_context(FakeGitHub(config, *issues[:20]), 20, "triage", config)
+    assert "open issues that changed last" not in capsys.readouterr().out

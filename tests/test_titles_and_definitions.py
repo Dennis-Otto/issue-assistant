@@ -498,18 +498,17 @@ def test_a_footnote_that_only_another_footnote_refers_to_goes():
     assert assistant.shown_text(text) == (shown, 1)
 
 
-def test_only_a_follow_up_starts_at_the_comment_of_its_event(config):
+def test_only_a_follow_up_starts_at_the_comment_of_its_event():
     comments = [
         make_comment(1, "reporter", "a", 2),
         make_comment(2, "reporter", "b", 1),
     ]
 
     def started(mode):
-        task = assistant.context.IssueTask(make_issue(), comments, mode, config, 2)
-        return assistant.context.task_comment(task)
+        return assistant.task_comments(make_issue(), comments, mode, 2)
 
-    assert started("follow-up") == comments[1]
-    assert started("triage") is None
+    assert started("follow-up") == comments[1:]
+    assert started("triage") == []
 
 
 @pytest.mark.parametrize(

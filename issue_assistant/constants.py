@@ -132,3 +132,8 @@ REFUSED = "confused"
 # The largest number that GitHub's GraphQL API takes, an Int of 32 bits; no issue
 # has a larger one.
 MAX_NUMBER = 2**31 - 1
+
+# The open issues that an analysis reads, those that changed last; the search for the
+# words of the issue finds the others that fit. GitHub takes about 5 s to give a
+# hundred with their renderings (2026-12-23), so 5,000 of them took four minutes.
+MOST_OPEN = 1000

@@ -201,6 +201,7 @@ def test_maintainers_are_never_limited(config):
         *new_issues(25, first=20),
     )
     question = make_comment(5, "maintainer", "Can you send the log?", 0, "OWNER")
+    github.comment_store[12] = [question]
     plan = assistant.handle_event(
         github,
         "issue_comment",

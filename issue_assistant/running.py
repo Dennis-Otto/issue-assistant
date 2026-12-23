@@ -439,6 +439,7 @@ OUTCOMES = {
     "success": "answered",
     "error_max_turns": "stopped at max_turns",
     "error_max_budget_usd": "stopped at max_budget_usd",
+    "error_max_structured_output_retries": "found no answer in the form of its task",
 }
 
 
@@ -459,7 +460,15 @@ REFUSALS = {
 }
 # The same by the status of that answer, for a run whose messages have no such word.
 REFUSED_STATUS = {401: "secret", 402: "credit", 404: "model", 429: "limit"}
+# Why a run ended by itself: its result has this reason when the model or
+# a filter of its vendor declines the task, mostly for what the texts are about.
+DECLINED = "refusal"
 REFUSAL_WARNINGS = {
+    "declined": (
+        "The model {model} declined the task, as it does with some subjects, whatever "
+        "their purpose: nothing is posted, and the issue is yours to answer. A second "
+        "try mostly ends the same; another model under [engine] in {where} may not."
+    ),
     "secret": (
         "The vendor refused the engine's secret, which is wrong, revoked or expired: "
         "create it again, and set it in the environment issue-assistant."
@@ -517,6 +526,8 @@ def refusal_of(messages: list[dict[str, Any]], result: dict[str, Any]) -> str | 
     messages count, never their texts."""
     if result.get("is_error") is not True:
         return None
+    if result.get("stop_reason") == DECLINED:
+        return "declined"
     answers = [message for message in messages if message.get("type") == "assistant"]
     refusal = REFUSALS.get(str(answers[-1].get("error"))) if answers else None
     if refusal:
@@ -546,6 +557,8 @@ def usage_line(result: dict[str, Any], run: Run) -> str:
     # A run that stopped at a limit is an error too; a success with one is none.
     failed = subtype == "success" and result.get("is_error") is True
     outcome = "failed" if failed else OUTCOMES.get(subtype, "failed")
+    if failed and result.get("stop_reason") == DECLINED:
+        outcome = "declined the task"
     spent = []
     turns = number_of(result.get("num_turns"))
     if turns is not None:
@@ -597,6 +610,11 @@ def report_usage(path: str, run: Run, mode: str | None) -> list[str]:
             f"The engine stopped at max_budget_usd = {run.budget} dollars, before it "
             f"answered; raise it under [engine] in {where}, or choose a cheaper "
             "model or effort there."
+        ),
+        "error_max_structured_output_retries": (
+            f"The engine found no answer in the form of {task} after several tries, so "
+            "nothing is posted: run the failed job again, or choose another model "
+            f"under [engine] in {where}."
         ),
     }.get(str(result.get("subtype")))
     refusal = refusal_of(messages, result)

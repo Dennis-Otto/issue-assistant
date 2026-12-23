@@ -507,9 +507,7 @@ def test_the_summary_of_a_sweep_by_hand_has_the_digest_and_the_quality(
         GITHUB_EVENT_NAME="workflow_dispatch",
     )
     assert code == 0
-    assert "::warning::Maintainer digest: gh api: API rate limit" in (
-        capsys.readouterr().out
-    )
+    assert "::warning::Maintainer digest: gh api: HTTP 502" in (capsys.readouterr().out)
     assert "#### Maintainer digest\n\nNot made: GitHub failed.\n\n" in summary
     assert "#### Assistant quality (last 30 days)\n\n| Number | Value |" in summary
     assert not re.search(r"Private|live card", summary, re.IGNORECASE)
@@ -896,9 +894,7 @@ def test_github_failing_the_candidates_is_a_warning_of_the_digest(config, capsys
     github.fail(r"^GET issues/60/events")
     lines, sections = assistant.report(github, offered, NOW, "schedule")
     assert "#### Maintainer digest\n\nNot made: GitHub failed." in sections
-    assert "::warning::Maintainer digest: gh api: API rate limit" in (
-        capsys.readouterr().out
-    )
+    assert "::warning::Maintainer digest: gh api: HTTP 502" in (capsys.readouterr().out)
     assert lines[0].startswith("Feedback of the last 30 days")
 
 
@@ -1109,9 +1105,7 @@ def test_github_failing_the_digest_leaves_the_digest_issue_as_it_was(config, cap
     lines, _ = assistant.report(github, config, NOW, "schedule")
     assert lines[1:] == ["Digest issue not updated: GitHub failed."]
     assert writes_of(github) == []
-    assert "::warning::Maintainer digest: gh api: API rate limit" in (
-        capsys.readouterr().out
-    )
+    assert "::warning::Maintainer digest: gh api: HTTP 502" in (capsys.readouterr().out)
 
 
 def test_github_failing_the_digest_issue_is_no_failed_sweep(config, capsys):
@@ -1121,7 +1115,7 @@ def test_github_failing_the_digest_issue_is_no_failed_sweep(config, capsys):
     lines, sections = assistant.report(github, config, NOW, "schedule")
     assert lines[1:] == ["Digest issue not updated: GitHub failed."]
     assert "#### Maintainer digest" in sections
-    assert "::warning::The issue of the digest: gh api: API rate limit" in (
+    assert "::warning::The issue of the digest: gh api: HTTP 502" in (
         capsys.readouterr().out
     )
     # The next morning tries again.
