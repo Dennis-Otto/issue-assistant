@@ -28,7 +28,10 @@ The code is the package `issue_assistant/`, of the standard library alone ([deci
 | `issue_assistant/fixture.py` | An issue or a discussion from a file, for the canary, the Workflow test and for trying a prompt |
 | `issue_assistant/rest_shapes.py` | GraphQL's answers in the form of the REST API: issues, authors, comments and discussions |
 | `issue_assistant/renderings.py` | GitHub's renderings of texts, read by their numbers in a second step (#521): `rendering_estimate`, which weighs what a text may render to, and `read_renderings`, which packs the requests within their budget, those of the texts of the task first and apart, splits a request that fails in halves and stops at the limits of a command, for the reading `rendered` |
-| `issue_assistant/github.py` | The class `GitHub`: every request, through `gh` |
+| `issue_assistant/client.py` | The class `Client`: one call of `gh` for each request, with its waits, its dry run, its fixture and what it remembers |
+| `issue_assistant/issue_reads.py` | The class `IssueReads`: what the assistant reads of the issues, and of the people, the labels, the pull requests and the releases around them |
+| `issue_assistant/discussion_reads.py` | The class `DiscussionReads`: what it reads of the discussions |
+| `issue_assistant/github.py` | The class `GitHub`, which has these reads: every write, through `gh` |
 | `issue_assistant/markup.py` | The HTML of an issue as GitHub reads it: the blocks and paragraphs that hold a tag, a comment, an instruction, a declaration or a section of CDATA, and how far each reaches |
 | `issue_assistant/comment_ends.py` | Where an HTML comment ends for GitHub: at its `-->`, or not before the end of the text where a block of another kind may end before it, where GitHub's HTML parser ends it before CommonMark does and a tag may follow, or where CommonMark may read its `<!--` as text and a part that the page hides may start before the `-->` |
 | `issue_assistant/spans.py` | The parts of a text outside the spans that the reading of the tags takes out: `dated`, `between`, `subtract` and `without` |

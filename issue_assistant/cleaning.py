@@ -379,7 +379,9 @@ DEFINITION_NOTE = "(link definition removed)"
 LIST_MARK = re.compile(r"(?:[-+*]|\d{1,9}[.)])(?:[ \t]|$)")
 # A row that may open a fence, after the marks of quotes and list items and at any
 # indentation.
-FENCE_ROW = re.compile(rf"(?:[ \t]*{CONTAINER_MARK})*+[ \t]*+(?:`{{3,}}(?!.*`)|~{{3}})")
+FENCE_START = re.compile(
+    rf"(?:[ \t]*{CONTAINER_MARK})*+[ \t]*+(?:`{{3,}}(?!.*`)|~{{3}})"
+)
 # A row after which the next one starts a block of its own, where a definition can
 # begin: a heading, a fence, a rule or the line under a heading. More rows count
 # than in CommonMark, which only removes more.
@@ -661,7 +663,7 @@ def definition_spans(
         (
             index
             for index, row in enumerate(rows)
-            if not fence[index] and FENCE_ROW.match(row)
+            if not fence[index] and FENCE_START.match(row)
         ),
         len(rows),
     )

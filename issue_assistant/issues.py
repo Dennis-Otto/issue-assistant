@@ -40,10 +40,10 @@ FORM_HEADING = re.compile(r"^###[ \t]+(.*)$", re.MULTILINE)
 # The mark of a list item, which GitHub shows as a box when `[x]` follows it: a
 # hyphen, an asterisk, a plus or a number with a dot or a parenthesis, and a blank
 # or the end of the row, as an item may start with its mark alone on its row.
-LIST_MARK = re.compile(r"(?:[-*+]|[0-9]{1,9}[.)])(?:[ \t\r]|$)")
+BOX_MARK = re.compile(r"(?:[-*+]|[0-9]{1,9}[.)])(?:[ \t\r]|$)")
 # The start of a heading of a row, after its quotes and blanks, which ends a list
 # item that the row is indented less than.
-ATX_HEADING = re.compile(r"#{1,6}(?:[ \t\r]|$)")
+HEADING_MARK = re.compile(r"#{1,6}(?:[ \t\r]|$)")
 # A piece of the words of a box or the name of its field, as box_ticked compares
 # them: letters and digits one after the other, with an underscore only inside a
 # word, as the page shows `ISSUE_ASSISTANT_AI_RUNNER` and `_x_`. The words count
@@ -278,7 +278,7 @@ def after_marks(row: str, marked: bool = False) -> tuple[int, bool]:
     """Where the marks of quotes and lists and the blanks at the start of the row
     end, and whether a mark of a list is among them, or `marked`."""
     at = after_quotes(row, 0)
-    while mark := LIST_MARK.match(row, at):
+    while mark := BOX_MARK.match(row, at):
         at = after_quotes(row, mark.end())
         marked = True
     return at, marked
@@ -471,7 +471,7 @@ def option_boxes(
             gap = True
             continue
         elif after_quotes(bare, 0) < item[2] and (
-            gap or ATX_HEADING.match(row, after_quotes(row, 0))
+            gap or HEADING_MARK.match(row, after_quotes(row, 0))
         ):
             # A row indented less than the box after a blank row, or a heading
             # indented less, ends the item: the page shows it outside the item.

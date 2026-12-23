@@ -1656,7 +1656,7 @@ def test_the_backslashes_of_the_text_change_no_word_of_the_search(case):
     """The words that search_terms takes from the text as it is shown (Visible,
     then the words of context) are the same with and without the backslashes that
     `literal` writes, in the same order."""
-    from issue_assistant.context import WORD as SEARCH_WORD
+    from issue_assistant.context import SEARCHED_WORD as SEARCH_WORD
     from issue_assistant.converter import unescaped
     from issue_assistant.issues import Visible
 

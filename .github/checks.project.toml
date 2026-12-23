@@ -192,7 +192,8 @@ why = """Every repository that uses the action runs these commands every morning
 behind the same block and with the same requests. A request that fails here fails
 there after the next release, and its issues are no longer reminded, closed or
 labeled."""
-fix = """For a refused request, fix it in `issue_assistant/github.py`, with its case in
+fix = """For a refused request, fix it where the package sends it, such as `issue_assistant/github.py` or
+`issue_assistant/issue_reads.py`, with its case in
 `tests/test_graphql_contract.py` or `tests/test_gh.py`. For a blocked host, find
 what calls it and make the action reach GitHub alone, as it turns off the telemetry of
 the GitHub CLI; a new host for good is a change of the security design in
@@ -346,7 +347,7 @@ as the block."""
 
 [check."GraphQL and REST against GitHub's current schemas"]
 title = "The requests against GitHub's schema and description of today"
-problem = """A GraphQL document or a REST request of `issue_assistant/github.py` uses something
+problem = """A GraphQL document or a REST request of the package uses something
 that GitHub's schema or OpenAPI description of today deprecates or no longer has, such
 as a field, a value of an enum, an operation or a query parameter, as the log of
 `tests/test_graphql_contract.py` or `tests/test_rest_contract.py` names it, or the

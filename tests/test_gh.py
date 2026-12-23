@@ -40,9 +40,9 @@ def gh_answers(monkeypatch, folder, *results):
             for item in results
         ),
     )
-    # The waits of github.py alone: on Linux and macOS, subprocess.run with a time limit
+    # The waits of client.py alone: on Linux and macOS, subprocess.run with a time limit
     # sleeps as well, for milliseconds, while the program ends.
-    monkeypatch.setattr(assistant.github, "time", SimpleNamespace(sleep=waits.append))
+    monkeypatch.setattr(assistant.client, "time", SimpleNamespace(sleep=waits.append))
     return calls, waits
 
 

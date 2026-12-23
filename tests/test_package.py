@@ -108,6 +108,32 @@ def test_no_function_grows_past_what_a_review_can_follow(name):
             assert lines <= LONGEST_FUNCTION, f"{name}.{node.name} has {lines} lines."
 
 
+def defined_in(name: str) -> set[str]:
+    """The names that a module gives a value, a function or a class of its own."""
+    found = set()
+    for node in tree_of(name).body:
+        if isinstance(node, ast.FunctionDef | ast.ClassDef):
+            found.add(node.name)
+        elif isinstance(node, ast.Assign | ast.AnnAssign):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            for target in targets:
+                found |= {
+                    part.id for part in ast.walk(target) if isinstance(part, ast.Name)
+                }
+    return found
+
+
+def test_no_two_modules_define_the_same_name():
+    """The package hands on the names of every module, the last one of two: the tests
+    and the fuzzers would check another pattern than they name, and a reader finds two
+    meanings of one word. Share it, or name what is different."""
+    defined: dict[str, str] = {}
+    for name in modules():
+        for own in defined_in(name):
+            assert own not in defined, f"{own} is in {defined[own]}.py and {name}.py."
+            defined[own] = name
+
+
 def test_no_name_of_the_package_hides_a_module():
     # The tests replace a name in its module, as assistant.cli.GitHub: a function of
     # the name of a module would take its place in the package.

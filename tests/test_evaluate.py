@@ -180,7 +180,7 @@ def test_closed_issues_come_a_page_at_a_time_up_to_their_limit(monkeypatch, conf
     next(pages)
     assert github.issue_pages["EVALUATED"] == 1
     assert len(list(pages)) == 249 and github.issue_pages["EVALUATED"] == 3
-    monkeypatch.setattr(assistant.github, "EVALUATION_PAGES", 2)
+    monkeypatch.setattr(assistant.issue_reads, "EVALUATION_PAGES", 2)
     assert len(list(github.closed_issues())) == 200
 
 
@@ -3331,7 +3331,7 @@ def test_the_seconds_of_the_renderings_are_kept_to_the_millisecond(
     seconds of the clock of the test, which moves on only while a request is sent,
     however often the reading looks at it. The run asks twice, D once, for a result
     of its search that the memo doesn't hold."""
-    real = assistant.github.read_renderings
+    real = assistant.client.read_renderings
     now = [0.0]
 
     def reading(texts, limits, send, wait):
@@ -3341,7 +3341,7 @@ def test_the_seconds_of_the_renderings_are_kept_to_the_millisecond(
 
         return real(texts, limits, sending, lambda: now[0], wait)
 
-    monkeypatch.setattr(assistant.github, "read_renderings", reading)
+    monkeypatch.setattr(assistant.client, "read_renderings", reading)
     searched(github)
     found_issue = closed(3, 60) | {"body": "Three"}
     github.search = lambda query: [
