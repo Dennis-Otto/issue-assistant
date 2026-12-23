@@ -74,6 +74,9 @@ def test_the_release_tells_a_feature_request_how_to_use_it(config, muted):
         (("enhancement",), None, True),
         (("enhancement", "needs-triage"), {"name": "Task"}, True),
         ((), {"name": "Feature"}, True),
+        # A tester's report, which praises as often as it asks for something.
+        (("feedback",), None, True),
+        (("bug", "feedback"), None, False),
         (("bug", "enhancement"), None, False),
         (("bug",), {"name": "Feature"}, False),
         (("documentation",), None, False),
@@ -1023,6 +1026,96 @@ def test_a_tag_that_doesn_t_fit_a_marker_is_left_out_of_it():
     assert assistant.render_released("reporter", release, [], "en").startswith(
         "<!-- issue-assistant:released -->\n"
     )
+
+
+QUIET = assistant.Lifecycle(comment_on_own_issues=False)
+OWN = {"author": "owner", "association": "OWNER"}
+
+
+def test_an_issue_of_the_maintainers_alone_goes_its_way_without_comments(config):
+    """The maintainer who opened the issue merged its fix and published the release:
+    the label, the milestone and the closing say it, without three mails."""
+    github = merged(config, make_pull(days_ago=1), **OWN)
+    github.comment_store[12] = [
+        make_comment(1, "colleague", "I'll take it.", 1, "MEMBER"),
+        make_comment(2, "renovate[bot]", "Updated.", 1),
+    ]
+    marked = ["#12: fixed by #40; closes with the next release."]
+    assert assistant.sweep(github, NOW, lifecycle=QUIET) == marked
+    assert github.labels_of(12) == {"bug", "fixed-in-next-release"}
+    # The next sweep finds the label, and the release closes the issue.
+    assert assistant.sweep(github, NOW, lifecycle=QUIET) == []
+    github.release_store = [make_release(days_ago=0.5)]
+    github.contained = {(f"{40:040x}", "v1.10.0")}
+    closed = ["#12: closed, released in v1.10.0."]
+    assert assistant.sweep(github, NOW, lifecycle=QUIET) == closed
+    assert github.store[12]["state"] == "closed"
+    assert [found["title"] for found in github.milestone_store] == ["v1.10.0"]
+    assert github.posted(12) == []
+
+
+@pytest.mark.parametrize(
+    ("issue", "comments", "quiet"),
+    [
+        (OWN, [], True),
+        ({"author": "found-it[bot]"}, [], True),
+        # Someone who doesn't maintain the repository opened it, wrote or waits.
+        ({}, [], False),
+        (OWN, [("reporter", "Same here.", "NONE")], False),
+        (OWN | {"reactions": {"+1": 1}}, [], False),
+        # The person who reported it elsewhere, whom GitHub tells of each comment.
+        (OWN | {"body": "Found by @tester-7 in #7."}, [], False),
+        (OWN, [("owner", "cc @tester-7", "OWNER")], False),
+        # No mention: the author, code, an address and a package.
+        (
+            OWN | {"body": "`@fixture` of @owner, a@example.com\n```\n@once\n```\n"},
+            [("owner", "Needs @scope/package 2.", "OWNER")],
+            True,
+        ),
+    ],
+)
+def test_only_an_issue_among_maintainers_is_quiet(config, issue, comments, quiet):
+    github = merged(config, make_pull(days_ago=1), **issue)
+    github.comment_store[12] = [
+        make_comment(number, author, body, 1, association)
+        for number, (author, body, association) in enumerate(comments, 1)
+    ]
+    assistant.sweep(github, NOW, lifecycle=QUIET)
+    assert "fixed-in-next-release" in github.labels_of(12)
+    assert github.posted(12) == [] if quiet else len(github.posted(12)) == 1
+
+
+def test_the_maintainers_own_issue_hears_of_its_fix_by_default(config):
+    github = merged(config, make_pull(days_ago=1), **OWN)
+    assistant.sweep(github, NOW)
+    assert len(github.posted(12)) == 1
+
+
+def test_a_label_that_a_maintainer_removed_from_a_quiet_issue_stays_away(config):
+    """Without a notice that names the pull request, the history of the label tells
+    the sweep that it marked the fix before."""
+    github = merged(config, make_pull(days_ago=1), **OWN)
+    assistant.sweep(github, NOW, lifecycle=QUIET)
+    github.remove_label(12, "fixed-in-next-release")
+    assert assistant.sweep(github, NOW, lifecycle=QUIET) == []
+    assert "fixed-in-next-release" not in github.labels_of(12)
+
+
+def test_a_fix_that_closed_a_quiet_issue_before_its_reopening_isn_t_awaited(config):
+    """No comment of the release says which fix fell short, but the assistant took
+    the label away when it closed the issue. A maintainer's removal says nothing."""
+    history = release_history(5, 0.5)
+    github = released(config, pulls=[make_pull(days_ago=6)], releases=history[:1])
+    github.store[12] |= {"user": {"login": "owner"}, "author_association": "OWNER"}
+    github.contained = {(f"{40:040x}", "v1.9.0")}
+    reopening = {"event": "reopened", "actor": BOT_USER, "created_at": at(4)}
+    taken = label_event("fixed-in-next-release", 5) | {"actor": BOT_USER}
+    github.event_store[12] = [taken, reopening, *github.event_store[12]]
+    assert assistant.close_released(github, lifecycle=QUIET) == []
+    github.event_store[12][0] = label_event("fixed-in-next-release", 5)
+    closed = ["#12: closed, released in v1.9.0."]
+    assert assistant.close_released(github, lifecycle=QUIET) == closed
+    assert github.posted(12) == []
 
 
 def test_repositories_without_releases_skip_the_fixed_issues(config):
