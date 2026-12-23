@@ -65,7 +65,7 @@ TIMERS = {"holds_its_growth", "holds_the_growth_of", "holds_growth", "fast"}
 # The helpers of tests/support.py that time what they are given. A test that gives
 # them sides of its own, which call nothing of the package, times only those, as the
 # tests of growth() itself do, and passes in mutmut's copy.
-GROWTHS = {"growth", "plain_growth", "too_slow"}
+GROWTHS = {"growth", "harmless", "plain_growth", "too_slow"}
 
 Function = ast.FunctionDef | ast.AsyncFunctionDef
 
@@ -612,12 +612,15 @@ TIMING = {
     ),
     "the growth of two sides": (
         "def test_a(record_property):\n"
-        "    holds_growth('x', 'a', lambda: 1, lambda: 2, record_property)\n"
+        "    holds_growth('x', 'a', lambda: 1, lambda: 2, 9, record_property)\n"
     ),
     "three tries": "def test_a():\n    assert fast(2, assistant.sanitize, 'x')\n",
     "growth() of a reading": (
         "def test_a():\n"
         "    growth(lambda: assistant.excerpt('a', 9), lambda: assistant.excerpt('aa', 9))\n"
+    ),
+    "harmless() of a reading": (
+        "def test_a():\n    assert harmless(lambda: assistant.excerpt('a', 9), 1)\n"
     ),
     "growth() of the module support": (
         "def test_a():\n"

@@ -96,7 +96,9 @@ def timing_summary(timings: list[dict[str, str]]) -> str:
             "",
             "For each reading of an issue, how many times as long it took at most on a "
             "whole text as on an eighth of it, and its slowest reading of a whole text, "
-            "in seconds of processor time, as tests/test_assistant.py times them.",
+            "in seconds of processor time, as tests/test_assistant.py times them. A "
+            "reading too quick to be slow on any text has no row (harmless() of "
+            "tests/support.py).",
             "",
             "| Reading | Highest growth | on the text | Slowest whole | on the text |",
             "| --- | ---: | --- | ---: | --- |",
