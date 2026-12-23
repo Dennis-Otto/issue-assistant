@@ -4,6 +4,30 @@ All notable changes of the issue assistant. The complete notes of every version,
 
 ## Unreleased
 
+## [1.22.0](https://github.com/Dennis-Otto/issue-assistant/compare/v1.21.0...v1.22.0) (2026-12-23)
+
+### Features
+
+- **Answers that start with what the reporter can do.** What is worth trying and what is still needed now stand right below the summary, and the analysis with the names of the code comes after them. On a phone, a reporter had to scroll through two screens of code before the first step.
+- **Answers as long as the issue needs.** Every analysis had about 220 words, also for *it works great, thank you*. Now a word of thanks gets a sentence or two without headings, an analysis at most about 150 words, and nothing stands in it twice. The assistant asks for at most three things, and for none once it found the cause, so that a complete report no longer waits for an answer.
+- **The assistant speaks to the reporter,** no longer about them, as in *The reporter powers their darts setup with a socket*.
+- **`check` and `install` speak to a person on a computer.** `check` lists each finding once, `fix:` before `note:`, without the lines `::error::` and `::stop-commands::` that only a runner reads. `install` ends with the next steps as a numbered list, each with its command.
+- **A mistake in `config.toml` is explained:** the error shows the line and what was probably meant, such as quotes around a text, a section that stands twice after a paste from the guide, YAML in place of TOML, the curly quotes of a text program, or an address where the name of a host belongs.
+- **The bare step of the GitHub Marketplace says what is missing.** *Use latest version* offers a step without a command, which failed with a list of sixteen. It now names `command: check` and the guide to the set-up.
+- **Fewer mails about your own issues:** with `comment_on_own_issues = false` under `[releases]`, an issue that only maintainers and bots take part in gets no comment at the merge and at the release. Its label, its milestone and the closing say it, in one mail in place of three. In the repositories of the assistant's author, 98 % of all its comments went to such issues. As soon as somebody else writes, gives a 👍 or is mentioned, the comments come as before, and nothing changes without the setting.
+
+### Bug fixes
+
+- **An invitation starts no countdown.** A maintainer who wrote *if you have a moment, no rush* or *I'd be glad to hear how it goes* to a tester put the issue on `needs-info`, so the tester would have got a reminder and a closing for a missing answer. Only a question that the work depends on counts now.
+- **A reporter in another language finds how the assistant works:** the link in the footer of a German comment led to any German file of `[transparency] files`, such as a troubleshooting guide that only names the AI. It now leads to a file that explains the assistant, in German where there is one.
+- **A log that a reporter adds right after the report is no longer lost.** Until the first analysis is posted, two minutes pass, and up to half an hour when the runners are busy. What the reporter wrote in between answered nothing: the analysis still asked for it, a reminder followed, and the issue closed after 30 days. Now it counts as the answer, and the assistant follows up on it.
+- **Two answers in a row are read once.** A comment that the AI had read before it asked again ended the waiting for the answer that was still missing, and started the AI once more.
+- **A tester's praise no longer hears of a problem that persists.** An issue of the kind `feedback` whose wish came with a release got the words of a bug. It now hears what was implemented, as a feature request does.
+
+### Performance
+
+- **Findings no longer runs in full after each scan of a push:** the run of a later scan takes the place of one that hasn't begun its findings yet, and reports the alerts of both. In a repository with four scans, about a quarter of the runs remain. A run that found a new alert still fails for it, as before.
+
 ## [1.21.0](https://github.com/Dennis-Otto/issue-assistant/compare/v1.20.1...v1.21.0) (2026-12-23)
 
 ### Features
