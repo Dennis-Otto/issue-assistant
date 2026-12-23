@@ -89,7 +89,7 @@ A decision that shapes the project gets a record in [`docs/decisions/`](docs/dec
 ```sh
 python3 -m venv .venv
 .venv/bin/pip install --require-hashes -r requirements-dev.txt
-. .venv/bin/activate && bash scripts/check.sh
+bash scripts/check.sh
 ```
 
 To run them before every push on its own, turn on the hook of the repository once:
@@ -115,7 +115,25 @@ The cleaning of the AI's text has two more guards, which judge the result with a
 A finding of either becomes an example in `test_tricky_text_is_cleaned_safely` in `tests/test_sanitize.py` with its fix, and a seed of the fuzzers: the text after three bytes for `fuzz_sanitize`, such as `printf '\0\0\377%s' "$text"`, and after two for `fuzz_render`, `printf '\0\0%s' "$text"`. A text that GitHub renders differently from the oracle becomes an example in `tests/test_oracle.py`, with what `gh api markdown -f mode=gfm -f text=...` made of it.
 <!-- The text of this project about its checks ends above this line. -->
 
-The dev container in `.devcontainer/` has all of this set up, ShellCheck for the step *Shell scripts* as well, for VS Code and for GitHub Codespaces: open the repository in it, and `bash scripts/check.sh` runs.
+The dev container in `.devcontainer/` has all of this set up, ShellCheck for the step *Shell scripts* as well, for VS Code, for GitHub Codespaces and for the CLI of dev containers: open the repository in it, and `bash scripts/check.sh` runs; the CLI runs it with `npx --yes @devcontainers/cli up --workspace-folder .` and then `npx --yes @devcontainers/cli exec --workspace-folder . bash scripts/check.sh`.
+
+`scripts/check.sh` finds the tools in `.venv` by itself. To run one of them alone, such as `pytest` or `ruff format .`, activate the environment first, with `. .venv/bin/activate`. On Windows, run all of these commands in Git Bash, which comes with Git, not with the `bash` of PowerShell, which is that of WSL, with `py -3` in place of `python3` and `.venv/Scripts/` in place of `.venv/bin/`.
+
+## A new dependency
+
+[SECURITY.md](SECURITY.md#dependencies) says when the project takes one: the pull request says why it is needed, and the check *dependency-review* refuses a known vulnerability and a license that `.github/dependency-review.yml` doesn't allow.
+
+- **The action** runs with the Python of the runner and its standard library alone. A package that its code imports, a step of `action.yml` has to install first, from a lock file with hashes, and it goes into `requirements-dev.in` as well, so that mypy and the tests find it.
+- **A tool alone,** such as a plugin of pytest, goes only into `requirements-dev.in`.
+
+Then compile the lock file, which needs uv, install from it, and commit both files; on a branch of this repository, the fix bot compiles it as well:
+
+```sh
+python3 .github/blueprint.py locks --compile --fix
+.venv/bin/pip install --require-hashes -r requirements-dev.txt
+```
+
+Renovate keeps each of them current from then on.
 
 ## When a check fails
 
@@ -264,6 +282,8 @@ The GitHub app, the stores of the projects and other renderers of Markdown show 
 The release bot keeps a pull request titled `chore: release x.y.z` with the next version, decided anew with every merge. A merge that changes its notes rebuilds it on `main` at once; after any other merge, it is rebuilt by the daily run and once more before it merges. Its section of the changelog is the text of the fragments in `changelog.d/` and of Unreleased, and it deletes the fragments; without such text, it lists the pull requests. Merging it creates the release with its package, SBOM and signed provenance, and delivers it by moving the major tag, such as `v1`. A release of dependency updates merges and publishes itself, once a day, or at once when it fixes a vulnerability. Repositories that use the action receive the release as a Dependabot pull request.
 
 With the variable `RELEASE_MERGE = "daily"` under `[variables]` of `.github/repository.project.toml`, the release bot merges every release by itself, once a day in its daily run when its checks pass, and says when in a comment of the release pull request; for a fix that can't wait, start the workflow *Release* by hand (`gh workflow run release.yml`), which releases at once.
+
+The checks of the release pull request run once, before it merges: turn auto-merge on for it, and they start within minutes. The daily run and a run of *Release* by hand start them as well; until then the row *checks of the release* on it says that they wait, and nothing can merge it.
 
 A line `Release-As: 2.0.0-beta.1` in the description of a pull request sets the version of the next release, for a prerelease for example. After the merge, the release bot writes the title and such a line, or one of `BREAKING CHANGE:`, into the end of the description as an override in an HTML comment, which release-please reads instead of the squash commit, whose parser could fail on another line of the description. That counts only in a pull request of someone who belongs to the repository; of one of anyone else, only the title does. A prerelease leaves the fragments and the text of Unreleased to the release that follows it.
 
