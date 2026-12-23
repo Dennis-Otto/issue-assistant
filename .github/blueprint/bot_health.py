@@ -8,7 +8,10 @@ watched workflow ends on the default branch, the bot runs its failed jobs once m
 if a second try can pass, and otherwise keeps one issue per workflow current, with
 the failed jobs, their steps and their first errors; a run that passes closes it
 once every job that failed ran again in it and passed, so a run that skipped such a
-job, as one that only plans, leaves it open. A workflow of one try, such as Findings,
+job, as one that only plans, leaves it open. The end of a run that a push or another
+workflow's end started and that passed at its first attempt starts no job of the bot:
+the next run by a schedule or by hand closes the issue, or the daily look (decision
+1456). A workflow of one try, such as Findings,
 gets its second try only when every job that failed failed outside the code: when
 Harden-Runner stopped it, or when GitHub cancelled it at its time limit in the set-up
 of the job, and in Findings also in the runner after its last step. Such a time-out
@@ -59,10 +62,11 @@ import re
 import urllib.parse
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta, tzinfo
 from pathlib import Path
 from time import monotonic
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from blueprint import github, lock_age
 from blueprint.coach import PREFIX as COACH_PREFIX
@@ -230,9 +234,6 @@ LATE = timedelta(hours=6)
 # whose latest run GitHub couldn't start, so that it doesn't take the runners of the
 # account from the pull requests.
 MOST_STARTS = 4
-# How many earlier runs that passed the daily look reads when the latest passed
-# without a job that failed, so that its requests stay few.
-LOOK_BACK = 5
 # The failed jobs that an issue lists, and the length of a line from a log.
 MOST_JOBS = 10
 LONGEST = 200
@@ -294,6 +295,19 @@ REPOSITORY = re.compile(r"[\w.-]+/[\w.-]+")
 # or without quotes and with a comment after it; no other key of a workflow is cron.
 CRON = re.compile(
     r"""^[ \t]*-[ \t]+cron:[ \t]*["']?([^"'#\n]*?)["']?[ \t\r]*(?:#.*)?$""", re.M
+)
+# One item of that list whole: its first line and the lines of its other key below it,
+# at the same column, with comments and empty lines between them; and a key of it with
+# its value. The time zone of the cron, such as timezone: "Europe/Berlin", stands
+# below or above it.
+SCHEDULE_ITEM = re.compile(
+    r"^([ \t]*)-([ \t]+)(?:cron|timezone):.*"
+    r"(?:\n(?:[ \t]*(?:#.*)?\n)*\1 \2(?:cron|timezone):.*)*",
+    re.MULTILINE,
+)
+SCHEDULE_KEY = re.compile(
+    r"""^[ \t]*(?:-[ \t]+)?(cron|timezone):[ \t]*["']?([^"'#\n]*?)["']?[ \t\r]*(?:#.*)?$""",
+    re.MULTILINE,
 )
 DISPATCH = re.compile(r"^  workflow_dispatch:.*\n((?:(?: {4}.*)?\n)*)", re.MULTILINE)
 # The events of a workflow, under on: or after it on its line, and the workflows whose
@@ -363,10 +377,13 @@ class Run:
     workflow: int = 0
 
     @classmethod
-    def of(cls, data: Json) -> Run:
+    def of(cls, data: Json, workflow: str = "") -> Run:
+        """The run that GitHub lists; workflow, the name of its workflow where the bot
+        knows it, as GitHub names a run by the run-name of its workflow where it has
+        one, such as Renovate fix of renovate/x at 1234567, which names one run."""
         return cls(
             id=int(data["id"]),
-            name=str(data["name"]),
+            name=workflow or str(data["name"]),
             # A path may name the ref of the workflow after an @.
             path=str(data["path"]).split("@", 1)[0],
             event=str(data["event"]),
@@ -634,7 +651,10 @@ def failure_body(
         f"{first}The workflow **{run.name}** fails on `{branch}` since {state['since']}, "
         f"{runs} so far. GitHub mails such a failure only to whoever started the run "
         "or last changed its schedule, often a bot, so this issue stays open until "
-        "the jobs that failed pass again in a run; the bot-health bot closes it then. "
+        "the jobs that failed pass again in a run. The bot-health bot closes it then: "
+        "at the end of a run by a schedule, by hand or of a second attempt, and after "
+        "one that a push or another workflow started in its nightly look, or at once "
+        "when you start *Bot health* by hand. "
         "A run that skips one of them leaves it open: close it by hand when such a "
         "job is gone or has a new name.\n\n"
         f"**The latest failure:** {run.link()}, attempt {run.attempt}, started by "
@@ -999,13 +1019,9 @@ def base_name(job: str) -> str:
     return job.split(" (", 1)[0]
 
 
-def not_passed_again(api: Api, repo: str, run: Run, issue: Issue) -> list[str]:
-    """The jobs that failed in the run of the issue and didn't pass again in the run,
-    by the names before the values of a matrix: such a job passes again when it ran,
-    in every leg, and passed. A workflow that plans first passes without the jobs
-    that it skipped, and a skipped job proves nothing. A failure that names no failed
-    job, as a run that GitHub couldn't start, leaves none."""
-    failed = failed_jobs(
+def failed_in(api: Api, repo: str, issue: Issue) -> list[Json]:
+    """The jobs that failed in the run of the issue."""
+    return failed_jobs(
         jobs_of(
             api,
             repo,
@@ -1013,6 +1029,16 @@ def not_passed_again(api: Api, repo: str, run: Run, issue: Issue) -> list[str]:
             int(issue.state.get("attempt") or 1),
         )
     )
+
+
+def not_passed_again(
+    api: Api, repo: str, run: Run, failed: Sequence[Json]
+) -> list[str]:
+    """The jobs that failed, those of failed_in, and didn't pass again in the run,
+    by the names before the values of a matrix: such a job passes again when it ran,
+    in every leg, and passed. A workflow that plans first passes without the jobs
+    that it skipped, and a skipped job proves nothing. A failure that names no failed
+    job, as a run that GitHub couldn't start, leaves none."""
     if not failed:
         return []
     # The latest try of each job, also of one that a second try of the failed jobs
@@ -1084,7 +1110,7 @@ def look_at(
         # The end of an older run may come after that of the failure: ids only grow.
         if run.id < int(issue.state.get("run") or 0):
             return f"passes, in a run older than the failure of #{issue.number}"
-        missing = not_passed_again(api, repo, run, issue)
+        missing = not_passed_again(api, repo, run, failed_in(api, repo, issue))
         if missing:
             jobs = "the job" if len(missing) == 1 else "the jobs"
             return (
@@ -1349,10 +1375,11 @@ def field_values(
 
 @dataclass(frozen=True)
 class Cron:
-    """A schedule of a workflow as GitHub reads its cron, in UTC: the minutes, hours,
-    days of the month, months and days of the week, 0 for Sunday, at which it is due.
-    As in cron, a day is due when both kinds of day match it, or either of them where
-    both fields are limited: a field that starts with * limits nothing."""
+    """A schedule of a workflow as GitHub reads its cron, in the time zone of the
+    schedule, UTC without one: the minutes, hours, days of the month, months and days of
+    the week, 0 for Sunday, at which it is due. As in cron, a day is due when both kinds
+    of day match it, or either of them where both fields are limited: a field that starts
+    with * limits nothing."""
 
     minutes: frozenset[int]
     hours: frozenset[int]
@@ -1393,7 +1420,7 @@ class Cron:
 
     def last(self, moment: datetime) -> datetime | None:
         """The last time at which the schedule was due, at moment or before it, to the
-        minute: None when it wasn't within LOOKBACK days."""
+        minute, in the time zone of moment: None when it wasn't within LOOKBACK days."""
         for back in range(LOOKBACK + 1):
             day = moment.date() - timedelta(days=back)
             if not self.runs_on(day):
@@ -1404,7 +1431,8 @@ class Cron:
                 latest = moment.minute if back == 0 and hour == moment.hour else 59
                 minutes = [minute for minute in self.minutes if minute <= latest]
                 if minutes:
-                    return datetime.combine(day, time(hour, max(minutes)), UTC)
+                    due = time(hour, max(minutes), tzinfo=moment.tzinfo)
+                    return datetime.combine(day, due)
         return None
 
 
@@ -1418,18 +1446,43 @@ def dispatch_inputs(text: str) -> dict[str, str] | None:
     return {"dry_run": "false"} if re.search(r"^ {6}dry_run:", found[1], re.M) else {}
 
 
+def zone_of(name: str) -> tzinfo | None:
+    """The time zone of a schedule by its name of IANA, such as Europe/Berlin; UTC
+    without one, and None for a name that this machine doesn't know."""
+    if name in ("", "UTC"):
+        return UTC
+    try:
+        return ZoneInfo(name)
+    # A name that no zone has, or that is a folder or a path out of the zones.
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def schedules(text: str) -> list[tuple[Cron, tzinfo] | None]:
+    """Each schedule of a workflow with its time zone, None for one that can't be read:
+    GitHub reads a cron in UTC, or in the timezone that stands beside it."""
+    found: list[tuple[Cron, tzinfo] | None] = []
+    for item in SCHEDULE_ITEM.finditer(text):
+        keys = dict(SCHEDULE_KEY.findall(item[0]))
+        cron = Cron.parse(keys.get("cron", ""))
+        zone = zone_of(keys.get("timezone", ""))
+        found.append(None if cron is None or zone is None else (cron, zone))
+    return found
+
+
 def missed_time(text: str, now: datetime) -> tuple[datetime | None, bool]:
     """The latest time of the schedules of a workflow that is late enough to have run
-    by now, and whether every schedule could be read."""
-    crons = [Cron.parse(line) for line in CRON.findall(text)]
+    by now, in UTC, and whether every schedule could be read."""
+    read = schedules(text)
     times = [
-        time
-        for cron in crons
-        if cron is not None
-        for time in [cron.last(now - LATE)]
-        if time is not None
+        due.astimezone(UTC)
+        for schedule in read
+        if schedule is not None
+        for cron, zone in [schedule]
+        for due in [cron.last((now - LATE).astimezone(zone))]
+        if due is not None
     ]
-    return max(times, default=None), None not in crons
+    return max(times, default=None), None not in read
 
 
 def events_of(text: str) -> frozenset[str]:
@@ -1505,16 +1558,17 @@ def leave_to_its_own(
 def runs_of(
     api: Api, repo: str, branch: str, workflow: Json, *, event: str = "", most: int
 ) -> list[Run]:
-    """A page of the runs of a workflow on the branch, the newest first; with event,
-    only those that it started. GitHub lists the runs of a pull request from a branch
-    of the same name too, such as main of a fork."""
+    """A page of the runs of a workflow on the branch, the newest first, by the name of
+    the workflow; with event, only those that it started. GitHub lists the runs of a
+    pull request from a branch of the same name too, such as main of a fork."""
     of_event = f"&event={event}" if event else ""
     listed = api.get(
         f"repos/{repo}/actions/workflows/{workflow['id']}/runs"
         f"?branch={urllib.parse.quote(branch)}{of_event}"
         f"&exclude_pull_requests=true&per_page={most}"
     )
-    return [Run.of(item) for item in (listed or {}).get("workflow_runs", [])]
+    name = str(workflow.get("name") or "")
+    return [Run.of(item, name) for item in (listed or {}).get("workflow_runs", [])]
 
 
 def head_of(api: Api, repo: str, branch: str, run: Run) -> str:
@@ -1638,13 +1692,15 @@ def passed_before(
     after_checks: bool,
 ) -> str:
     """The note of the latest finished run, or of an earlier one that closes the issue
-    when the latest passed without a job that failed. The daily look stands in for
-    an end of a run that GitHub lost, which may be that of a run before the latest,
-    as one that rendered before a push that only planned; it looks at the
-    LOOK_BACK latest of them that came after the failure."""
+    when the latest passed without a job that failed. The daily look alone reads the
+    passes of the pushes (decision 1456), and the one that closes the issue may be before
+    the latest, as one that rendered before the pushes that only planned, of which a
+    busy day has dozens; it looks at every one of the listed runs, a page of them, that
+    came after the failure."""
     if not note.startswith("passes, but without"):
         return note
-    since = int(issues[finished.key].state.get("run") or 0)
+    issue = issues[finished.key]
+    since = int(issue.state.get("run") or 0)
     earlier = [
         run
         for run in runs
@@ -1653,11 +1709,11 @@ def passed_before(
         and run.status == "completed"
         and run.conclusion == PASSED
         and not (after_checks and run.event == "workflow_run")
-    ][:LOOK_BACK]
+    ]
+    failed = failed_in(api, repo, issue)
     for run in earlier:
-        closed = look_at(api, repo, branch, run, issues, now, second_try=False)
-        if closed.startswith("passes again"):
-            return closed
+        if not not_passed_again(api, repo, run, failed):
+            return look_at(api, repo, branch, run, issues, now, second_try=False)
     return note
 
 

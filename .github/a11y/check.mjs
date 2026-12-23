@@ -27,13 +27,16 @@
 // Pages after the folder, such as dashboard/index.html, check those pages alone.
 // node --test .github/a11y/check.test.mjs tests the check itself.
 //
-// With --write-digest FILE it writes a digest of the website: the sha256 of each page,
-// without the date of its last change, and of what every page shares: the stylesheets
-// and scripts of the website, mkdocs.yml, the accepted violations and the tools of this
-// check. With --changed-since FILE it reads such a digest and checks only the pages that
+// With --write-digest FILE it writes a digest of the website: the sha256 of each page
+// with the stylesheets and scripts that it loads and the violations that it may have,
+// without the date of its last change and the version in its header, and of what every
+// page shares: mkdocs.yml, the tools of this check and the scripts that no page names.
+// With --changed-since FILE it reads such a digest and checks only the pages that
 // differ from it or are new, as the check docs does on a pull request with the digest
 // of main; without a digest, or when something that every page shares differs, it
-// checks every page.
+// checks every page. With both, as on a push to main, it also checks the pages that
+// the digest leaves open: those that failed there, or that a run which ended early
+// never reached.
 //
 // A violation that .github/a11y-accepted.toml names, by its page and rule and with its
 // reason, passes; a line baseline = true in that file makes the run report instead of
@@ -105,14 +108,24 @@ const BASELINE = /^(?:#.*\r?\n){0,2}baseline\s*=\s*true[^\n]*\n/m;
 // The reason of what such a run writes.
 const BASELINE_REASON = "It was on the website when this check began to fail on violations. Fix it, or say here why it stays.";
 // The format of a digest; a digest of another format counts as none.
-const DIGEST_FORMAT = 1;
+const DIGEST_FORMAT = 2;
 // The date of the last change of a page, which says nothing about its accessibility.
 const LAST_CHANGE = /<aside class="md-source-file">[\s\S]*?<\/aside>/g;
-// The files of this repository that every page depends on, beside the stylesheets
-// and scripts of the website: what builds the pages, what this check accepts, and the
-// check with its tools, a new version of which may find more on any page.
-const SHARED = ["mkdocs.yml", ".github/mkdocs-blueprint.yml", ".github/a11y/check.mjs", ".github/a11y/package-lock.json", ACCEPTED];
-const USAGE = "Usage: node .github/a11y/check.mjs SITE [PAGE...] [--changed-since DIGEST] [--write-digest DIGEST]: SITE is the folder of a built website, with its index.html; each PAGE, such as dashboard/index.html, checks that page alone; --changed-since checks only the pages that differ from a digest, and --write-digest writes the digest of this website.";
+// The version of the latest release in the header of every page, which says as little
+// and would open every page in the pull request of each release.
+const RELEASED = /<li class="md-source__fact md-source__fact--version">[^<]*<\/li>/g;
+// The stylesheets and scripts of the website, and their names where a page or another
+// one of them names them.
+const CODE = /\.(?:css|m?js)$/;
+const NAMES = /[\w.@~-]+\.(?:css|m?js)\b/g;
+// Where a page loads them: a block of code shows its < as &lt;, so that a page which
+// only writes about a script doesn't count. A page with a frame may load any of them.
+const LOADS = /<script\b[^>]*>[\s\S]*?<\/script>|<link\b[^>]*>/g;
+const FRAME = /<(?:iframe|object|embed)\b/;
+// The files of this repository that every page depends on: what builds the pages, and
+// the check with its tools, a new version of which may find more on any page.
+const SHARED = ["mkdocs.yml", ".github/mkdocs-blueprint.yml", ".github/a11y/check.mjs", ".github/a11y/package-lock.json"];
+const USAGE = "Usage: node .github/a11y/check.mjs SITE [PAGE...] [--changed-since DIGEST] [--write-digest DIGEST]: SITE is the folder of a built website, with its index.html; each PAGE, such as dashboard/index.html, checks that page alone; --changed-since checks only the pages that differ from a digest, --write-digest writes the digest of this website, and both together also check the pages that the digest leaves open.";
 const TYPES = {
   ".avif": "image/avif",
   ".css": "text/css; charset=utf-8",
@@ -150,17 +163,64 @@ function sha256(data) {
   return createHash("sha256").update(data).digest("hex");
 }
 
-/** The digest of a website: the sha256 of each page without the date of its last
- * change, and of each file that every page shares. */
-export async function digestOf(site, root = ".") {
+/** The names of the stylesheets and scripts in a text, without their folders. */
+function namedIn(text) {
+  return new Set(text.match(NAMES) ?? []);
+}
+
+/** The stylesheets and scripts of the website: the sha256 of each by its path, and a
+ * function that gives the paths of those that a page loads, by what it names and by
+ * what those name in turn, such as the languages that a demo imports. Two files of the
+ * same name both count. */
+async function codeOf(site, names) {
+  const digests = new Map();
+  const mentions = new Map();
+  const paths = new Map();
+  for (const name of names.filter((each) => CODE.test(each))) {
+    const text = await readFile(path.join(site, name), "utf-8");
+    digests.set(name, sha256(text));
+    mentions.set(name, namedIn(text));
+    const base = path.posix.basename(name);
+    paths.set(base, [...(paths.get(base) ?? []), name]);
+  }
+  const loadedBy = (html) => {
+    const loaded = new Set();
+    const waiting = [...namedIn((html.match(LOADS) ?? []).join("\n"))];
+    while (waiting.length > 0) {
+      for (const name of paths.get(waiting.pop()) ?? []) {
+        if (!loaded.has(name)) {
+          loaded.add(name);
+          waiting.push(...mentions.get(name));
+        }
+      }
+    }
+    return [...loaded].sort();
+  };
+  return { digests, loadedBy };
+}
+
+/** The digest of a website: the sha256 of each page, with what it loads and the rules
+ * that entries accept on it but without the date of its last change and the version in
+ * its header, and of each file that every page shares: those of SHARED, and each
+ * stylesheet or script that no page names, which any page may load. */
+export async function digestOf(site, root = ".", entries = []) {
   const names = await namesOf(site);
+  const { digests, loadedBy } = await codeOf(site, names);
+  const unnamed = new Set(digests.keys());
   const pages = {};
   for (const page of pagesAmong(names)) {
-    pages[page] = sha256((await readFile(path.join(site, page), "utf-8")).replace(LAST_CHANGE, ""));
+    const html = await readFile(path.join(site, page), "utf-8");
+    const loaded = loadedBy(html);
+    for (const name of loaded) {
+      unnamed.delete(name);
+    }
+    const rules = entries.filter((entry) => entry.page === page).map((entry) => entry.rule).sort();
+    const code = FRAME.test(html) ? [...digests] : loaded.map((name) => [name, digests.get(name)]);
+    pages[page] = sha256(JSON.stringify([html.replace(LAST_CHANGE, "").replace(RELEASED, ""), code, rules]));
   }
   const shared = {};
-  for (const name of names.filter((name) => /\.(?:css|js)$/.test(name))) {
-    shared[`site/${name}`] = sha256(await readFile(path.join(site, name)));
+  for (const name of unnamed) {
+    shared[`site/${name}`] = digests.get(name);
   }
   for (const name of SHARED.filter((name) => existsSync(path.join(root, name)))) {
     shared[name] = sha256(await readFile(path.join(root, name)));
@@ -179,9 +239,9 @@ export async function readDigest(file) {
   }
 }
 
-/** The pages to check against an older digest: those that differ from it and the new
- * ones; or null with the reason when every page needs the check. */
-export function changedPages(digest, before) {
+/** The pages to check against an older digest: those that differ from it, the new
+ * ones and those of open; or null with the reason when every page needs the check. */
+export function changedPages(digest, before, open = []) {
   if (!before) {
     return { pages: null, reason: "there is no digest of main to compare with" };
   }
@@ -192,7 +252,8 @@ export function changedPages(digest, before) {
     const named = differ.slice(0, 3).map((name) => `\`${name}\``).join(", ");
     return { pages: null, reason: `${named}${more}, which every page shares, differ from main` };
   }
-  const pages = Object.keys(digest.pages).filter((page) => digest.pages[page] !== before.pages[page]);
+  const pages = Object.keys(digest.pages)
+    .filter((page) => digest.pages[page] !== before.pages[page] || open.includes(page));
   return { pages, reason: "" };
 }
 
@@ -778,6 +839,23 @@ function argumentsOf(argv) {
   }
 }
 
+/** The pages that the arguments ask for, or null with the reason for every page: with
+ * the digest of main those that differ from it, and those that it leaves open where the
+ * run writes the next digest, on main. A pull request answers for what it changes, not
+ * for what main left open. A run on main with the line baseline = true looks at every
+ * page, as it accepts what the whole website has. */
+async function toCheck(values, named, digest, baseline) {
+  if (!values["changed-since"] || named.length > 0) {
+    return { pages: null, reason: "" };
+  }
+  const main = Boolean(values["write-digest"]);
+  if (main && baseline) {
+    return { pages: null, reason: `\`${ACCEPTED}\` has its line \`baseline = true\`` };
+  }
+  const before = await readDigest(values["changed-since"]);
+  return changedPages(digest, before, main ? before?.open : []);
+}
+
 /** The check on the command line, in the folder root of the repository: 0 when it
  * passes, 1 when a violation fails it, and 2 when it can't run. It reads the variables
  * of env and writes with log and logError. It starts Chrome and closes it again, or
@@ -816,13 +894,16 @@ export async function main(argv, root = ".", {
     }
     return 2;
   }
-  const digest = await digestOf(site, root);
-  if (values["write-digest"]) {
-    await writeFile(values["write-digest"], `${JSON.stringify(digest)}\n`);
-  }
-  const { pages: changed, reason: why } = values["changed-since"] && named.length === 0
-    ? changedPages(digest, await readDigest(values["changed-since"]))
-    : { pages: null, reason: "" };
+  const digest = await digestOf(site, root, accepted.entries);
+  const { pages: changed, reason: why } = await toCheck(values, named, digest, accepted.baseline);
+  // Until the check ends, the pages that it opens stay open, so that the next run on
+  // main opens them again after one that a limit or an error ended.
+  const keepDigest = async (open) => {
+    if (values["write-digest"]) {
+      await writeFile(values["write-digest"], `${JSON.stringify({ ...digest, open })}\n`);
+    }
+  };
+  await keepDigest(changed ?? Object.keys(digest.pages));
   if (changed?.length === 0) {
     const nothing = "No page differs from the website of main, so the check has nothing to open.";
     if (env.GITHUB_STEP_SUMMARY) {
@@ -864,6 +945,10 @@ export async function main(argv, root = ".", {
   // A check that only reports annotates with warnings.
   const reports = env.REPORT_ONLY === "true" || accepted.baseline;
   const level = reports ? "warning" : "error";
+  // Pages named alone say nothing about the others.
+  if (named.length === 0) {
+    await keepDigest([...new Set(fresh.map((group) => group.page))]);
+  }
   for (const group of fresh) {
     if (actions) {
       log(annotation(group, level, root));

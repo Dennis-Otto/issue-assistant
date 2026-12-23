@@ -66,6 +66,8 @@ from blueprint.coach import (
     CatalogError,
     Part,
     check_steps,
+    escape_data,
+    escape_property,
     final_steps,
     link,
     missing,
@@ -113,6 +115,7 @@ from blueprint.fixes import (
     report_kept,
     run_until_done,
     suggest,
+    waits_for,
     watched,
     writes_in,
 )
@@ -136,7 +139,7 @@ from blueprint.outage import (
     sit_out,
     unreachable,
 )
-from blueprint.overrides import write_overrides
+from blueprint.overrides import unexpected_version, write_overrides
 from blueprint.ownership import check as ownership_check
 from blueprint.pages import (
     BLOCK_WORDS,
@@ -174,7 +177,7 @@ from blueprint.site_check import check as check_site
 from blueprint.site_check import map_rule
 from blueprint.stale_runs import cancel_stale_runs
 from blueprint.unreleased import close_unreleased
-from blueprint.update import SOURCE, Outdated, update_pull_request
+from blueprint.update import SOURCE, Outdated, gh, update_pull_request
 from blueprint.vex import openvex
 from blueprint.workflows import COMMAND as REGISTER_COMMAND
 from blueprint.workflows import (
@@ -185,9 +188,18 @@ from blueprint.workflows import (
 )
 
 
+def text_of(path: Path) -> str:
+    """The text of a file that a command names; an error with its name when it is no
+    UTF-8, such as what > of PowerShell 5 wrote."""
+    try:
+        return path.read_text(encoding="utf-8")
+    except UnicodeDecodeError as error:
+        raise ValueError(f"{path} is no text in UTF-8") from error
+
+
 def changelog_command(arguments: argparse.Namespace) -> int:
     if arguments.command == "beta":
-        text = Path(arguments.file).read_text(encoding="utf-8")
+        text = text_of(Path(arguments.file))
         fragments = read_fragments(Path(arguments.fragments))
         sys.stdout.write(beta_notes(arguments.version, text, fragments))
         return 0
@@ -195,7 +207,7 @@ def changelog_command(arguments: argparse.Namespace) -> int:
         return fragments_command(arguments)
     if arguments.command == "vex":
         accepted = Path(arguments.file)
-        text = accepted.read_text(encoding="utf-8") if accepted.is_file() else ""
+        text = text_of(accepted) if accepted.is_file() else ""
         document = openvex(
             arguments.repo, arguments.tag, arguments.timestamp, text, arguments.version
         )
@@ -203,10 +215,10 @@ def changelog_command(arguments: argparse.Namespace) -> int:
             sys.stdout.write(document)
         return 0
     if arguments.command == "notices":
-        sbom = json.loads(Path(arguments.sbom).read_text(encoding="utf-8"))
+        sbom = json.loads(text_of(Path(arguments.sbom)))
         sys.stdout.write(third_party_notices(arguments.version, sbom))
         return 0
-    read = [Path(name).read_text(encoding="utf-8") for name in arguments.files]
+    read = [text_of(Path(name)) for name in arguments.files]
     if arguments.action == "notes":
         sys.stdout.write(release_notes(arguments.version, *read))
         return 0
@@ -227,7 +239,7 @@ def fragments_command(arguments: argparse.Namespace) -> int:
     heading that surely means a kind of change first, and names each renaming."""
     folder = Path(arguments.folder)
     changelog = Path(arguments.file)
-    text = changelog.read_text(encoding="utf-8") if changelog.is_file() else ""
+    text = text_of(changelog) if changelog.is_file() else ""
     if arguments.fix:
         for said in heal(folder, text):
             print(said)
@@ -888,11 +900,11 @@ def fix_own_command(api: Api, repo: str, arguments: argparse.Namespace) -> int:
         )
         return 0
     found = own_fix(api, repo, arguments.sha, number)
-    if arguments.output:
-        to_fix = found.title or found.path
-        with Path(arguments.output).open("a", encoding="utf-8") as file:
-            file.write(f"action={'fix' if to_fix else ''}\n")
-            file.write(f"pull={found.number or ''}\n")
+    to_fix = found.title or found.path
+    job_output(
+        arguments.output,
+        f"action={'fix' if to_fix else ''}\npull={found.number or ''}\n",
+    )
     sys.stdout.write(found.text)
     return 0
 
@@ -1005,6 +1017,7 @@ def fix_bot_command(
                 arguments.folder,
                 downloader(api, repo),
                 workflows,
+                waits=waits_for(arguments.event, number),
             )
             decided = plan(
                 api,
@@ -1228,6 +1241,13 @@ def translations_command(arguments: argparse.Namespace, root: Path) -> int:
     return 1
 
 
+def file_of_the_project(level: str, path: str, message: str, line: int = 0) -> str:
+    """The annotation of a file of the project that a release moves, or of its line that
+    names a removed file."""
+    place = f"file={escape_property(path)}" + (f",line={line}" if line else "")
+    return f"::{level} {place},title=Files of the project::{escape_data(message)}"
+
+
 def migrate_command(arguments: argparse.Namespace, root: Path) -> int:
     """What the releases of the blueprint move in the files of the project, one on each
     line, and in the CI also as annotations of those files; with --fix, it moves them.
@@ -1249,10 +1269,7 @@ def migrate_command(arguments: argparse.Namespace, root: Path) -> int:
     for item in named:
         print(item.describe())
         if ci and not item.fixable:
-            print(
-                f"::warning file={item.path},line={item.line},"
-                f"title=Files of the project::{item.describe()}"
-            )
+            print(file_of_the_project("warning", item.path, item.describe(), item.line))
     if len(pages) < len(named):
         print(
             "A person changes the other lines that name a removed file, as no bot "
@@ -1273,15 +1290,9 @@ def migrate_command(arguments: argparse.Namespace, root: Path) -> int:
         return by_hand_left(left, root, ci)
     if ci:
         for migration in found:
-            print(
-                f"::error file={migration.path},title=Files of the project::"
-                f"{migration.summary}"
-            )
+            print(file_of_the_project("error", migration.path, migration.summary))
         for item in pages:
-            print(
-                f"::error file={item.path},line={item.line},"
-                f"title=Files of the project::{item.describe()}"
-            )
+            print(file_of_the_project("error", item.path, item.describe(), item.line))
     print(
         f"{command(root)} migrate --fix moves what these lines name: an update of the "
         "blueprint leaves the files of the project alone, so a release moves them "
@@ -1302,10 +1313,7 @@ def by_hand_left(left: list[Migration | Move], root: Path, ci: bool) -> int:
         return 0
     paths = ", ".join(dict.fromkeys(migration.path for migration in left))
     for migration in left if ci else ():
-        print(
-            f"::error file={migration.path},title=Files of the project::"
-            f"{migration.summary}"
-        )
+        print(file_of_the_project("error", migration.path, migration.summary))
     print(
         f"{command(root)} migrate --fix --by-hand moves {paths} as well, which runs "
         "code at every build, so no bot commits it: read what the command wrote "
@@ -1452,9 +1460,8 @@ def advisories_command(arguments: argparse.Namespace, root: Path) -> int:
         )
     # Only a note: the job dependabot alerts of the Release workflow warns and opens
     # the issue.
-    day = dependabot.today()
-    for soon in ending.ending(ending.dated(root), day):
-        print(f"Ends soon: {ending.line(soon, day)}")
+    for soon in ending.lines(root, dependabot.today()):
+        print(f"Ends soon: {soon}")
     return 0
 
 
@@ -1492,7 +1499,18 @@ def release_command(
     api: Api, repo: str, arguments: argparse.Namespace, root: Path
 ) -> int:
     """Whether the release pull request merges itself in this run of the release bot,
-    into the file of the step, with the notice of the daily release (decision 0180)."""
+    into the file of the step, with the notice of the daily release (decision 0180); or
+    whether its version is one that a release may have, before anything else happens."""
+    if arguments.action == "version":
+        pull, problem = unexpected_version(api, repo, root)
+        if pull is None:
+            print("The version of the release pull request follows from the last one.")
+            return 0
+        if pull.get("auto_merge") is not None:
+            number = str(pull["number"])
+            gh(api, "pr", "merge", number, "--repo", repo, "--disable-auto")
+        print(f"::error title=The version of the release::{escape_data(problem)}")
+        return 1
     workflow = root / ".github/workflows/release.yml"
     time = schedule_time(
         workflow.read_text(encoding="utf-8") if workflow.is_file() else ""
@@ -2066,10 +2084,11 @@ def site_check_command(arguments: argparse.Namespace, root: Path) -> int:
     folder = Path(arguments.site).as_posix().rstrip("/") or "."
     site = check_site(root / arguments.site, root, arguments.docs)
     if arguments.output:
-        with Path(arguments.output).open("a", encoding="utf-8") as file:
-            file.write(f"languages={' '.join(site.further)}\n")
-            file.write(f"root={site.root}\n")
-            file.write(f"map={map_rule(site, root / arguments.site)}\n")
+        job_output(
+            arguments.output,
+            f"languages={' '.join(site.further)}\nroot={site.root}\n"
+            f"map={map_rule(site, root / arguments.site)}\n",
+        )
     if not site.findings:
         languages = " ".join((site.default, *site.further)).strip() or "one language"
         print(f"The website in {folder} keeps what its hooks promise ({languages}).")
@@ -2565,6 +2584,53 @@ def add_settings_parsers(
     )
 
 
+def add_release_parsers(
+    commands: argparse._SubParsersAction[argparse.ArgumentParser],
+) -> None:
+    """What the release bot asks about the release pull request."""
+    release_parser = commands.add_parser(
+        "release", help="the release pull request, for the release bot"
+    )
+    release_actions = release_parser.add_subparsers(dest="action", required=True)
+    dependency_parser = release_actions.add_parser(
+        "dependency-only",
+        help="whether the release pull request merges itself as a release of "
+        "dependency updates, by the commits since the last release (decision 0087)",
+    )
+    dependency_parser.add_argument(
+        "--event",
+        required=True,
+        help="the event of the run of the release bot, such as schedule or push",
+    )
+    dependency_parser.add_argument(
+        "--output",
+        required=True,
+        help="the file to write merge=true or merge=false into",
+    )
+    dependency_parser.add_argument(
+        "--merge",
+        default="",
+        help="the variable RELEASE_MERGE: daily merges every release once a day "
+        "(decision 0180); any other value leaves it to the maintainer",
+    )
+    dependency_parser.add_argument(
+        "--actor",
+        default="",
+        help="who started the run, GITHUB_TRIGGERING_ACTOR: a run that a bot started "
+        "by hand keeps to the day, as the daily run does",
+    )
+    dependency_parser.add_argument(
+        "--notice",
+        help="the file to write the comment into that says in the release pull "
+        "request when it goes, with RELEASE_MERGE daily; empty otherwise",
+    )
+    release_actions.add_parser(
+        "version",
+        help="fail when the version of the release pull request neither follows from the "
+        "last one nor was set by someone who belongs to the repository",
+    )
+
+
 def add_changelog_parsers(
     commands: argparse._SubParsersAction[argparse.ArgumentParser],
 ) -> None:
@@ -2612,42 +2678,6 @@ def add_changelog_parsers(
         "--dry-run",
         action="store_true",
         help="only say which issues the bot would close",
-    )
-    release_parser = commands.add_parser(
-        "release", help="the release pull request, for the release bot"
-    )
-    release_actions = release_parser.add_subparsers(dest="action", required=True)
-    dependency_parser = release_actions.add_parser(
-        "dependency-only",
-        help="whether the release pull request merges itself as a release of "
-        "dependency updates, by the commits since the last release (decision 0087)",
-    )
-    dependency_parser.add_argument(
-        "--event",
-        required=True,
-        help="the event of the run of the release bot, such as schedule or push",
-    )
-    dependency_parser.add_argument(
-        "--output",
-        required=True,
-        help="the file to write merge=true or merge=false into",
-    )
-    dependency_parser.add_argument(
-        "--merge",
-        default="",
-        help="the variable RELEASE_MERGE: daily merges every release once a day "
-        "(decision 0180); any other value leaves it to the maintainer",
-    )
-    dependency_parser.add_argument(
-        "--actor",
-        default="",
-        help="who started the run, GITHUB_TRIGGERING_ACTOR: a run that a bot started "
-        "by hand keeps to the day, as the daily run does",
-    )
-    dependency_parser.add_argument(
-        "--notice",
-        help="the file to write the comment into that says in the release pull "
-        "request when it goes, with RELEASE_MERGE daily; empty otherwise",
     )
     beta_parser = commands.add_parser(
         "beta", help="the notes of a beta of the next release, for the release bot"
@@ -2794,8 +2824,8 @@ def add_ownership_parser(
         "--parts-diff",
         type=Path,
         help="the file with the git diff of the files with parts of the project, "
-        "CONTRIBUTING.md and SUPPORT.md: a change that stays between the two marked "
-        "lines of one of their parts belongs to the project",
+        "such as CONTRIBUTING.md: a change that stays between the two marked lines of "
+        "one of their parts belongs to the project",
     )
     parser.add_argument("--branch", default="", help="the head branch")
     parser.add_argument("--head-repo", default="", help="the repository of the branch")
@@ -3791,6 +3821,7 @@ def parser() -> argparse.ArgumentParser:
     for add in (
         add_settings_parsers,
         add_changelog_parsers,
+        add_release_parsers,
         add_update_parsers,
         add_coach_parsers,
         add_ownership_parser,
@@ -3828,6 +3859,7 @@ PERSON_COMMANDS = (
     "pages",
     "binaries",
     "decisions",
+    "translations",
     "migrate",
 )
 HELP_COLUMN = 24
@@ -4050,7 +4082,7 @@ def standalone_command(
             for problem in error.problems:
                 print(f"blueprint.py: {problem}", file=sys.stderr)
             return 1
-        except OSError as error:
+        except (OSError, ValueError) as error:
             print(f"blueprint.py: {error}", file=sys.stderr)
             return 2
     return None

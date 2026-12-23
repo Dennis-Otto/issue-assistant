@@ -25,6 +25,9 @@ Before a person gets escalated permissions, such as the right to push, to merge 
 
 Decisions are discussed in public issues and pull requests whenever they contain no security-sensitive information. They prioritize the safety of the repositories that use the action: the AI only reads, every write is checked, and no secret leaves the job that needs it. The maintainer has final responsibility for releases, repository access, security responses and project direction.
 
+<!-- The text of this project about its decisions starts below this line, and every update of the blueprint keeps it. -->
+<!-- The text of this project about its decisions ends above this line. -->
+
 ## Reviews
 
 Every change reaches `main` through a pull request that passes all required checks: the tests with a coverage gate, the action's smoke test, Ruff, mypy, the lint and the security audit of the workflows, the licenses (REUSE) and sign-offs (DCO), CodeQL, the dependency review and the secret scan.

@@ -6,6 +6,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
@@ -23,11 +24,14 @@ Json = Any
 OUTAGE_WAITS = (10, 20, 40)
 RATE_LIMIT_WAIT = 60
 # What gh prints when GitHub gave no answer at all: its connection timed out, broke
-# off (a bare EOF too) or was refused, or the call outlasted CALL_TIME_LIMIT; and the
-# error of GraphQL that GitHub answers with 200 when it fails itself.
+# off (a bare EOF too, or in the words of HTTP/2) or was refused, or the call outlasted
+# CALL_TIME_LIMIT; the lookup of its address failed, which gh tells in words of its own,
+# "error connecting to api.github.com"; and the error of GraphQL that GitHub answers
+# with 200 when it fails itself.
 NO_ANSWER = re.compile(
     r"timed? ?out|deadline exceeded|connection (?:reset|refused)|unexpected EOF"
-    r"|: EOF$|no answer from GitHub"
+    r"|: EOF$|no answer from GitHub|^error connecting to |network is unreachable"
+    r"|no route to host|\bhttp2: |\bstream error: "
     r"|something went wrong while executing your query",
     re.IGNORECASE | re.MULTILINE,
 )
@@ -178,6 +182,14 @@ def run_gh_as(token: str) -> Runner:
 def sleep(seconds: float) -> None:
     """Wait before a request tries again; the tests replace this, so none waits."""
     time.sleep(seconds)  # pragma: no cover - no test waits
+
+
+def waiting(answer: Answer, seconds: float) -> str:
+    """What a person at a terminal reads before a request tries again, such as without
+    a network, where a command would otherwise stand still for more than a minute."""
+    said = (answer.message or status_name(answer.status)).strip().partition("\n")[0]
+    status = f"answered {answer.status}" if answer.status else "gave no answer"
+    return f"GitHub {status} ({said}), so gh tries again in {seconds:.0f} seconds."
 
 
 def error_codes(data: Json) -> list[str]:
@@ -381,6 +393,8 @@ class Api:
             if wait is None or wait > self.budget:
                 break
             self.budget -= wait
+            if sys.stderr.isatty():
+                print(waiting(answer, wait), file=sys.stderr)
             sleep(wait)
             answer = self.sent(arguments, payload, read)
             tries += 1

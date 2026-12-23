@@ -17,11 +17,12 @@ name: Docs
 # blueprint.py site-check what the hooks of the website promise, and axe-core
 # the pages in the light and the dark scheme, at the width of a desktop and of a phone,
 # for what WCAG 2.2 A and AA ask, also that no page scrolls sideways on a phone, with the
-# locked tools of .github/a11y/: on a pull request those that differ from main, by the
-# digest that main keeps in the cache, and on main and every week every page. A serious
-# or critical violation fails the check, unless .github/a11y-accepted.toml accepts it
-# with its reason. The job that publishes the website signs its provenance, and the job
-# website, which holds no token, asks the published website for its pages.
+# locked tools of .github/a11y/: on a pull request and on main those that differ from the
+# website of main before, by the digest that main keeps in the cache, and every week and
+# by hand every page. A serious or critical violation fails the check, unless
+# .github/a11y-accepted.toml accepts it with its reason, and fails main again until it is
+# fixed. The job that publishes the website signs its provenance, and the job website,
+# which holds no token, asks the published website for its pages.
 # https://github.com/Dennis-Otto/repo-blueprint
 
 on:
@@ -180,7 +181,8 @@ jobs:
         if: steps.site.outputs.build == 'true'
         run: |
           folder=.cache/plugin/privacy
-          [[ ! -d "$folder" ]] || find "$folder" -type f ! -name '*.woff2' ! -name '*.woff'             ! -name '*.ttf' ! -name '*.css' ! -name '*.js' -delete
+          [[ ! -d "$folder" ]] || find "$folder" -type f ! -name '*.woff2' ! -name '*.woff' \
+            ! -name '*.ttf' ! -name '*.css' ! -name '*.js' -delete
       - name: Build the website
         id: build
         if: steps.site.outputs.build == 'true'
@@ -275,16 +277,17 @@ jobs:
       # A pull request opens only the pages that differ from main, which takes a few
       # seconds instead of minutes: it compares with the digest of the commit that it
       # merges into, or else with the newest one, where what main changed since then
-      # only adds pages to open. Without a digest, or when a stylesheet, a script,
-      # mkdocs.yml, the accepted violations or the tools differ, it opens every page,
-      # and the summary says why.
+      # only adds pages to open. A push to main does so with the commit before it, as its
+      # pull request opened these pages already. A stylesheet or a script counts for the
+      # pages that load it; without a digest, or when mkdocs.yml or the tools of the
+      # check differ, the check opens every page, and the summary says why.
       - name: Restore the digest of the website of main
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && github.event_name == 'pull_request' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && contains(fromJSON('["pull_request", "push"]'), github.event_name) }}
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         timeout-minutes: 5
         with:
           path: site-digest.json
-          key: website-digest-${{ github.event.pull_request.base.sha }}-
+          key: website-digest-${{ github.event.pull_request.base.sha || github.event.before }}-
           restore-keys: website-digest-
       - name: Check the accessibility of the website
         id: a11y
@@ -296,21 +299,24 @@ jobs:
         timeout-minutes: 30
         env:
           EVENT: ${{ github.event_name }}
+        # On a push, also the pages that the digest leaves open: those that failed on main,
+        # which stays red until they pass, and those of a run that ended too early.
         run: |
-          if [[ "$EVENT" == pull_request ]]; then
-            node .github/a11y/check.mjs site --changed-since site-digest.json
-          else
-            node .github/a11y/check.mjs site --write-digest site-digest.json
-          fi
+          case "$EVENT" in
+            pull_request) node .github/a11y/check.mjs site --changed-since site-digest.json ;;
+            push) node .github/a11y/check.mjs site --changed-since site-digest.json --write-digest site-digest.json ;;
+            *) node .github/a11y/check.mjs site --write-digest site-digest.json ;;
+          esac
       # Only main saves the digest, as every pull request reads a cache of main, and
-      # also after a violation: a pull request answers for what it changes.
-      - name: Keep the digest of the website for the pull requests
-        if: ${{ !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && hashFiles('site-digest.json') != '' }}
+      # also after a violation, whose page the digest leaves open for the next push: a
+      # pull request answers for what it changes. A second try keeps a digest of its own.
+      - name: Keep the digest of the website for the next runs
+        if: ${{ !cancelled() && steps.a11y.outcome != 'skipped' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && hashFiles('site-digest.json') != '' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         timeout-minutes: 5
         with:
           path: site-digest.json
-          key: website-digest-${{ github.sha }}-${{ github.run_id }}
+          key: website-digest-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
       # The first run of every page on main, with the line baseline = true that an update
       # of the blueprint brings, wrote what it found into .github/a11y-accepted.toml and
       # passes, so that no repository turns red. The fix bot brings that file in its

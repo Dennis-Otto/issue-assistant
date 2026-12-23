@@ -1,35 +1,44 @@
 name: Newest Python
 
 # The checks of scripts/check.sh with the newest release of Python, which warns early
-# of what the next Python of the runners breaks: after every change of main and every
-# week. check-latest takes it from actions/python-versions as soon as it is out, not
+# of what the next Python of the runners breaks: three times a week on main, and by
+# hand. check-latest takes it from actions/python-versions as soon as it is out, not
 # the older Python that the image of the runner keeps in its cache. Not in pull
-# requests: a new Python breaks main and every pull request alike, and no pull request
-# waits for this check. A workflow of its own, so that its warning leaves the CI of
-# main green, whose coverage the report of the PR coach compares every pull request
+# requests nor after a merge: a new Python breaks main and every pull request alike,
+# nobody waits for this check, and a change that only the newest Python refuses shows a
+# few days later (decision 1458). A workflow of its own, so that its warning leaves the
+# CI of main green, whose coverage the report of the PR coach compares every pull request
 # with. Since no pull request shows the warning, a failure keeps one issue open, which
-# names the Python that failed and which the weekly run closes once the checks pass
+# names the Python that failed and which the next run closes once the checks pass
 # again.
 # https://github.com/Dennis-Otto/repo-blueprint
 
 on:
-  push:
-    branches: [main]
   schedule:
-    - cron: "41 3 * * 4"
+    - cron: "41 3 * * 1,4,6"
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# A newer commit of main makes the run for an older one moot.
+# A run by hand on main takes the place of one of the schedule while that still goes; one
+# on another branch leaves it alone.
 concurrency:
-  group: ${{ github.workflow }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# The GitHub CLI of the jobs sends no telemetry to GitHub.
 env:
+  # The GitHub CLI of the jobs sends no telemetry to GitHub.
   GH_TELEMETRY: "false"
+  # Each call of its API asks for the version of the REST API that the steps are
+  # written for (decision 0125).
+  API_VERSION_HEADER: "X-GitHub-Api-Version: 2022-11-28"
+  # The open issue that a bot keeps, for the --jq of the list of the open issues: the one
+  # with the title in TITLE that a bot opened, or a person who belongs to the repository.
+  # An issue of anybody else with that title is theirs, and the bot leaves it alone.
+  OWN_ISSUE: >-
+    .[] | select(.pull_request == null and .title == env.TITLE and (.user.type == "Bot"
+    or (.author_association | IN("OWNER", "MEMBER", "COLLABORATOR")))) | .number
 
 jobs:
   newest-python:
@@ -60,13 +69,14 @@ jobs:
         run: bash scripts/check.sh
 
   # The issue of the warning: a failed run on main opens it or brings it up to date,
-  # and the weekly run closes it once the checks pass with the newest Python again.
+  # and the next one closes it once the checks pass with the newest Python again. A
+  # check that ran out of time counts as failed.
   report:
     name: report
     needs: newest-python
     if: >-
       !cancelled() && github.ref == 'refs/heads/main' &&
-      (needs.newest-python.result == 'failure' || github.event_name == 'schedule')
+      needs.newest-python.result != 'skipped'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -176,13 +186,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          TITLE: The checks fail with the newest Python
           RESULT: ${{ needs.newest-python.result }}
           VERSION: ${{ needs.newest-python.outputs.version }}
           URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          title="The checks fail with the newest Python"
-          number="$(gh issue list --state open --search "\"$title\" in:title" --json number,title \
-            --jq "map(select(.title == \"$title\"))[0].number // empty")"
+          numbers="$(gh api --header "$API_VERSION_HEADER" --paginate \
+            "repos/$GH_REPO/issues?state=open&per_page=100" --jq "$OWN_ISSUE")"
+          number="${numbers%%$'\n'*}"
           if [[ "$RESULT" == success ]]; then
             if [[ -n "$number" ]]; then
               gh issue close "$number" --comment "The checks pass with the newest Python again."
@@ -194,13 +205,18 @@ jobs:
           if [[ -n "$VERSION" ]]; then
             python="Python $VERSION, the newest release"
           fi
+          # A job that its time limit ends is cancelled, such as one whose tests hang.
+          ends="fail"
+          if [[ "$RESULT" == cancelled ]]; then
+            ends="run out of time"
+          fi
           body="$(printf '%s\n\n%s\n' \
-            "The checks of scripts/check.sh fail with $python, which the runners get next. Make them pass with it; the weekly run closes this issue then." \
+            "The checks of scripts/check.sh $ends with $python, which the runners get next. Make them pass with it; the next run that passes closes this issue." \
             "The latest failure: $URL")"
           if [[ -n "$number" ]]; then
             gh issue edit "$number" --body "$body"
           else
-            gh issue create --title "$title" --label maintenance --body "$body"
+            gh issue create --title "$TITLE" --label maintenance --body "$body"
           fi
       - name: Wait until Harden-Runner has removed Docker
         # Harden-Runner removes Docker with apt-get in the background; a job that ends

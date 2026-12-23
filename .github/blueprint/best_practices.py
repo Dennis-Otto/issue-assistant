@@ -76,6 +76,8 @@ TITLE = "The entry on bestpractices.dev differs from the answers of the reposito
 # The issue of the command, which it finds again by this mark in its text.
 MARKER = "<!-- blueprint: best practices entry -->"
 LABELS = ["documentation"]
+# How GitHub names a person who belongs to a repository in what they open there.
+MAINTAINERS = ("OWNER", "MEMBER", "COLLABORATOR")
 # A status that says nothing: .bestpractices.json and the entry leave it unknown.
 UNKNOWN = {"", "?", "unknown"}
 # A field of an OSPS criterion, osps_br_07_01_justification in the file and in the
@@ -460,9 +462,9 @@ def body(
 ) -> str:
     """The text of the issue: the links to open, the answers that differ and why, and
     the texts to enter; with own, the repository has answers of its own in the
-    project file, and with licensed, REUSE.toml gives its license. When the issue would pass the limit of GitHub, it leaves out the
-    texts, which the links carry, and then the last links, which the next weekly run
-    gives once the others are saved."""
+    project file, and with licensed, REUSE.toml gives its license. When the issue
+    would pass the limit of GitHub, it leaves out the texts, which the links carry, and
+    then the last links, which the next weekly run gives once the others are saved."""
     page = f"{SITE}/projects/{number}"
     intro = [
         MARKER,
@@ -563,10 +565,20 @@ def body(
 
 
 def own_issue(client: Client, repo: str) -> Json:
-    """The open issue of the command, or None, found by its mark alone, so that a
-    label that someone takes away opens no second one."""
+    """The open issue of the command, or None, found by its mark and not by its label,
+    so that one that someone takes away opens no second issue. An issue of a stranger
+    with the mark in its text stays as it is: the command writes only into one that a
+    bot opened, or a person who belongs to the repository."""
     for item in client.get_all(f"repos/{repo}/issues?state=open"):
-        if "pull_request" not in item and MARKER in str(item.get("body") or ""):
+        opener = item.get("user") or {}
+        if (
+            "pull_request" not in item
+            and MARKER in str(item.get("body") or "")
+            and (
+                opener.get("type") == "Bot"
+                or item.get("author_association") in MAINTAINERS
+            )
+        ):
             return item
     return None
 
@@ -590,8 +602,9 @@ def keep_issue(
 ) -> Outcome:
     """Opens the one issue while the entry differs from the answers of the repository
     or from the license of its REUSE.toml, keeps its text current and closes it once
-    the entry gives every answer; with dry_run, only says so. A repository without a badge in its README asks nothing, and a site that
-    doesn't answer leaves the issue as it is."""
+    the entry gives every answer; with dry_run, only says so. A repository without a
+    badge in its README asks nothing, and a site that doesn't answer leaves the issue
+    as it is."""
     readme = root / "README.md"
     number = project_number(
         readme.read_text(encoding="utf-8") if readme.is_file() else ""
@@ -702,9 +715,10 @@ def repository_of(template: dict[str, Json]) -> str | None:
 
 def missing_headings(text: str, repo: str, root: Path) -> tuple[str, ...]:
     """The links of a text to a heading of a Markdown file of the repository that the
-    file of the checkout doesn't have, as path#anchor."""
+    file of the checkout doesn't have, as path#anchor. A link may stand in angle
+    brackets, as Markdown writes one on its own."""
     pattern = re.compile(
-        rf"https://github\.com/{re.escape(repo)}/blob/[^/\s]+/([^\s#?<>]+\.md)#(\S+)",
+        rf"https://github\.com/{re.escape(repo)}/blob/[^/\s]+/([^\s#?<>]+\.md)#([^\s<>]+)",
         re.IGNORECASE,
     )
     missing: list[str] = []
