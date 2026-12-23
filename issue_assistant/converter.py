@@ -159,12 +159,12 @@ LT_THAT_STAYS = re.compile(r"\\<(?![!-;=?-~]|\Z)")
 TEXT_TO_READ = re.compile(r"[\[\]`~<\\]|^[(:]")
 # The footnote reference that the converter writes, after which a `(` of the text
 # would make it a link and a `:` at the start of a row a definition.
-FOOTNOTE_REFERENCE = re.compile(r"\[\^[0-9]+\]")
-ESCAPED = re.compile(r"\\([\[\]`<~\\])")
+NUMBERED_FOOTNOTE = re.compile(r"\[\^[0-9]+\]")
+ESCAPED_MARK = re.compile(r"\\([\[\]`<~\\])")
 # An address that a destination holds as it is; any other is written between `<`
 # and `>`, and one with a control character or a line break isn't written.
 BARE_DESTINATION = re.compile(r"[^\s()<>\\\x00-\x1f\x7f]*+")
-CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+ASCII_CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 # The blank rows between the paragraphs of a mail.
 MAIL_BREAK = re.compile(r"\n[ \t]*+\n\s*+")
 # The mention in the name that GitHub may write for one, as `Ann Example (@ann)`.
@@ -199,7 +199,7 @@ def bare(text: str) -> str:
 
 def unescaped(text: str) -> str:
     """The text that `literal` wrote, as it was."""
-    return ESCAPED.sub(r"\1", text)
+    return ESCAPED_MARK.sub(r"\1", text)
 
 
 def destination(address: str) -> str | None:
@@ -207,7 +207,7 @@ def destination(address: str) -> str | None:
     ends; None for one with a control character or a line break."""
     if BARE_DESTINATION.fullmatch(address):
         return address
-    if CONTROL.search(address):
+    if ASCII_CONTROL.search(address):
         return None
     return "<" + re.sub(r"[\\<>]", r"\\\g<0>", address) + ">"
 
@@ -409,9 +409,7 @@ class MarkdownRows:
             data = data[1:]
         if TEXT_TO_READ.search(data):
             data = literal(data)
-            if data.startswith(("(", ":")) and FOOTNOTE_REFERENCE.fullmatch(
-                self.last()
-            ):
+            if data.startswith(("(", ":")) and NUMBERED_FOOTNOTE.fullmatch(self.last()):
                 data = "\\" + data
         self.add(data)
 

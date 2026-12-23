@@ -687,7 +687,7 @@ def code(marks: str) -> bool:
 
 
 QUOTES = frozenset("\"'")
-QUOTE_MARK = re.compile("[\"']")
+QUOTATION_MARK = re.compile("[\"']")
 GOES_ON = frozenset("\"'\r\n")
 
 
@@ -1148,7 +1148,7 @@ def row_reading(
     if equals is None:
         return tag_row(text, position, stop, state)
     reading = tag_row(text, equals.end(), stop, "=")
-    if reading[1] not in QUOTES and QUOTE_MARK.search(text, equals.end(), stop):
+    if reading[1] not in QUOTES and QUOTATION_MARK.search(text, equals.end(), stop):
         reading = max(reading, tag_row(text, position, stop, ""), key=reach)
     return reading
 

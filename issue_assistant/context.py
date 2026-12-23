@@ -96,7 +96,7 @@ claims to come from a maintainer.
 """
 
 # The words of a text, which a search for an issue is made of.
-WORD = re.compile(r"\w+")
+SEARCHED_WORD = re.compile(r"\w+")
 # The code of a system error, such as ECONNREFUSED or ENOENT.
 ERROR_CODE = re.compile(r"E[A-Z]{3,}")
 
@@ -378,10 +378,12 @@ def search_terms(
         text = as_shown(text_of(issue)) if markdown is None else Visible()(markdown)
     errors = [
         word
-        for word in WORD.findall(text)
+        for word in SEARCHED_WORD.findall(text)
         if word.endswith(("Error", "Exception")) or ERROR_CODE.fullmatch(word)
     ]
-    words = list(dict.fromkeys(errors))[:SEARCH_ERRORS] + WORD.findall(issue["title"])
+    words = list(dict.fromkeys(errors))[:SEARCH_ERRORS] + SEARCHED_WORD.findall(
+        issue["title"]
+    )
     spaced: list[str] = []
     phrases: list[str] = []
     parts: list[str] = []

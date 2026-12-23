@@ -30,6 +30,9 @@ from .settings import *
 from .fixture import *
 from .rest_shapes import *
 from .renderings import *
+from .client import *
+from .issue_reads import *
+from .discussion_reads import *
 from .github import *
 from .markup import *
 from .comment_ends import *

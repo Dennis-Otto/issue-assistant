@@ -604,7 +604,7 @@ def test_the_engine_reads_at_most_20_000_characters_of_each_text():
 def test_the_ai_reads_at_most_a_thousand_open_issues(config, monkeypatch, root, capsys):
     """Those that changed last; the search for the words of the issue finds the others.
     Every open issue of a large repository took minutes before the AI began."""
-    monkeypatch.setattr(assistant.github, "MOST_OPEN", 150)
+    monkeypatch.setattr(assistant.issue_reads, "MOST_OPEN", 150)
     monkeypatch.setattr(assistant.context, "MOST_OPEN", 150)
     issues = [make_issue(number, days_ago=300 - number) for number in range(1, 261)]
     github = FakeGitHub(config, *issues)

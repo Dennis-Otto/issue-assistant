@@ -43,6 +43,7 @@ from .errors import AssistantError, GitHubError
 from .github import GitHub
 from .issues import Visible, text_of
 from .markup import (
+    BLANK_ROW,
     FILTERED_TAG,
     INLINE_TAG,
     ROW_MARKUP,
@@ -69,7 +70,7 @@ from .reading import (
     issue_texts,
 )
 from .renderings import ATTACHMENTS_RENDERING_LIMITS
-from .structures import BLANK_ROW, Places, Reader, structures_of
+from .structures import Places, Reader, structures_of
 from .tags import html_parts
 from .threads import withheld
 from .values import command, fence, login

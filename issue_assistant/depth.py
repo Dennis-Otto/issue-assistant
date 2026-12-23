@@ -66,13 +66,13 @@ MARKUP_ENDS = (("<!--", "-->"), ("<![CDATA[", "]]>"), ("<?", "?>"), ("<!", ">"))
 # A fence that opens fenced code, at the start of the text of a row; the marks of a
 # row of no container but quotes, each indented by less than four columns; and an
 # HTML block in which a fence is none, past blank rows.
-FENCE_OPENING = re.compile(rf"`{{3,}}+(?=[^`\r\n]*+{END})|~{{3,}}+")
+FENCE_OPENS = re.compile(rf"`{{3,}}+(?=[^`\r\n]*+{END})|~{{3,}}+")
 QUOTES_ONLY = re.compile(r"(?:[ ]{0,3}>[ ]?+)*+[ ]{0,3}")
 RAW_BLOCK = re.compile(r"<(?i:pre|script|style|textarea)(?=[\t\n\f\r />]|\Z)")
 # For shallow: a row of a fence at the start of a row, with no marks but up to three
 # blanks before it; and
 # a row that may start an HTML block after its marks.
-FENCE_ROW = re.compile(
+PLAIN_FENCE_ROW = re.compile(
     rf"{ROW_START}[ ]{{0,3}}(?P<run>`{{3,}}+|~{{3,}}+)(?P<info>[^\r\n]*+)"
 )
 HTML_START_ROW = re.compile(rf"{ROW_START}[ \t>*+.)0-9-]*+<")
@@ -378,7 +378,7 @@ class Depth:
         if text.startswith("<", body):
             self.held = True
             return False
-        opening = FENCE_OPENING.match(text, body, end)
+        opening = FENCE_OPENS.match(text, body, end)
         if opening is None or not QUOTES_ONLY.fullmatch(marks):
             return False
         self.code = (marks, opening[0])
@@ -623,7 +623,7 @@ def without_code(text: str) -> str | None:
     if RAW_BLOCK.search(text):
         return None
     pieces, position, opened = [], 0, None
-    for row in FENCE_ROW.finditer(text):
+    for row in PLAIN_FENCE_ROW.finditer(text):
         run, info = row["run"], row["info"]
         if opened is None:
             if run[0] == "~" or "`" not in info:

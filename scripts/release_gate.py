@@ -70,7 +70,7 @@ AGAIN = (
 
 # The version of GitHub's REST API that every call asks for, that of the issue
 # assistant: the job's sparse checkout holds this script alone, so it keeps a copy of
-# API_VERSION_HEADER of issue_assistant/github.py, which tests/test_release_gate.py
+# API_VERSION_HEADER of issue_assistant/client.py, which tests/test_release_gate.py
 # keeps equal.
 API_VERSION_HEADER = "X-GitHub-Api-Version: 2022-11-28"
 

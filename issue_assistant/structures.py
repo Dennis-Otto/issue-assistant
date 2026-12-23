@@ -22,8 +22,9 @@ from bisect import bisect_left, bisect_right
 from dataclasses import dataclass, field
 
 from .code_languages import CODE_LANGUAGES
-from .depth import deep_spans
+from .depth import END, Span, deep_spans, width
 from .markup import (
+    BLANK_ROW,
     BLOCK_TAGS,
     COMMENT_START,
     CONTAINER,
@@ -60,8 +61,6 @@ TITLE_NOTE = ""
 # a fence or of the `lang` of a `<pre>`, in small letters: `Mermaid` is code.
 DRAWN = frozenset({"mermaid", "geojson", "topojson", "stl"})
 
-# Where a row ends, also with `endpos`.
-END = r"(?=[\r\n]|\Z)"
 # The marks of the quotes at the start of a row, each with the blanks before it; a
 # mark of a list item; and the text of a row after the marks of its quotes and its
 # list items, and the blanks after them.
@@ -121,8 +120,6 @@ LISTED = re.compile(
     r"^(?:[ \t]*+>)*+[ \t]*+(?:(?:[-+*]|\d{1,9}[.)])(?:[ \t]|$)|\[\^[^\]\r\n]++\]:)",
     re.MULTILINE,
 )
-
-Span = tuple[int, int]
 
 
 @dataclass
@@ -572,12 +569,6 @@ def row_spans(text: str) -> list[Span]:
     return rows
 
 
-def width(blanks: str) -> int:
-    """How many columns some marks and blanks take, a tab up to the next multiple of
-    four."""
-    return len(blanks.expandtabs(4))
-
-
 def indent(marks: str) -> int:
     """How many columns the blanks after the last `>` of the marks at the start of
     a row take, as CommonMark counts them: from the column where they start, a tab
@@ -1013,7 +1004,6 @@ UNSURE = re.compile(r"[<`$]|\]\(")
 INDENTED_ROW = re.compile(r" {0,3}\t| {4}")
 HEADING = re.compile(r"#{1,6}(?:[ \t]|$)")
 # A blank row, also one of the marks of quotes alone: it ends a paragraph.
-BLANK_ROW = re.compile(rf"{ROW_START}[ \t>]*+{END}")
 BLANK = re.compile(r"[ \t]")
 # What ends a run of characters that a destination can be.
 RUN_ENDS = " \t\r\n"

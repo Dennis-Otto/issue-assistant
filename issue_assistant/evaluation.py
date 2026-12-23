@@ -13,14 +13,14 @@ from collections.abc import Callable, Iterable
 from contextlib import ExitStack
 from copy import deepcopy
 from dataclasses import dataclass, field, replace
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from itertools import islice
 from pathlib import Path
 from typing import Any
 
 from .actionlint import load_yaml
 from .answer import parse_answer
-from .applying import other_issue, questions, vouched_for
+from .applying import OPENING, other_issue, questions, vouched_for
 from .cleaning import code_span, one_line
 from .constants import MOST_EVALUATED, MUTED, NEEDS_INFO, NO_PRIORITY
 from .context import discussions_of, write_context
@@ -70,10 +70,6 @@ from .running import (
 )
 from .settings import Config, label_names, limit, task_run
 from .values import command, created, login, moment, stamp
-
-# The moment that it replays: a minute after the issue was opened, when it had the
-# labels of its form and the analysis would have started.
-OPENING = timedelta(minutes=1)
 
 # An address in a comment, without the punctuation that ends the sentence after it.
 WEB_ADDRESS = re.compile(r"https?://[^\s)<>\]]*[^\s)<>\].,:;!?]")
