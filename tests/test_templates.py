@@ -2231,7 +2231,8 @@ def without_attachments(job):
     """A job of the AI of the issues without what only the issues have: the job
     attachments that it needs, the step that takes its files, and GitHub's results
     service for them on the runner in reserve (decision 0033), and the switch
-    reading of #521, for which the discussions pass cleaned. Discussions have no
+    reading of #521, for which the discussions pass cleaned, and the output read-at,
+    since the assistant follows up on no answer in a discussion. Discussions have no
     attachments yet."""
     steps = [
         dict(
@@ -2253,7 +2254,10 @@ def without_attachments(job):
     condition = job["if"].replace(
         "!cancelled() && needs.event.result == 'success' && ", ""
     )
-    return dict(job, needs="event", steps=steps, **{"if": condition})
+    outputs = {
+        name: value for name, value in job["outputs"].items() if name != "read-at"
+    }
+    return dict(job, needs="event", steps=steps, outputs=outputs, **{"if": condition})
 
 
 def with_the_discussions_reading(given):
@@ -3034,11 +3038,16 @@ def test_the_answer_reaches_github_only_through_the_checks():
         == {
             "engine": "${{ steps.engine.outputs.engine }}",
             "answer": f"${{{{ {answers} }}}}",
+            # A number of seconds, of which apply takes no other form (read_moment).
+            "read-at": "${{ steps.context.outputs.read-at }}",
         }
     )
     (apply_step,) = [
         step for step in JOBS["apply"]["steps"] if step.get("uses") == TOOL
     ]
+    assert apply_step["with"]["read-at"] == (
+        f"${{{{ needs.analyze.outputs.read-at || needs.{RESERVE}.outputs.read-at }}}}"
+    )
     assert apply_step["with"]["command"] == "apply"
     # From whichever of the two jobs of the AI ran, or, in the smoke test alone, the
     # answer of its file.
@@ -3198,6 +3207,12 @@ def test_the_discussions_analyze_as_the_issues_do():
         if name == "event":
             assert ours[0].pop("reading") == "cleaned"
             assert theirs[0].pop("reading") == "${{ inputs.reading }}"
+        else:
+            # Only the questions on an issue wait for an answer.
+            theirs = [
+                {key: value for key, value in given.items() if key != "read-at"}
+                for given in theirs
+            ]
         assert ours == theirs, name
 
 

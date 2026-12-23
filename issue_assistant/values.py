@@ -4,20 +4,37 @@ and workflow commands."""
 from __future__ import annotations
 
 import difflib
+import os
 import re
 from collections.abc import Iterable
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 
+def in_a_run() -> bool:
+    """Whether GitHub Actions runs the command, not a person on their computer."""
+    return os.environ.get("GITHUB_ACTIONS") == "true"
+
+
+def one_row(message: str) -> str:
+    """The message on one line, without the older form of a workflow command, which
+    the runner takes anywhere in a line, such as `##[add-mask]`."""
+    return " ".join(message.split()).replace("##[", "## [")
+
+
 def command(name: str, message: str) -> None:
-    """Print a workflow command, such as an error or a notice, with its message.
+    """Print a workflow command, an error, a warning or a notice, with its message.
 
     The runner reads every line of the log that starts with `::` as a command, such
     as `::add-mask::` or `::stop-commands::`. Escaped as GitHub's Actions toolkit
     escapes it, the message stays on its line, so that no text in it, such as the
-    engine's, can start another command.
+    engine's, can start another command. A person reads the message behind its name,
+    such as `error: `, on one line too, which is no command where a runner reads it
+    after all.
     """
+    if not in_a_run():
+        print(f"{name}: {one_row(message)}")
+        return
     escaped = message.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
     print(f"::{name}::{escaped}")
 

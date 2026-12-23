@@ -444,6 +444,30 @@ def test_an_answer_before_the_reminder_ends_the_waiting_too(config):
     assert github.labels_of(12) == {"bug"}
 
 
+@pytest.mark.parametrize(
+    ("read", "labeled", "waits"),
+    [
+        # Written after the AI had read the issue, and before its questions came in.
+        (16.01, 16, False),
+        # The AI had read it and asks all the same.
+        (16.001, 16, True),
+        # A maintainer asked anew by hand, a day after.
+        (16.01, 15, True),
+    ],
+)
+def test_what_came_in_while_the_ai_read_ends_the_waiting(config, read, labeled, waits):
+    github = waiting(config, labeled)
+    moment = int((NOW - timedelta(days=read)).timestamp())
+    github.comment_store[12] = [
+        make_comment(1, "reporter", "I forgot the log: boom", 16.005),
+        analysis(2, days_ago=16, questions=1, read=moment),
+    ]
+    done = assistant.sweep(github, NOW)
+    answered = "#12: the reporter answered; no longer waiting."
+    assert (answered in done) is not waits
+    assert ("needs-info" in github.labels_of(12)) is waits
+
+
 def test_an_edit_of_the_text_that_the_event_missed_ends_the_waiting(config):
     """The questions ask for an answer in a comment or by an edit of the issue."""
     github = reminded(config, 20, 5)

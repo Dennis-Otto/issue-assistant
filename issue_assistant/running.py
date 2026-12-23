@@ -22,7 +22,7 @@ from .engines import ENGINES, Cli, Engine, Run, engine_named
 from .errors import AssistantError
 from .paths import CONTEXT, ENGINE_LOCKS, SETTINGS
 from .settings import Config, task_run
-from .values import command, fence
+from .values import command, fence, in_a_run
 
 
 def output(name: str, value: str) -> None:
@@ -69,7 +69,7 @@ def summary(
     # text alone: the runner reads every other output, also that of a container. Git
     # Bash on Windows can be a terminal that Python takes for a pipe, hence `by_hand`.
     terminal = by_hand or sys.stdout.isatty()
-    if terminal and os.environ.get("GITHUB_ACTIONS") != "true":
+    if terminal and not in_a_run():
         print(text)
     else:
         token = os.urandom(16).hex()

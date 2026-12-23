@@ -169,10 +169,11 @@ def handle_event(
             )
             reopened.notes[:0] = plan.notes
             return limited(github, reopened, issue, at, config)
-        if issue["state"] == "open" and by_reporter and current & {NEEDS_INFO, STALE}:
+        if issue["state"] == "open" and by_reporter:
             # A follow-up of an edit that also ticked the box stops at the mute here.
-            plan = answered(github, issue, config, plan)
-            return limited(github, plan, issue, moment(issue["updated_at"]), config)
+            at = moment(issue["updated_at"])
+            if answer := answered(github, issue, at, config, plan):
+                return limited(github, answer, issue, at, config)
         plan.notes.append("Edit without a pending question.")
         return plan
     if name == "issue_comment" and action == "created":
@@ -643,9 +644,9 @@ def handle_comment(
         github.remove_label(number, POSSIBLE_DUPLICATE)
         plan.notes.append("A comment stopped the duplicate closing.")
     if login(comment.get("user")) == author:
-        if current & {NEEDS_INFO, STALE}:
-            plan = answered(github, issue, config, plan)
-            return limited(github, plan, comment, created(comment), config)
+        at = created(comment)
+        if answer := answered(github, issue, at, config, plan):
+            return limited(github, answer, comment, at, config)
         return plan
     if is_maintainer(comment):
         if STALE in current:

@@ -558,6 +558,16 @@ def test_numbers_of_the_result_that_are_none_are_left_out(sample_config):
     )
 
 
+def test_the_bare_step_of_the_marketplace_says_what_to_do(monkeypatch, capsys):
+    """*Use latest version* there gives a step with an empty command, which ended in
+    the list of all sixteen."""
+    monkeypatch.setattr(sys, "argv", ["issue_assistant", ""])
+    assert assistant.main() == 2
+    out = capsys.readouterr()
+    assert out.out.startswith("::error::The step names no command. command: check ")
+    assert out.out.endswith("issue-assistant/getting-started.html\n") and not out.err
+
+
 def test_the_context_command_writes_multiline_outputs(
     monkeypatch, tmp_path, root, config
 ):
@@ -572,7 +582,9 @@ def test_the_context_command_writes_multiline_outputs(
     )
     assert code == 0
     assert re.match(r"prompt<<EOF_[0-9a-f]{16}\nYou are the issue assistant", outputs)
-    assert re.search(r"\nschema=\{.*\}\nengine-args=\n$", outputs)
+    # The moment of the frozen clock, for the marker of the comment of apply.
+    read = int(NOW.timestamp())
+    assert re.search(rf"\nschema=\{{.*\}}\nengine-args=\nread-at={read}\n$", outputs)
 
 
 @pytest.mark.parametrize(

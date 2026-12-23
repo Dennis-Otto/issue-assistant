@@ -544,13 +544,57 @@ class Problems:
     unknown: list[str] = field(default_factory=list)
 
 
+# What Python says of a file that isn't TOML: the line of the mistake, and a section
+# that stands twice, with the parts of its name.
+TOML_LINE = re.compile(r"\(at line (\d+), column \d+\)")
+TOML_TWICE = re.compile(r"Cannot declare \(([^()]*)\) twice")
+# A line that writes a value as YAML does, and one whose text has no quotes.
+YAML_ROW = re.compile(r"\s*(?:- )?([\w-]+):(?:\s+(\S.*?))?\s*")
+BARE_TEXT = re.compile(r"\s*([\w-]+)\s*=\s*([A-Za-z][\w .@/-]*?)\s*(?:#.*)?")
+CURLY_QUOTES = re.compile("[\u2018\u2019\u201c\u201d\u201e\u00ab\u00bb]")
+
+
+def toml_hint(text: str, error: str) -> str:
+    """The line of the mistake that Python found in a settings file, and what its
+    author probably meant: the mistakes of somebody who writes TOML for the first
+    time, such as text without quotes, a section pasted from the guide below the one
+    that is there, or YAML."""
+    found = TOML_LINE.search(error)
+    rows = text.splitlines()
+    if not found or int(found[1]) > len(rows):
+        return ""
+    row = rows[int(found[1]) - 1]
+    said = f". The line says: {row.strip()[:80]}"
+    if twice := TOML_TWICE.search(error):
+        name = ".".join(re.findall(r"'([^']*)'", twice[1]))
+        return (
+            f"{said}. The section [{name}] is there already, further up: write its "
+            "keys there, and leave out the second one"
+        )
+    if CURLY_QUOTES.search(row):
+        return f'{said}. Text stands in straight quotes: name = "{DEFAULT_ENGINE}"'
+    if bare := BARE_TEXT.fullmatch(row):
+        return f'{said}. Text stands in quotes: {bare[1]} = "{bare[2]}"'
+    if yaml := YAML_ROW.fullmatch(row):
+        form = f'{yaml[1]} = "{yaml[2]}"' if yaml[2] else f"[{yaml[1]}]"
+        return f"{said}. That is YAML; TOML writes {form}"
+    return said
+
+
 def read_toml(path: Path, where: PurePosixPath) -> dict[str, Any]:
     """A settings file; one that isn't TOML stops every command. The mark of the byte
     order that some editors of Windows put before its first line is no part of it."""
     try:
-        return tomllib.loads(path.read_text(encoding="utf-8-sig"))
-    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as error:
-        raise SettingsError([f"{where} is no valid TOML: {error}"]) from None
+        text = path.read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError as error:
+        raise SettingsError(
+            [f"{where} is no valid TOML: {error}. Save the file as UTF-8"]
+        ) from None
+    try:
+        return tomllib.loads(text)
+    except tomllib.TOMLDecodeError as error:
+        hint = toml_hint(text, str(error))
+        raise SettingsError([f"{where} is no valid TOML: {error}{hint}"]) from None
 
 
 def load_labels(path: Path, problems: Problems) -> tuple[Label, ...]:

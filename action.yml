@@ -36,6 +36,10 @@ inputs:
     description: The execution file of the engine's action, whose numbers usage reports
     required: false
     default: ""
+  read-at:
+    description: When context began to read the issue, its output read-at, for apply, so that what the reporter writes after it answers the questions of the comment
+    required: false
+    default: ""
   dry-run:
     description: Only report what would be written
     required: false
@@ -89,6 +93,9 @@ outputs:
   schema:
     description: The JSON schema of the engine's answer, in its strict form for an engine that wants one
     value: ${{ steps.run.outputs.schema }}
+  read-at:
+    description: When context began to read the issue, in seconds since 1970, for the input read-at of apply
+    value: ${{ steps.run.outputs.read-at }}
   engine-args:
     description: The arguments that the engine's action adds to its command line, such as the rules, as JSON; empty for an engine without any
     value: ${{ steps.run.outputs.engine-args }}
@@ -130,6 +137,7 @@ runs:
         ENGINE: ${{ inputs.engine }}
         READY_ENGINES: ${{ inputs.ready-engines }}
         EXECUTION_FILE: ${{ inputs.execution-file }}
+        READ_AT: ${{ inputs.read-at }}
         DRY_RUN: ${{ inputs.dry-run }}
         READING: ${{ inputs.reading }}
         GH_TOKEN: ${{ inputs.github-token }}

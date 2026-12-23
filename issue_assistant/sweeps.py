@@ -29,7 +29,7 @@ from .constants import (
     STALE,
 )
 from .decisions import issue_language, language_texts, shown_by
-from .digests import asked_since, asking, awaits_reopening, closing_day
+from .digests import answers_since, asked_since, asking, awaits_reopening, closing_day
 from .errors import GitHubError, SweepIncomplete
 from .github import GitHub
 from .issues import (
@@ -821,14 +821,15 @@ def sweep_waiting(
     author = login(issue.get("user"))
     comments = github.comments(number)
     since = asked_since(github, issue, comments)
+    heard = answers_since(issue, comments, since)
     current = label_names(issue)
     waiting = [name for name in (NEEDS_INFO, STALE) if name in current]
     if any(
         login(comment.get("user")) == author
-        and created(comment) > since
+        and created(comment) > heard
         and conversing(issue, comment)
         for comment in comments
-    ) or edited_since(github, issue, since):
+    ) or edited_since(github, issue, heard):
         # The event workflow missed the answer, for example while it was switched off.
         return relabeled(
             github,

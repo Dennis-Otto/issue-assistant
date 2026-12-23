@@ -13,6 +13,7 @@ from support import (
     WEB,
     FakeGitHub,
     analysis,
+    at,
     event,
     make_answer,
     make_comment,
@@ -23,6 +24,102 @@ from support import (
 )
 
 # Follow-ups and the maintainer's questions
+
+
+def asked_while_reading(config, *, read, days_ago=0.02, questions=1):
+    """An issue whose analysis asked its reporter for the log just now, after the AI
+    had read the issue `read` days ago, and the issue as an event from before the
+    questions gives it, without `needs-info`."""
+    before = make_issue(labels=("bug", "needs-triage"), days_ago=days_ago)
+    github = FakeGitHub(config, before)
+    moment = int((NOW - timedelta(days=read)).timestamp())
+    asked = {"questions": questions} | ({"read": moment} if questions else {})
+    github.comment_store[12] = [analysis(days_ago=0, **asked)]
+    github.add_labels(12, ["needs-info"] if questions else [])
+    return github, before
+
+
+def test_what_the_reporter_adds_while_the_ai_reads_answers_its_questions(config):
+    """Reporters add the forgotten log within a minute. The run of that comment waits
+    for the analysis, which then asks for the log, and its event has the labels from
+    before: the comment was dropped, and the issue closed for a missing answer."""
+    github, before = asked_while_reading(config, read=0.01)
+    log = make_comment(2, "reporter", "I forgot the log: boom", 0.005)
+    github.comment_store[12].insert(0, log)
+    plan = assistant.handle_event(
+        github, "issue_comment", event("created", before, comment=log), config
+    )
+    assert (plan.mode, plan.notes) == ("follow-up", ["The reporter answered."])
+    assert github.labels_of(12) == {"bug", "needs-triage"}
+
+
+def test_an_edit_while_the_ai_reads_answers_its_questions(config):
+    github, before = asked_while_reading(config, read=0.01)
+    text = f"{BUG_BODY}\n\nThe log: boom"
+    changes = github.edit(12, "reporter", body=text)
+    edited = {**before, "body": text, "updated_at": at(0.005)}
+    payload = event("edited", edited, changes=changes)
+    plan = assistant.handle_event(github, "issues", payload, config)
+    assert plan.mode == "follow-up"
+    assert "needs-info" not in github.labels_of(12)
+
+
+@pytest.mark.parametrize("labels", [(), ("needs-info",)])
+def test_what_the_ai_had_read_before_it_asked_answers_nothing(config, labels):
+    """Such as the first of two comments in a row: the follow-up read both and still
+    asks for the version, so the issue goes on waiting."""
+    github, before = asked_while_reading(config, read=0.004)
+    before["labels"] += [{"name": name} for name in labels]
+    log = make_comment(2, "reporter", "The log: boom", 0.005)
+    github.comment_store[12].insert(0, log)
+    plan = assistant.handle_event(
+        github, "issue_comment", event("created", before, comment=log), config
+    )
+    assert plan.mode == "none"
+    assert plan.notes == ["The assistant had read this before it asked."]
+    assert "needs-info" in github.labels_of(12)
+
+
+@pytest.mark.parametrize("questions", [0, 1])
+def test_a_comment_answers_nothing_once_the_issue_doesn_t_wait(config, questions):
+    """The analysis asked nothing, or a maintainer took `needs-info` away since."""
+    github, before = asked_while_reading(config, read=0.01, questions=questions)
+    github.store[12]["labels"] = [{"name": "bug"}]
+    more = make_comment(2, "reporter", "By the way", 0.005)
+    github.comment_store[12].insert(0, more)
+    plan = assistant.handle_event(
+        github, "issue_comment", event("created", before, comment=more), config
+    )
+    assert (plan.mode, plan.notes) == ("none", [])
+
+
+def test_a_comment_with_questions_records_when_the_ai_read_the_issue(
+    config, monkeypatch, tmp_path, root
+):
+    """`context` says when it began to read, the workflow hands it on, and the marker
+    of the comment keeps it; without a question, or with a moment that can't be, the
+    marker stays as it was."""
+    answer = make_answer(missing_information=["The log."])
+    for given, asks, kept in (
+        (str(int(NOW.timestamp()) - 60), answer, True),
+        (str(int(NOW.timestamp()) - 60), make_answer(), False),
+        (str(int(NOW.timestamp()) + 60), answer, False),
+        ("1; rm", answer, False),
+        ("", answer, False),
+    ):
+        github = FakeGitHub(config, make_issue())
+        run_main(
+            monkeypatch,
+            tmp_path,
+            root,
+            github,
+            *("apply", "--issue", "12", "--mode", "triage"),
+            RESULT=json.dumps(asks),
+            READ_AT=given,
+        )
+        (body,) = github.posted(12)
+        assert (f"questions=1 read={given} engine=claude -->" in body) is kept
+        assert ("read=" in body) is kept
 
 
 def test_a_follow_up_thanks_and_asks_what_is_still_missing(config):

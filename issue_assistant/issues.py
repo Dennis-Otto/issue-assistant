@@ -6,7 +6,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from .cleaning import shown_references
@@ -530,6 +530,25 @@ def edited_since(github: GitHub, issue: dict[str, Any], since: datetime) -> bool
     """
     edit = github.last_edit(issue["number"])
     return edit is not None and edit[0] == login(issue.get("user")) and edit[1] > since
+
+
+def read_before_asking(comments: list[dict[str, Any]]) -> datetime | None:
+    """The moment at which the AI read the issue for the last questions of the
+    assistant, which their marker records; None when the assistant asked nothing last,
+    or in a comment from before it recorded the moment.
+
+    What the reporter wrote after it answers the questions, also when it came in
+    before them: minutes pass until the answer of the AI is checked and posted, and
+    more when the jobs wait for their runners."""
+    asks = [found for comment in comments if (found := marker(comment))]
+    kind, said = next(
+        (found for found in reversed(asks) if found[0] in {"analysis", "follow-up"}),
+        ("", {}),
+    )
+    read = said.get("read", "")
+    if said.get("questions") != "1" or not re.fullmatch(r"\d{1,10}", read):
+        return None
+    return datetime.fromtimestamp(int(read), UTC)
 
 
 def runs_of(comment: dict[str, Any]) -> list[int]:

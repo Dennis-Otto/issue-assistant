@@ -216,6 +216,81 @@ def test_a_file_that_is_no_toml_stops_every_command(
         assert reason in out and "Traceback" not in out
 
 
+@pytest.mark.parametrize(
+    ("content", "hint"),
+    [
+        ("name = claude", 'name = claude. Text stands in quotes: name = "claude"'),
+        (
+            "name = \u201cclaude\u201d",
+            'Text stands in straight quotes: name = "claude"',
+        ),
+        ("name: claude", 'That is YAML; TOML writes name = "claude"'),
+        ("engine:\n  name: claude", "engine:. That is YAML; TOML writes [engine]"),
+        # A section pasted from the guide below the one of the starter.
+        (
+            "[engine]\nmax_turns = 9\n[lifecycle]\n[engine]",
+            "[engine]. The section [engine] is there already, further up: write its "
+            "keys there, and leave out the second one",
+        ),
+        # Any other mistake: its line alone, cut off when it is long.
+        ("max_turns = 4 0" + "0" * 90, "The line says: max_turns = 4 0" + "0" * 65),
+        # The end of the file, where Python names no line, or one after the last.
+        ("[engine", ""),
+        ('name = """', ""),
+    ],
+)
+def test_a_mistake_of_somebody_new_to_toml_is_explained(root, content, hint):
+    (root / CONFIG).write_text(content, encoding="utf-8")
+    with pytest.raises(assistant.SettingsError) as refused:
+        assistant.load_config(root, REPOSITORY)
+    (problem,) = refused.value.problems
+    assert problem.startswith(f"{CONFIG} is no valid TOML: ") and "\n" not in problem
+    assert problem.endswith(hint) if hint else "The line says" not in problem
+
+
+def test_a_file_of_another_encoding_says_how_to_save_it(root):
+    (root / CONFIG).write_text("[engine]\n", encoding="utf-16")
+    with pytest.raises(assistant.SettingsError, match=r"Save the file as UTF-8$"):
+        assistant.load_config(root, REPOSITORY)
+
+
+def test_a_person_reads_each_finding_of_the_check_once(
+    monkeypatch, tmp_path, root, capsys
+):
+    """On a computer, `check` shows one list, without the lines that only a runner
+    reads. A finding stays on one line there, so that none starts a command where a
+    runner reads it after all."""
+
+    def run():
+        env = {"GITHUB_ACTIONS": ""}
+        code, _, summary = run_main(monkeypatch, tmp_path, root, None, "check", **env)
+        (tmp_path / "summary").unlink()
+        out = capsys.readouterr().out
+        assert out == summary and "::" not in out
+        return code, out.splitlines()[2:]
+
+    assert run() == (0, ["- Everything fits."])
+    with (root / assistant.FIREWALL).open("a", encoding="utf-8") as policy:
+        policy.write("  - api.openai.com\n")
+    code, (fits, note) = run()
+    assert (code, fits) == (0, "- Everything fits.")
+    assert note.startswith("- note: .github/egress-firewall.yaml still lets")
+    (root / CONFIG).write_text(
+        '[engine]\nname = "claude"\n[links]\nhosts = ["a\\n;;add-mask;;b"]\n',
+        encoding="utf-8",
+    )
+    code, (fix, _) = run()
+    assert code == 1
+    assert fix == f"- fix: {CONFIG}: a ;;add-mask;;b is no host name"
+
+
+def test_a_person_reads_an_error_without_the_command_of_a_runner(monkeypatch, capsys):
+    monkeypatch.setenv("GITHUB_ACTIONS", "")
+    assistant.command("error", "50 % of\n::add-mask::it and ##[add-mask]that")
+    said = "error: 50 % of ::add-mask::it and ## [add-mask]that\n"
+    assert capsys.readouterr().out == said
+
+
 def test_the_settings_are_read_after_the_mark_of_the_byte_order(root):
     """Notepad and other editors of Windows may save a file of UTF-8 with that mark."""
     before = assistant.load_config(root, REPOSITORY)
@@ -458,8 +533,8 @@ def test_check_names_the_file_of_a_host_that_is_no_host_name(root):
     config = assistant.load_config(root, REPOSITORY, lenient=True)
     hosts = [problem for problem in assistant.check(config) if "no host" in problem]
     assert hosts == [
-        f"{CONFIG}: https://a.example/ is no host name",
-        f"{PROJECT_CONFIG}: https://b.example/ is no host name",
+        f"{CONFIG}: https://a.example/ is no host name; write a.example",
+        f"{PROJECT_CONFIG}: https://b.example/ is no host name; write b.example",
     ]
 
 
@@ -1847,7 +1922,7 @@ def test_the_install_command_sets_up_github(monkeypatch, tmp_path, capsys):
     assert out[out.index("set up owner/project on GitHub:") + 1] == (
         "created the environment issue-assistant"
     )
-    assert out[-2] == AUTO_CLOSE
+    assert out[out.index("next:") - 1] == AUTO_CLOSE
     # Without gh, nothing happens on GitHub.
     monkeypatch.setattr(assistant.shutil, "which", lambda name: None)
     code, _, _ = run_main(monkeypatch, tmp_path, target, github, *argv)
@@ -2697,7 +2772,8 @@ def test_config_problems_are_found(config, root):
     )
     assert assistant.check_config(broken) == [
         ".github/issue-assistant/config.toml: unknown engine unknown; known engines: claude, codex, copilot, gemini",
-        ".github/issue-assistant/config.toml: https://evil.example/path is no host name",
+        ".github/issue-assistant/config.toml: https://evil.example/path is no host name; "
+        "write evil.example",
         ".github/issue-assistant/config.toml: max_per_day must be a whole number, "
         "0 or more",
         ".github/issue-assistant/config.toml: max_per_author_per_day must be a whole "
@@ -2900,14 +2976,18 @@ def test_the_install_command_writes_into_the_workspace(monkeypatch, tmp_path, ca
     assert "wrote .github/workflows/issue-assistant.yml" in out
     # What is left to do, with the command of the check of this checkout, and the
     # updates, which the empty folder has no tool for.
-    assert out.splitlines()[-1] == (
-        "next: describe the project in .github/issue-assistant/project.md, run "
-        f"PYTHONPATH={package.as_posix()} python3 -P -m issue_assistant check, turn on "
-        "updates by Dependabot or Renovate, as "
-        "https://dennis-otto.github.io/issue-assistant/getting-started.html"
-        "#turn-on-updates shows, commit, push, let check --github ask GitHub whether all is ready, and try it under Actions > Issue "
-        "assistant > Run workflow"
-    )
+    check = f"PYTHONPATH={package.as_posix()} python3 -P -m issue_assistant check"
+    guide = "https://dennis-otto.github.io/issue-assistant/getting-started.html"
+    assert out.partition("\nnext:\n")[2].splitlines() == [
+        "1. describe the project in .github/issue-assistant/project.md, which the AI "
+        "reads first",
+        f"2. see whether all fits: {check}",
+        f"3. turn on updates by Dependabot or Renovate: {guide}#turn-on-updates",
+        "4. commit and push to the default branch",
+        f"5. see what is missing on GitHub: {check} --github",
+        "6. try it: Actions > Issue assistant > Run workflow, with the number of an "
+        "issue",
+    ]
     assert "# v1.2.3" in (target / ".github/workflows/labels.yml").read_text("utf-8")
     code, _, _ = run_main(
         monkeypatch,
@@ -2956,9 +3036,9 @@ def test_install_leaves_the_updates_out_where_a_tool_moves_the_pins(
         monkeypatch, tmp_path, target, None, "install", "--ref", REF, "--version", "v1"
     )
     assert code == 0
-    last = capsys.readouterr().out.splitlines()[-1]
-    assert "issue_assistant check, commit, push, let check --github" in last
-    assert "Dependabot" not in last
+    _, _, steps = capsys.readouterr().out.partition("\nnext:\n")
+    assert "issue_assistant check\n3. commit and push" in steps
+    assert "Dependabot" not in steps
 
 
 UPDATES_WARNING = (
