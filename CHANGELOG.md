@@ -6,11 +6,22 @@ All notable changes of the issue assistant. The complete notes of every version,
 
 ## [1.23.0](https://github.com/Dennis-Otto/issue-assistant/compare/v1.22.0...v1.23.0) (2026-12-23)
 
-
 ### Features
 
-* no run of the AI for a conversation that moved on, and no analysis on the wrong issue ([#754](https://github.com/Dennis-Otto/issue-assistant/issues/754)) ([8d6b776](https://github.com/Dennis-Otto/issue-assistant/commit/8d6b7765037db6708361cd079fb6f149c07d5f52))
-* the set-up offers Discussions and private reporting, and the check finds a misspelt category ([#755](https://github.com/Dennis-Otto/issue-assistant/issues/755)) ([48e038c](https://github.com/Dennis-Otto/issue-assistant/commit/48e038c0e68b0ba76709b0c30a209fc95a4803f0))
+- **No run of the AI for a conversation that moved on.** A run can wait half an hour for a runner. Right before the AI starts, the assistant now looks whether the issue is still open, unlocked and unmuted, and whether a maintainer answered it meanwhile; the AI then skips the run, and nothing is posted or spent. A maintainer who answers while the AI reads gets the labels alone, and the analysis stands in the summary of the run. `/assistant again` and a run by hand work as before.
+- **One run for two comments in a row.** Comments that the maintainers, or the reporter after a release, write within an hour of each other are read as one, by the run of the last. A maintainer's comment that the reporter answered already, or on an issue that a bot opened, starts none.
+- **A very long thread gets an answer.** The AI reads the first and the newest comments of a thread of more than 200,000 characters, and its comment says how many it read, in every language. Before, such a run could end at its dollars or its turns.
+- **Faster in a repository with thousands of issues.** An analysis reads the 1,000 open issues that changed last, and those that a search finds, in place of every open one: with 5,000 open issues, that took over four minutes before the AI began. The morning sweep works through hundreds of waiting issues from the oldest on, and one that runs out of requests goes on the next morning, where it did nothing at all before.
+- **`install --setup` offers to turn on Discussions and private vulnerability reporting** where the chooser of new issues links them or `answer_categories` names a category. Until now, both links of the starter led nowhere until you found the two settings. It asks for each in the terminal and changes nothing without a yes.
+- **`check --github` finds a misspelt category.** A category of `[discussions] answer_categories` that the repository doesn't have got no answer, and nothing said why. The check now names it with the categories that are there.
+- **`check --github` names the workflows that aren't on the default branch yet in one line,** in place of the same sentence for each.
+
+### Fixed
+
+- **A transferred issue no longer sends its analysis to another one.** When a maintainer transferred an issue while the AI read it, the comment and the labels went to the issue that has here the number which the transferred one got in its new repository. Such a run, and one whose issue was deleted, now ends with a notice instead of a failure.
+- **An issue that comes from another repository** no longer has the limits of the day count every issue and comment since the day it was first opened, which a large repository didn't survive.
+- **A reporter who corrects their text in the very second in which it is read** gets their analysis all the same, and one who ticks the box that keeps the AI out while the run waits keeps it out.
+- **A model that declines a task is named as such,** in a warning and in the line of the cost, and so is an engine that answers in words of its own.
 
 ## [1.22.0](https://github.com/Dennis-Otto/issue-assistant/compare/v1.21.0...v1.22.0) (2026-12-23)
 
