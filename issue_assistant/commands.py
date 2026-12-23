@@ -35,6 +35,7 @@ from .issues import (
     kind_of,
     marker,
     muted_label,
+    read_before_asking,
     record_run,
     runs_of,
 )
@@ -384,17 +385,42 @@ def label_by_form(
 
 
 def answered(
-    github: GitHub, issue: dict[str, Any], config: Config, plan: Plan | None = None
-) -> Plan:
-    """The reporter answered: the issue no longer waits, and the assistant may follow up."""
+    github: GitHub,
+    issue: dict[str, Any],
+    at: datetime,
+    config: Config,
+    plan: Plan | None = None,
+) -> Plan | None:
+    """The reporter wrote at `at`, a comment or an edit of the text. When that answers
+    a question, the issue no longer waits, and the assistant may follow up; None when
+    the issue waits for nothing.
+
+    The runs of an issue wait for each other, and each keeps the labels from when its
+    event happened. So what the reporter adds while the AI reads the issue comes here
+    after the questions, with labels from before them, and answers them all the same;
+    a text that the AI had read before it asked, such as the second of two comments in
+    a row, answers nothing.
+    """
     number = issue["number"]
+    comments = github.comments(number)
+    read = read_before_asking(comments)
+    waiting = label_names(issue) & {NEEDS_INFO, STALE}
+    if read is None and not waiting:
+        return None
     plan = plan or Plan(number)
+    if read is not None and at < read:
+        plan.notes.append("The assistant had read this before it asked.")
+        return plan
+    if not waiting:
+        waiting = label_names(github.issue(number)) & {NEEDS_INFO, STALE}
+        if not waiting:
+            return None
     for name in (NEEDS_INFO, STALE):
-        if name in label_names(issue):
+        if name in waiting:
             github.remove_label(number, name)
     plan.notes.append("The reporter answered.")
     asked = follow_up_due(
-        github.comments(number),
+        comments,
         login(issue.get("user")),
         config.lifecycle.max_follow_ups,
     )

@@ -1628,6 +1628,7 @@ def run_main(monkeypatch, tmp_path, root, github, *argv, **env):
         "ENGINE",
         "READY_ENGINES",
         "EXECUTION_FILE",
+        "READ_AT",
         "ISSUE_ASSISTANT_ROOT",
         "ISSUE_ASSISTANT_FIXTURE",
         "ISSUE_ASSISTANT_AI_RUNNER",

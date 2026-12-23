@@ -923,6 +923,13 @@ def digest_problems(config: Config) -> list[str]:
     ]
 
 
+def suggested_host(given: str) -> str:
+    """The host of an address, where a list of hosts names the whole address, such as
+    `https://docs.example.com/guide`; nothing for any other text."""
+    host = given.lower().partition("://")[2].partition("/")[0]
+    return f"; write {host}" if re.fullmatch(LINK_HOST, host) else ""
+
+
 def check_config(config: Config) -> list[str]:
     problems = []
     if config.engine not in ENGINES:
@@ -940,7 +947,7 @@ def check_config(config: Config) -> list[str]:
             problems.append(
                 f"{where}: write the host {host} in small letters"
                 if re.fullmatch(LINK_HOST, host.lower())
-                else f"{where}: {host} is no host name"
+                else f"{where}: {host} is no host name" + suggested_host(host)
             )
     problems += related_problems(config)
     problems += digest_problems(config)

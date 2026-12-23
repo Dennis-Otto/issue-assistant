@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from .answer import parse_answer
@@ -567,9 +567,11 @@ def apply_answer(
     engine: str = DEFAULT_ENGINE,
     comment_id: int | None = None,
     backlog: BacklogRow | None = None,
+    read: datetime | None = None,
 ) -> list[str]:
     """Check the engine's answer and post it; `repeat` allows another analysis: the
     override of a run by hand, /assistant again, or a run by hand of the discussions. A reply task acts on the comment `comment_id`, which its context judged.
+    `read` is when the AI read the issue, which a comment with questions records.
 
     The first analysis of an issue of the backlog fills in `backlog`, and posts its
     comment only when the run asked for it."""
@@ -600,6 +602,7 @@ def apply_answer(
         comment_id,
         backlog,
         repeat=repeat,
+        read=read,
     )
     if shut:
         done.insert(
@@ -622,6 +625,7 @@ def apply_open_issue(
     backlog: BacklogRow | None,
     *,
     repeat: bool,
+    read: datetime | None,
 ) -> list[str]:
     """What apply_answer does with a checked answer on an open issue, and in a dry
     run on a closed or locked one too: the reply tasks, the one-comment rule, the
@@ -694,13 +698,16 @@ def apply_open_issue(
             config,
             engine,
             numbers,
+            read,
         )
         added = apply_labels(github, issue, answer, config)
         github.comment(number, body)
         if asks and NEEDS_INFO not in label_names(issue):
             github.add_labels(number, [NEEDS_INFO])
         return [f"Follow-up on #{number}; labels added: {', '.join(added) or 'none'}."]
-    return apply_analysis(github, issue, answer, asks, config, engine, sha, backlog)
+    return apply_analysis(
+        github, issue, answer, asks, config, engine, sha, backlog, read
+    )
 
 
 def apply_analysis(
@@ -712,6 +719,7 @@ def apply_analysis(
     engine: str,
     sha: str,
     backlog: BacklogRow | None,
+    read: datetime | None,
 ) -> list[str]:
     """The first analysis: its labels, and its comment with what it found.
 
@@ -745,7 +753,7 @@ def apply_analysis(
     github.add_labels(number, duplicate)
     github.comment(
         number,
-        render_analysis(answer, author, findings, asks, planned, config, engine),
+        render_analysis(answer, author, findings, asks, planned, config, engine, read),
     )
     waiting = [NEEDS_INFO] if asks and NEEDS_INFO not in label_names(issue) else []
     github.add_labels(number, waiting)

@@ -67,7 +67,7 @@ from .labels import sync_labels
 from .learning import plural
 from .paired_runs import evaluate_paired
 from .pairing import PAIRED_ARMS, read_paired, render_paired_report
-from .paths import FIREWALL, SETTINGS, TOOL, UPDATES_GUIDE
+from .paths import FIREWALL, SET_UP_GUIDE, SETTINGS, TOOL, UPDATES_GUIDE
 from .readiness import FIX, NOTE, STATES, UNKNOWN, Finding, ready_findings
 from .reading import (
     READING_CLEANED,
@@ -98,7 +98,7 @@ from .setup_check import (
     updates_missing,
 )
 from .sweeps import sweep
-from .values import command, login
+from .values import command, in_a_run, login, one_row
 
 
 def event_comment(number: int) -> int | None:
@@ -380,7 +380,17 @@ class CommandRun:
 
 
 def main(argv: list[str] | None = None) -> int:
-    arguments = command_line().parse_args(argv)
+    given = sys.argv[1:] if argv is None else argv
+    if given[:1] == [""]:
+        # The bare step that the GitHub Marketplace offers to copy.
+        command(
+            "error",
+            "The step names no command. command: check checks the set-up of the "
+            "repository; the workflows that look after the issues come from install, "
+            f"which you run once on your computer: {SET_UP_GUIDE}",
+        )
+        return 2
+    arguments = command_line().parse_args(given)
     # ISSUE_ASSISTANT_ROOT points the script at another checkout, as in the action's
     # own smoke test.
     root = Path(
@@ -483,18 +493,23 @@ def install_command(root: Path, arguments: argparse.Namespace) -> int:
         config = load_config(root, repository, lenient=True)
         for line in set_up_github(github, config, ask=sys.stdin.isatty()):
             print(line)
-    # Without updates, the repository stays on this release for good.
-    updates = (
-        f"turn on updates by Dependabot or Renovate, as {UPDATES_GUIDE} shows, "
-        if updates_missing(root)
-        else ""
-    )
-    print(
-        f"next: describe the project in {SETTINGS / 'project.md'}, run "
-        f"PYTHONPATH={TOOL.as_posix()} python3 -P -m issue_assistant check, "
-        f"{updates}commit, push, let check --github ask GitHub whether all is ready, "
-        "and try it under Actions > Issue assistant > Run workflow"
-    )
+    run = f"PYTHONPATH={TOOL.as_posix()} python3 -P -m issue_assistant check"
+    steps = [
+        f"describe the project in {SETTINGS / 'project.md'}, which the AI reads first",
+        f"see whether all fits: {run}",
+        # Without updates, the repository stays on this release for good.
+        *(
+            [f"turn on updates by Dependabot or Renovate: {UPDATES_GUIDE}"]
+            if updates_missing(root)
+            else []
+        ),
+        "commit and push to the default branch",
+        f"see what is missing on GitHub: {run} --github",
+        "try it: Actions > Issue assistant > Run workflow, with the number of an issue",
+    ]
+    print("next:")
+    for number, step in enumerate(steps, 1):
+        print(f"{number}. {step}")
     return 0
 
 
@@ -511,8 +526,7 @@ def set_up_repository(repository: str, root: Path, option: str) -> str:
 def check_command(root: Path, repository: str, run: CommandRun | None = None) -> int:
     """The set-up in the checkout and, with the `run` of --github, on GitHub: what
     keeps the assistant from its work fails the command, and the rest is a notice or
-    a warning. With `run`, a terminal shows one list, what there is to fix first, each
-    once."""
+    a warning. A person gets one list, what there is to fix first, each once."""
     # The variable lives on GitHub, not in the checkout: a step of the CI passes it.
     runner = os.environ.get(RUNNER_VARIABLE, "")
     config = load_config(root, repository, lenient=True)
@@ -526,6 +540,11 @@ def check_command(root: Path, repository: str, run: CommandRun | None = None) ->
     warnings = (updates_missing(root), branch_missed(root), unused_hosts(config))
     said += [("warning", warning) for warning in warnings if warning]
     title, lines = "Issue assistant set-up", problems or ["Everything fits."]
+    if not in_a_run() and run is None:
+        # The files of the checkout alone, on one line each.
+        lines = [f"{FIX}: {problem}" for problem in problems] or lines
+        lines += [f"{NOTE}: {text}" for name, text in said if name != "error"]
+        lines = [one_row(line) for line in lines]
     if run is not None:
         run.title, run.dry_run, run.by_hand = title, False, True
         repository = set_up_repository(repository, root, "--github")
@@ -544,10 +563,10 @@ def check_command(root: Path, repository: str, run: CommandRun | None = None) ->
             for finding in found
             if finding.state in FINDING_COMMANDS
         ]
-    if run is None or os.environ.get("GITHUB_ACTIONS") == "true":
+    if in_a_run():
         for name, text in said:
             command(name, text)
-    summary(title, lines, False, by_hand=run is not None)
+    summary(title, lines, False, by_hand=True)
     return 1 if problems else 0
 
 
@@ -749,7 +768,9 @@ def context_command(
     """The command context: the folder of the task and its prompts as outputs. On
     the reading `rendered`, a text of the task without a rendering leaves the
     outputs empty with a notice, so the AI skips the run and nothing is posted; no
-    failure of a rendering fails the step."""
+    failure of a rendering fails the step. The output read-at is the moment before
+    the first text was read, for `apply`."""
+    began = datetime.now(UTC)
     try:
         written = write_context(
             github,
@@ -767,6 +788,7 @@ def context_command(
     output("task", written["task"])
     output("schema", written["schema"])
     output("engine-args", written["engine-args"])
+    output("read-at", str(int(began.timestamp())))
     return 0
 
 
@@ -868,6 +890,15 @@ def event_command(
     return 0
 
 
+def read_moment(given: str) -> datetime | None:
+    """The moment at which `context` read the issue, from the output read-at of its
+    job, where the AI ran: None for anything but a moment of the past."""
+    if not re.fullmatch(r"\d{1,10}", given):
+        return None
+    read = datetime.fromtimestamp(int(given), UTC)
+    return read if read <= datetime.now(UTC) else None
+
+
 def apply_command(
     run: CommandRun, github: GitHub, config: Config, arguments: argparse.Namespace
 ) -> int:
@@ -898,6 +929,7 @@ def apply_command(
         engine=os.environ.get("ENGINE", ""),
         comment_id=event_comment(arguments.issue),
         backlog=backlog,
+        read=read_moment(os.environ.get("READ_AT", "")),
     )
     if overrider:
         done.insert(0, f"Override of the one-comment rule by @{overrider}.")

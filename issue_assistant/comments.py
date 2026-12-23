@@ -129,6 +129,14 @@ def maintainer_mark(folded: str, config: Config) -> dict[str, str]:
     return {"maint": maintainers(config)} if folded else {}
 
 
+def question_mark(asks: list[str], read: datetime | None) -> dict[str, int]:
+    """The attributes of a comment's marker that record whether it asks the reporter
+    something and, if so, when the AI read the issue: what they add after that moment
+    answers the questions, also when it came in before them."""
+    marks = {"questions": int(bool(asks))}
+    return marks | {"read": int(read.timestamp())} if asks and read else marks
+
+
 def suits_newcomer(answer: dict[str, Any], findings: Findings) -> bool:
     """Whether the analysis marks the issue as a candidate for a label of the group
     `contribution`, which the digest names once a maintainer has triaged it.
@@ -155,7 +163,9 @@ def render_analysis(
     labels: list[str],
     config: Config,
     engine: str = DEFAULT_ENGINE,
+    read: datetime | None = None,
 ) -> str:
+    """The first analysis; `read` is when the AI read the issue."""
     language = answer["language"]
     numbers = findings.numbers
     periods = config.lifecycle.text(language)
@@ -172,7 +182,7 @@ def render_analysis(
             "analysis",
             lang=language,
             **maintainer_mark(folded, config),
-            questions=int(bool(asks)),
+            **question_mark(asks, read),
             engine=engine,
             **(
                 {"duplicate": findings.duplicate["number"]}
@@ -244,9 +254,11 @@ def render_follow_up(
     config: Config,
     engine: str = DEFAULT_ENGINE,
     numbers: Collection[int] = (),
+    read: datetime | None = None,
 ) -> str:
     """The follow-up on an answer of the reporter; `numbers` are the issues and
-    discussions that exist, which its text may link."""
+    discussions that exist, which its text may link, and `read` is when the AI read
+    the issue."""
     language = answer["language"]
     folded = for_maintainers(answer, config, numbers)
     parts = [
@@ -254,7 +266,7 @@ def render_follow_up(
             "follow-up",
             lang=language,
             **maintainer_mark(folded, config),
-            questions=int(bool(asks)),
+            **question_mark(asks, read),
             engine=engine,
         ),
         say(language, "follow-up.thanks", author=author),

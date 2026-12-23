@@ -130,6 +130,7 @@ RENOVATE_FILES = tuple(
 )
 # Renovate also reads its configuration from the key "renovate" of package.json.
 RENOVATE_PACKAGE = PurePosixPath("package.json")
+SET_UP_GUIDE = "https://dennis-otto.github.io/issue-assistant/getting-started.html"
 UPDATES_GUIDE = (
     "https://dennis-otto.github.io/issue-assistant/getting-started.html#turn-on-updates"
 )
