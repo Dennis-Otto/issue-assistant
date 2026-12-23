@@ -550,21 +550,20 @@ def test_no_other_text_goes_once_more():
 
 
 def test_no_text_of_the_task_goes_once_more_after_an_answer_that_was_taken():
-    """A rate limit ends the renderings; a rendering above the cap and a null for
-    NOT_FOUND are answers, which a second try wouldn't change."""
-    for limit in (SECONDARY, PRIMARY):
-        github = GitHubOfRenderings()
-        texts = reply_task(github, 3, 3)
-        github.failing = lambda aliases, request, limit=limit: limit
-        renderings = read(github, texts)
-        assert len(github.requests) == 1 and not github.waits
-        assert renderings.fallbacks == {assistant.OTHER_LIMIT: 4}
-        github = GitHubOfRenderings()
-        text = task(issue(github, 12))
-        github.failing = lambda aliases, request, limit=limit: limit
-        renderings = read(github, [text])
-        assert len(github.requests) == 1 and not github.waits
-        assert renderings.fallbacks == {assistant.OTHER_LIMIT: 1}
+    """The rate limit of the hour ends the renderings; a rendering above the cap and
+    a null for NOT_FOUND are answers, which a second try wouldn't change."""
+    github = GitHubOfRenderings()
+    texts = reply_task(github, 3, 3)
+    github.failing = lambda aliases, request: PRIMARY
+    renderings = read(github, texts)
+    assert len(github.requests) == 1 and not github.waits
+    assert renderings.fallbacks == {assistant.OTHER_LIMIT: 4}
+    github = GitHubOfRenderings()
+    text = task(issue(github, 12))
+    github.failing = lambda aliases, request: PRIMARY
+    renderings = read(github, [text])
+    assert len(github.requests) == 1 and not github.waits
+    assert renderings.fallbacks == {assistant.OTHER_LIMIT: 1}
     github = GitHubOfRenderings()
     large = task(issue(github, 12, "Short, but rendered large."))
     github.html[large.body] = "<p>" + "x" * assistant.CAP + "</p>"
@@ -577,6 +576,76 @@ def test_no_text_of_the_task_goes_once_more_after_an_answer_that_was_taken():
         renderings = read(github, [text])
         assert len(github.requests) == 1 and renderings.fallbacks == {reason: 1}
     assert not github.waits
+
+
+@pytest.mark.parametrize("first", [True, False])
+def test_a_secondary_rate_limit_is_waited_for_once_in_a_command(first, capsys):
+    """The minute that GitHub asks for, then the same request once more, also for a
+    text that is none of the task, as the event job reads a new issue."""
+    github = GitHubOfRenderings()
+    text = issue(github, 12)
+    text = task(text) if first else text
+    github.failing = failing_once(SECONDARY)
+    renderings = read(github, [text], assistant.CONTEXT_RENDERING_LIMITS)
+    assert renderings.of(text) == html_of("Issue 12.")
+    assert github.waits == [60] and renderings.waited and renderings.stopped is None
+    assert github.requests[0]["query"] == github.requests[1]["query"]
+    # The refused request counts as a failed one.
+    assert (renderings.requests, renderings.failed) == (2, 1)
+    assert renderings.points == assistant.FAILED_POINTS + 1
+    assert capsys.readouterr().out == (
+        "::notice::GitHub's secondary rate limit refused the renderings; trying once "
+        "more in 60 s\n"
+    )
+    # A later read of the same command waits no more, and so does this one, when
+    # GitHub refuses the second try as well.
+    later = assistant.CONTEXT_RENDERING_LIMITS.after(renderings, 61.0)
+    github.failing = lambda aliases, request: SECONDARY
+    for limits, waits in ((later, []), (assistant.CONTEXT_RENDERING_LIMITS, [60])):
+        github.waits.clear()
+        renderings = read(github, [text], limits)
+        assert github.waits == waits and renderings.waited is bool(waits)
+        assert renderings.fallbacks == {assistant.OTHER_LIMIT: 1}
+        assert renderings.stopped == assistant.OTHER_LIMIT
+
+
+def test_the_cursors_of_a_comment_wait_for_a_secondary_rate_limit_too():
+    github = GitHubOfRenderings()
+    texts = reply_task(github, 3, 3)
+    github.failing = failing_once(SECONDARY, is_cursors)
+    renderings = read(github, texts)
+    assert all(rendered(renderings, texts)) and github.waits == [60]
+
+
+@pytest.mark.parametrize(
+    ("seconds", "waits"),
+    [(60 + assistant.CALL_SECONDS, [60]), (59.5 + assistant.CALL_SECONDS, [])],
+)
+def test_a_command_waits_only_while_its_time_holds_the_wait_and_a_call(seconds, waits):
+    """The job of the attachments, with a minute in all, waits for none."""
+    github = GitHubOfRenderings(seconds=0.0)
+    text = task(issue(github, 12))
+    github.failing = failing_once(SECONDARY)
+    renderings = read(github, [text], assistant.Limits(seconds))
+    assert github.waits == waits and bool(renderings.html) is bool(waits)
+    assert assistant.ATTACHMENTS_SECONDS < 60 + assistant.CALL_SECONDS
+
+
+def test_the_wait_leaves_no_request_that_a_limit_of_the_command_refuses():
+    """The refused request counts: with it, the command is at its failed requests."""
+    github = GitHubOfRenderings()
+    text = task(issue(github, 12))
+    github.failing = failing_once(SECONDARY)
+    renderings = read(github, [text], assistant.Limits(180.0, failures=1))
+    assert len(github.requests) == 1 and github.waits == [60]
+    assert renderings.fallbacks == {assistant.OTHER_LIMIT: 1}
+
+
+def test_the_reads_of_a_command_remember_that_one_of_them_waited():
+    waited, other = assistant.Renderings(waited=True), assistant.Renderings()
+    for first, second in ((waited, other), (other, waited)):
+        first.add(second)
+        assert first.waited
 
 
 def test_one_more_try_stays_inside_the_limits_of_the_command():
@@ -995,13 +1064,14 @@ def test_the_renderings_stop_at_the_limits_of_the_command():
     )
     assert failures.failed == 2 and failures.requests == 3
     assert failures.fallbacks == {assistant.OTHER_LIMIT: 80 - 18}
-    for limit in (SECONDARY, PRIMARY):
+    # A secondary rate limit is waited for once, and then ends them as well.
+    for limit, tries in ((SECONDARY, 2), (PRIMARY, 1)):
         limited = run(
             failing=lambda aliases, request, limit=limit: (
                 limit if "i1" not in aliases else None
             )
         )
-        assert limited.requests == 2 and limited.failed == 1
+        assert limited.requests == 1 + tries and limited.failed == tries
         assert limited.fallbacks == {assistant.OTHER_LIMIT: 80 - 18}
 
 

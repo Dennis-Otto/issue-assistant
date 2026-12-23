@@ -725,11 +725,15 @@ def test_the_notice_follows_a_change_of_the_engine(tmp_path):
     # notice, and the check asks for the name.
     own = "The assistant asks Claude by Anthropic."
     support.write_text(f"# Support\n\n## What happens with your issue\n\n{own}\n")
+    own = "## Was mit deinem Issue geschieht\n\nDer Assistent fragt Claude."
+    german.write_text(f"# Support\n\n{own}\n", "utf-8")
     assert assistant.add_notices(tmp_path) == [
-        "left for you: say in the notice of SUPPORT.md that Gemini by Google reads the "
+        f"left for you: say in the notice of {name} that Gemini by Google reads the "
         "issues"
+        for name in ("SUPPORT.md", "SUPPORT.de.md")
     ]
     assert support.read_text("utf-8").count("## What happens") == 1
+    assert german.read_text("utf-8").count("## Was mit") == 1
     config = assistant.load_config(tmp_path, REPOSITORY, lenient=True)
     assert any("say that Gemini by Google" in line for line in assistant.check(config))
 
@@ -1600,6 +1604,50 @@ def test_install_writes_the_rest_without_reading_actionlint_s_settings(
     assert path.read_text("utf-8") == "self-hosted-runner:\n  labels: []\n"
 
 
+def test_check_names_the_hosts_that_only_another_engine_needs(config, root, capsys):
+    """After a change of the engine, the hosts of the old one stay open for the AI. It
+    only warns: a maintainer may need one for something else."""
+    policy = root / assistant.FIREWALL
+    policy.write_text(
+        assistant.firewall_policy("claude")
+        + "  - API.openai.com\n  - generativelanguage.googleapis.com\n"
+        + "  - packages.example.org\n",
+        encoding="utf-8",
+    )
+    warning = assistant.unused_hosts(config)
+    assert warning == (
+        ".github/egress-firewall.yaml still lets the AI reach hosts that Claude "
+        "doesn't need: api.openai.com (Codex), generativelanguage.googleapis.com "
+        "(Gemini). Remove them from allow, unless you need them for something else"
+    )
+    assert assistant.check(config) == []
+    assert assistant.cli.check_command(root, "") == 0
+    assert f"::warning::{warning}" in capsys.readouterr().out
+    # The hosts of the engine in use are none of them, whichever it is.
+    codex = dataclasses.replace(config, engine="codex")
+    assert "api.openai.com" not in assistant.unused_hosts(codex)
+    assert "api.anthropic.com (Claude)" in assistant.unused_hosts(codex)
+    for engine in assistant.ENGINES:
+        policy.write_text(assistant.firewall_policy(engine), encoding="utf-8")
+        chosen = dataclasses.replace(config, engine=engine)
+        assert assistant.unused_hosts(chosen) == "", engine
+
+
+@pytest.mark.parametrize(
+    "policy", [None, "allow: x\n", "- x\n", "mode: enforce\n", "a: ["]
+)
+def test_a_policy_of_another_shape_names_no_unused_host(config, root, policy):
+    """check reports what is wrong with it."""
+    path = root / assistant.FIREWALL
+    if policy is None:
+        path.unlink()
+    else:
+        path.write_text(policy, encoding="utf-8")
+    assert assistant.unused_hosts(config) == ""
+    unknown = dataclasses.replace(config, engine="other")
+    assert assistant.unused_hosts(unknown) == ""
+
+
 # Setting up GitHub
 
 
@@ -1965,6 +2013,27 @@ def test_the_examples_of_the_starter_labels_work_when_uncommented(tmp_path):
     assert any(label.issue_type for label in labels)
 
 
+@pytest.mark.parametrize(
+    "name",
+    [
+        "needs-triage",
+        "needs-info",
+        "stale",
+        "possible-duplicate",
+        "duplicate",
+        "invalid",
+        "fixed-in-next-release",
+    ],
+)
+def test_check_misses_each_label_of_the_lifecycle(config, name):
+    """GitHub creates a label that an issue gets and that isn't there, in grey and
+    without its description, so the check names it before."""
+    labels = tuple(label for label in config.labels if label.name != name)
+    assert assistant.check_labels(dataclasses.replace(config, labels=labels)) == [
+        f"{LABELS}: the lifecycle label {name} is missing"
+    ]
+
+
 def test_form_problems_are_found(config, root):
     form = root / ".github/ISSUE_TEMPLATE/bug_report.yml"
     text = form.read_text("utf-8").replace(
@@ -2029,6 +2098,38 @@ def test_check_names_a_box_of_its_own_name_that_no_form_has(config):
         ".github/issue-assistant/config.toml: [forms] opt_out_field names 'No AI', "
         "which no form has"
     ]
+
+
+def test_check_reads_the_fields_that_the_settings_name(config, root):
+    """A repository in another language names the fields of its forms in its own words:
+    the check reads those, and names them in what it finds."""
+    form = root / FORM
+    text = form.read_text("utf-8").replace("label: Area\n", "label: Bereich\n")
+    text = text.replace("        - Setup\n", "        - Setup\n        - Sonstiges\n")
+    text += "  - type: textarea\n    attributes:\n      label: Ohne KI\n"
+    form.write_text(text, encoding="utf-8")
+    named = dataclasses.replace(
+        config,
+        area_field="Bereich",
+        opt_out_field="Ohne KI",
+        unmapped_options=("Other", "Sonstiges"),
+    )
+    box = f"{FORM}: the field 'Ohne KI' of [forms] opt_out_field must be checkboxes"
+    assert assistant.check_forms(named) == [f"{box} with one box"]
+    mapped = dataclasses.replace(named, unmapped_options=("Other",))
+    assert (
+        ".github/labels.toml: no label has the form option 'Sonstiges'"
+        in assistant.check_forms(mapped)
+    )
+    form.write_text(
+        "name: Feature\nbody:\n  - type: dropdown\n    attributes:\n"
+        "      label: Bereich\n      options: Online\n",
+        "utf-8",
+    )
+    assert (
+        f"{FORM}: the options of the field 'Bereich' must be a list of texts"
+        in assistant.check_forms(named)
+    )
 
 
 def test_check_reads_every_form_after_the_chooser_with_all_their_areas(config, root):
@@ -2804,7 +2905,7 @@ def test_the_install_command_writes_into_the_workspace(monkeypatch, tmp_path, ca
         f"PYTHONPATH={package.as_posix()} python3 -P -m issue_assistant check, turn on "
         "updates by Dependabot or Renovate, as "
         "https://dennis-otto.github.io/issue-assistant/getting-started.html"
-        "#turn-on-updates shows, commit, push, and try it under Actions > Issue "
+        "#turn-on-updates shows, commit, push, let check --github ask GitHub whether all is ready, and try it under Actions > Issue "
         "assistant > Run workflow"
     )
     assert "# v1.2.3" in (target / ".github/workflows/labels.yml").read_text("utf-8")
@@ -2856,7 +2957,7 @@ def test_install_leaves_the_updates_out_where_a_tool_moves_the_pins(
     )
     assert code == 0
     last = capsys.readouterr().out.splitlines()[-1]
-    assert "issue_assistant check, commit, push, and try it" in last
+    assert "issue_assistant check, commit, push, let check --github" in last
     assert "Dependabot" not in last
 
 

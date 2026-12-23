@@ -44,9 +44,13 @@ def summary(
     dry_run: bool,
     previews: Iterable[str] = (),
     sections: str = "",
+    *,
+    by_hand: bool = False,
 ) -> None:
     """Print the lines of the run, the comments of a dry run and the sections after
-    them, such as the digest of the sweep, and add them to the summary of the job."""
+    them, such as the digest of the sweep, and add them to the summary of the job.
+    `by_hand` says that a person runs the command, so that a runner reads it only
+    where GITHUB_ACTIONS names one."""
     text = f"### {title}{' (dry run)' if dry_run else ''}\n\n" + (
         bullets(lines) if lines else "Nothing to do."
     )
@@ -62,8 +66,10 @@ def summary(
     # The lines and the comments hold the engine's text, which the runner must not
     # read as workflow commands; it reads them again after the random token. Only a
     # terminal outside a runner, such as a check on one's own computer, shows the
-    # text alone: the runner reads every other output, also that of a container.
-    if sys.stdout.isatty() and os.environ.get("GITHUB_ACTIONS") != "true":
+    # text alone: the runner reads every other output, also that of a container. Git
+    # Bash on Windows can be a terminal that Python takes for a pipe, hence `by_hand`.
+    terminal = by_hand or sys.stdout.isatty()
+    if terminal and os.environ.get("GITHUB_ACTIONS") != "true":
         print(text)
     else:
         token = os.urandom(16).hex()

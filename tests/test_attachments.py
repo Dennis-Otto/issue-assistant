@@ -926,6 +926,27 @@ def test_the_name_of_a_file_keeps_only_harmless_characters():
     assert name.endswith("x.log")
 
 
+@pytest.mark.parametrize(
+    ("name", "kind"),
+    [
+        *((f"a{suffix}", "text") for suffix in attachments.TEXT_SUFFIXES),
+        ("Export 2026.CSV", "text"),
+        ("fix.patch", "text"),
+        ("tsconfig.jsonc", "text"),
+        # Text as well, but with the names of people, or data that says nothing.
+        ("mail.eml", "other"),
+        ("notebook.ipynb", "other"),
+        ("run.cpuprofile", "other"),
+        ("logs.zip", "other"),
+        ("report.docx", "other"),
+        ("csv", "other"),
+    ],
+)
+def test_the_name_of_a_file_says_whether_the_ai_reads_its_text(name, kind):
+    link = f"{FILES}/105/{name.replace(' ', '.')}"
+    assert assistant.Attachment(link, 0).kind == kind
+
+
 def test_every_kind_of_image_link_is_an_image():
     for link in (
         IMAGE,
@@ -1019,9 +1040,9 @@ def test_the_opener_follows_redirects_with_the_check():
 
 
 def test_a_download_starts_only_at_github_and_sends_the_token_there_alone(opener):
-    fake = opener({LOG: b"x" * (attachments.MOST_BYTES + 5)})
+    fake = opener({LOG: b"x" * (downloads.MOST_BYTES + 5)})
     data, cut = assistant.download(LOG, "token")
-    assert (len(data), cut) == (attachments.MOST_BYTES, True)
+    assert (len(data), cut) == (downloads.MOST_BYTES, True)
     (request,) = fake.requests
     assert request.unredirected_hdrs == {"Authorization": "Bearer token"}
     assert request.get_header("User-agent") == "issue-assistant"
@@ -1157,7 +1178,7 @@ def test_the_job_keeps_the_text_files_and_the_index_of_each(config, root, opener
     files = {
         LOG: b"ERROR homedarts: no board\n",
         JSON: b"\x89PNG\r\n\x1a\n\x00binary",
-        f"{FILES}/106/big.txt": b"y" * (attachments.MOST_BYTES + 1),
+        f"{FILES}/106/big.txt": b"y" * (downloads.MOST_BYTES + 1),
         f"{FILES}/107/gone.yml": urllib.error.HTTPError(
             LOG, 403, "Forbidden", {}, None
         ),
@@ -1208,6 +1229,37 @@ def test_the_job_downloads_at_most_five_text_files(config, root, opener, capsys)
     assert (
         "Downloaded 5 of the 7 text files and 0 of the 0 images attached to #12."
         in capsys.readouterr().out
+    )
+
+
+def test_the_log_says_why_a_file_never_reaches_the_ai(config, root, opener, capsys):
+    """A failed download fails no run, so nobody noticed for weeks that GitHub sends
+    images on to a host that the job didn't know."""
+    refused = "GitHub sent the download on to example.com, none of its hosts"
+    images = [f"{ASSETS}/0f9a7e1c-1111-2222-3333-44445555666{n}" for n in range(5)]
+    gone = urllib.error.HTTPError(LOG, 404, "Not Found", {}, None)
+    download_all(
+        config,
+        opener,
+        {
+            LOG: gone,
+            f"{FILES}/107/gone.yml": gone,
+            JSON: b"\x00binary",
+            images[0]: assistant.AttachmentError(refused),
+            images[1]: b"<svg/>",
+            images[2]: b"x" * (attachments.MOST_IMAGE_BYTES + 1),
+        }
+        | {f"{FILES}/{number}/{number}.log": b"line" for number in range(1, 5)},
+    )
+    assert capsys.readouterr().out.splitlines()[-1] == (
+        "::notice::Downloaded 2 of the 7 text files and 0 of the 3 images attached to "
+        "#12. Not read: the download failed (GitHub answered 404): 2; no text: 1; the "
+        f"download failed ({refused}): 1; no image that the assistant opens: 1; above "
+        "5 MB: 1; past the first ones: 2."
+    )
+    # Every status of a file that isn't read has its words there.
+    assert set(attachments.UNREAD_IN_LOG) == {"not downloaded", "not text"} | set(
+        attachments.UNREAD_IMAGE
     )
 
 
@@ -1355,7 +1407,7 @@ def test_the_text_loses_what_hides_or_leaks_before_the_ai_reads_it(
 
 
 START_ALONE = (
-    "Only its first 20,000 characters are read, as the file has more than 5 MB."
+    "Only its first 20,000 characters are read, as the file has more than 25 MB."
 )
 START_AND_END = (
     "Only its start and its end are read: what stands between them is left out."
@@ -1376,10 +1428,22 @@ def test_a_long_file_is_read_up_to_its_limit(config, root, opener):
         config,
         opener,
         make_issue(body=LOG),
-        files={LOG: b"x" * (attachments.MOST_BYTES * 2)},
+        files={LOG: b"x" * (downloads.MOST_BYTES * 2)},
     )
     assert START_ALONE in text and START_AND_END not in text
     assert "The end of the file:" not in text
+
+
+def test_the_ai_reads_the_end_of_the_largest_file_that_github_takes(
+    config, root, opener
+):
+    """GitHub takes a file of up to 25 MB, and its end says what broke."""
+    row = b"2026-12-22 09:00:00 one more row of the log\n"
+    end = b"Traceback: the board is gone\n"
+    size = 25 * 1024 * 1024
+    log = (row * (size // len(row)))[: size - len(end)] + end
+    text = context_with(config, opener, make_issue(body=LOG), files={LOG: log})
+    assert START_AND_END in text and text.count("Traceback: the board is gone") == 1
 
 
 def test_the_ai_reads_the_end_of_a_long_log(config, root, opener):
@@ -2156,9 +2220,9 @@ def test_a_shortened_download_drops_the_character_that_it_cut(config, root, open
     character goes, and the text says that only its start is read. The issue shows
     only the first MOST_CHARACTERS of the text, so the decoding is checked by
     itself as well: no replacement character, and no `ä` too few."""
-    data = ("x" + "ä" * (attachments.MOST_BYTES // 2)).encode()
-    kept = "x" + "ä" * (attachments.MOST_BYTES // 2 - 1)
-    assert attachments.decoded(data[: attachments.MOST_BYTES], True) == kept
+    data = ("x" + "ä" * (downloads.MOST_BYTES // 2)).encode()
+    kept = "x" + "ä" * (downloads.MOST_BYTES // 2 - 1)
+    assert attachments.decoded(data[: downloads.MOST_BYTES], True) == kept
     text = context_with(config, opener, make_issue(body=LOG), files={LOG: data})
     assert START_ALONE in text
     assert attachments.UNREAD["missing"] not in text
@@ -2183,7 +2247,7 @@ def test_a_text_of_the_most_characters_exactly_is_whole(config, root, opener):
 
 
 def test_a_shortened_download_counts_as_read(config, root, opener, capsys):
-    index, _ = download_all(config, opener, {LOG: b"x" * (attachments.MOST_BYTES + 1)})
+    index, _ = download_all(config, opener, {LOG: b"x" * (downloads.MOST_BYTES + 1)})
     assert index[0]["status"] == "shortened"
     assert (
         "::notice::Downloaded 1 of the 1 text files and 0 of the 0 images attached "

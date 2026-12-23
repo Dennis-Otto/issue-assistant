@@ -1,0 +1,148 @@
+# SPDX-FileCopyrightText: 2026 Dennis Otto
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# The comments of the issue assistant in Chinese, in the traditional script, with the
+# words of Taiwan.
+# A machine draft: native speakers are welcome to improve it.
+# Every catalog in locales/ has the texts of locales/en.toml with the same
+# placeholders in braces, twelve months and stopwords of its own, which
+# tests/test_languages.py checks. A new language is one more file, named after its
+# code of ISO 639-1, such as fr.toml, with its script where a language has two, as here.
+
+# The language in English, as the prompt names it to the AI.
+name = "Traditional Chinese"
+# How the comments address a reporter, which the AI does too; empty when the
+# language has one way only.
+address = "您"
+# How a comment names a day: {day}, {month} from the months below, and {year}.
+date = "{year}年{month}{day}日"
+months = [
+  "1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月",
+  "12月",
+]
+# Chinese leaves no space between its words, so no word of it can be counted: the
+# guess of a reporter's language counts its letters instead, as OWN_LETTERS of
+# issue_assistant/languages.py describes, and the catalog has no stopwords.
+stopwords = []
+
+# A sentence that a reporter in this language might write; the tests check
+# that the assistant guesses the language from it.
+sample = "我投飛鏢的時候，卡片什麼都不顯示，這不對。"
+
+# The texts of the comments, by the keys that the package issue_assistant uses.
+[text]
+"thanks.default" = "感謝您建立這個議題，@{author}！"
+"thanks.bug" = "感謝您的回報，@{author}！"
+"thanks.enhancement" = "感謝您的建議，@{author}！"
+"thanks.question" = "感謝您的提問，@{author}！"
+"thanks.documentation" = "感謝您對文件的意見，@{author}！"
+"thanks.compatibility" = "感謝您的相容性回報，@{author}！"
+"thanks.feedback" = "感謝您的測試與意見，@{author}！"
+"thanks.maintenance" = "感謝您的回報，@{author}！"
+intro = "我是這個儲存庫的議題助理，先為您做了初步分析。維護者也會閱讀每一個議題。"
+summary = "摘要"
+analysis = "初步分析"
+next_steps = "可以試試"
+missing = "需要的資訊"
+"missing.intro" = "為了繼續處理，請在留言中或透過編輯議題補充以下內容："
+"missing.outro" = """\
+  如果沒有回覆，{remind_days}後會送出提醒，{close_days}後議題會關閉。議題關閉後，您的回\
+  覆會讓它重新開啟。"""
+duplicate = "可能重複"
+"duplicate.text" = "這看起來與 #{number} 重複：{reason}"
+"duplicate.close" = """\
+  如果確實如此，您不需要做任何事：為了讓討論集中在一處，這個議題會在 {grace_days}後以 \
+  #{number} 的重複議題關閉。在 #{number} 按 👍 可以表示有更多人受到影響。如果情況不\
+  同，請留言，或對這則留言按 👎，議題就會保持開啟。"""
+"duplicate.named" = "@{author}，維護者已將這個議題標記為 #{number} 的重複議題。"
+related = "相關"
+discussion = "討論"
+belongs_in = """\
+  這個問題可能更適合放在 {repository}，而不是這裡；如果是這樣，維護者可以把議題轉移過\
+  去。"""
+references = "參考位置"
+links = "參考位置：{count} 個連結"
+maintainers = "給維護者（繁體中文）"
+"sensitive.secret" = """\
+  > [!WARNING]\n> 這個議題似乎含有機密，例如權杖、金鑰或密碼。請編輯貼文將它移除，從編\
+  輯紀錄中刪除先前的版本，並更換它，因為其他人可能已經看到。"""
+"sensitive.personal" = """\
+  > [!NOTE]\n> 這個議題似乎含有個人資料，例如電子郵件地址、公開的 IP 位址或私人伺服器的\
+  位址。如果您不想公開，請編輯貼文，並從編輯紀錄中刪除先前的版本。"""
+security = """\
+  > [!CAUTION]\n> 這可能描述了一個安全性漏洞。請依照[安全性政策]({policy})的說明私下回\
+  報，並移除這裡的細節。"""
+footer = """\
+  <sub>🤖 由 {engine} 根據程式碼、文件和先前的議題自動產生的初步分析。它可能有誤，由維護\
+  者決定。{labels}{feedback}</sub>"""
+labels = "標籤：{labels}。"
+about = "[助理的運作方式]({notice})"
+credit = "[議題助理]({project})"
+feedback = "對這則留言按 👍 或 👎，可以讓維護者知道它是否有幫助。"
+"feedback.duplicate" = """\
+  對這則留言按 👍 或 👎，可以讓維護者知道它是否有幫助；按 👎 也會讓議題保持開啟。"""
+"follow-up.thanks" = "感謝您的回覆，@{author}！"
+"follow-up.missing" = "仍然需要"
+"follow-up.missing.intro" = "還請補充："
+"follow-up.footer" = """\
+  <sub>🤖 由 {engine} 自動產生的後續回覆。它可能有誤，由維護者決定。{feedback}</sub>"""
+"answer.intro" = "@{asker}，這是我對[您的問題]({question})的回答："
+"answer.footer" = """\
+  <sub>🤖 由 {engine} 根據程式碼、文件和這個議題自動產生的回答。它可能有誤，採用之前請先\
+  確認。{feedback}</sub>"""
+"discussion.intro" = """\
+  感謝您的提問，@{author}！我是這個儲存庫的議題助理，先寫了一個初步的回答。維護者和社群\
+  也會閱讀，並可能補充。"""
+"discussion.bug" = """\
+  這聽起來像是一個錯誤。要回報它，請[建立一個議題]({form})，以便維護者追蹤。"""
+"discussion.feature" = """\
+  這聽起來像是對新功能的請求。要提出它，請[建立一個議題]({form})，以便維護者追蹤。"""
+"discussion.missing.intro" = "為了回答得更準確，請在留言中補充以下內容："
+"discussion.sensitive.secret" = """\
+  > [!WARNING]\n> 這個討論似乎含有機密，例如權杖、金鑰或密碼。請編輯貼文將它移除，從編\
+  輯紀錄中刪除先前的版本，並更換它，因為其他人可能已經看到。"""
+"discussion.sensitive.personal" = """\
+  > [!NOTE]\n> 這個討論似乎含有個人資料，例如電子郵件地址、公開的 IP 位址或私人伺服器的\
+  位址。如果您不想公開，請編輯貼文，並從編輯紀錄中刪除先前的版本。"""
+"discussion.footer" = """\
+  <sub>🤖 由 {engine} 根據程式碼、文件以及先前的議題和討論自動產生的初步回答。它可能有\
+  誤，採用之前請先確認。{answerable}{feedback}</sub>"""
+"discussion.answerable" = "如果它回答了您的問題，您可以將它標記為答案。"
+reminder = """\
+  @{author}，溫馨提醒：這個議題仍在等待您對{questions}的回覆。如果沒有回覆，它會在{date}\
+  自動關閉。簡短的留言就能讓它保持開啟，例如當您需要更多時間時。"""
+"reminder.questions" = "上面的問題"
+"closed-unanswered" = """\
+  由於上面所需的資訊已經 {close_days}沒有提供，我將關閉這個議題。@{author}，只要您在這裡\
+  回覆，它就會自動重新開啟。感謝您的回報！"""
+"closed-duplicate" = """\
+  依照 {grace_days}前的通知，這個議題已作為 #{number} 的重複議題關閉。請在那裡繼續；在 \
+  #{number} 按 👍 可以表示有更多人受到影響。如果這是個錯誤，請留言，維護者會重新開啟\
+  它。"""
+"let-in" = "謝謝，@{author}：依照您的要求，AI 現在可以閱讀這個議題，分析隨後就到。每個議題可以這樣要求一次。"
+unread = "謝謝，@{author}。無法讀取這個議題的 GitHub 頁面，因此 AI 不會參與，就像您勾選了讓它不參與的核取方塊一樣。若要讓 AI 閱讀，請留言 `/assistant again`。"
+reopened = "感謝您的回覆，@{author}！我已重新開啟這個議題，維護者會再看一看。"
+fixed = """\
+  已由 #{pull} 修正，該修正現已進入 `{branch}`。修正會隨下一個版本發布；屆時這個議題會關\
+  閉，並附上該版本的連結。"""
+released = """\
+  🎉 已在 [{tag}]({url}) 中發布{fixes}。@{author}，請更新到這個版本。如果問題仍然存在，\
+  請在 {reopen_days}內在這裡留言，議題會重新開啟；或者建立一個新議題。"""
+"released.muted" = """\
+  🎉 已在 [{tag}]({url}) 中發布{fixes}。@{author}，請更新到這個版本。如果問題仍然存在，\
+  請在這裡留言告知維護者，或者建立一個新議題。"""
+"released.fixes" = "，包含 {pulls} 的修正"
+"fixed.enhancement" = "已由 #{pull} 實作，現已進入 `{branch}`。它會隨下一個版本發布；屆時這個議題會關閉，並附上該版本的連結。"
+"released.enhancement" = "🎉 已在 [{tag}]({url}) 中發布{fixes}。@{author}，更新到這個版本即可使用。如果還缺少什麼，請在 {reopen_days}內在這裡留言，議題會重新開啟；或者建立一個新議題。"
+"released.muted.enhancement" = "🎉 已在 [{tag}]({url}) 中發布{fixes}。@{author}，更新到這個版本即可使用。如果還缺少什麼，請在這裡留言告知維護者，或者建立一個新議題。"
+"released.fixes.enhancement" = "，包含 {pulls}"
+"reopened-release" = """\
+  感謝您告訴我們，@{author}，很抱歉問題還沒有解決。我已重新開啟這個議題，維護者會再看一\
+  看。"""
+locked = """\
+  這個議題已關閉超過 {lock_days}，因此我將它鎖定。如果您仍然遇到這個問題或類似的問題，請\
+  建立一個新議題並連結到這裡。"""
+"days.one" = "{count} 天"
+"days.other" = "{count} 天"
+line = "{file}，第 {line} 行"
+heading = "{file} 中的 {heading}"

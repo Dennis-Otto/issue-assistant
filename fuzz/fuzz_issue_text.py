@@ -41,7 +41,7 @@ BUDGET = 0.5
 # its repetitions, or longer than CEILING. A fixed half second measured the machine,
 # not the reading: quotes before a void tag, then a short row of a void tag again
 # and again (test_the_fuzz_target_judges_a_slow_reading_by_its_growth of
-# tests/test_assistant.py), is linear, but a reading of it took 0.8 to 1.13 seconds
+# tests/test_timing.py), is linear, but a reading of it took 0.8 to 1.13 seconds
 # under the instrumentation in a container of four processors, and up to 1.35
 # seconds in the tries of its growth, and runners of GitHub were found 1.65 times
 # as slow as such a machine (#528, #543): about 2.2 seconds. The ceiling leaves room

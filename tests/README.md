@@ -4,11 +4,38 @@
 
 | File | What it holds |
 | --- | --- |
-| `support.py` | Builders of issues, comments and answers, the fake GitHub, the fake `gh`, `assert_golden` and `growth`, which times a reading on a text and on its eighth, with `GROWTH`, how much it may grow, and `CEILING`, how long it may take, and `too_slow`, which judges a slow reading of `fuzz/fuzz_issue_text.py` and a slow conversion of `fuzz/fuzz_converter.py` by their growth, in the tries of `plain_growth` that their timeouts count. A test that times a reading with them carries `@pytest.mark.mutation_unsafe`, since in mutmut's copy the time is mutmut's, which `test_mutation_safety.py` checks |
+| `support.py` | Builders of issues, comments and answers, the fake GitHub, the fake `gh`, `assert_golden` and `growth`, which times a reading on a text and on its eighth, with `GROWTH`, how much it may grow, and `CEILING`, how long it may take, `harmless`, which spares a reading its measurement that is quick on the longest text, and `too_slow`, which judges a slow reading of `fuzz/fuzz_issue_text.py` and a slow conversion of `fuzz/fuzz_converter.py` by their growth, in the tries of `plain_growth` that their timeouts count. A test that times a reading with them carries `@pytest.mark.mutation_unsafe`, since in mutmut's copy the time is mutmut's, which `test_mutation_safety.py` checks |
+| `scenes.py` | Issues in the middle of their life, such as one that waits for its reporter or that a release closed, and the words and settings that more than one test module shares |
 | `fake_gh.py` | The program that the tests of the class `GitHub` start in place of `gh` |
 | `golden/` | What the assistant writes, word for word: comments, contexts, plans and job summaries |
 | `test_golden.py` | The tests that compare those texts with their golden files |
-| `test_assistant.py` | The events, the sweeps, the answers of the AI and the commands of the script |
+| `test_events.py` | The events of an issue: what each starts, and what reopens a closed one |
+| `test_commands.py` | The commands of maintainers and reporters, such as /assistant again |
+| `test_opt_out.py` | The box of the forms that keeps the AI out of an issue, and the forms themselves |
+| `test_limits.py` | The limits of the AI runs of a day, of a reporter and after a release |
+| `test_context.py` | The context of a task: the files that the engine reads |
+| `test_invisible_characters.py` | Characters that nobody sees, and texts that pass for the structure of issue.md |
+| `test_hidden_html.py` | What GitHub hides of HTML: tags, markup, elements, and what they hold |
+| `test_html_comments.py` | Where an HTML comment starts and ends, and the info strings of fences |
+| `test_titles_and_definitions.py` | Titles of links, link reference definitions and footnotes, which GitHub hides |
+| `test_structures.py` | Tables, fenced code, drawings and math, and what GitHub shows of each |
+| `test_depth.py` | How deep a text nests, below which GitHub drops the rest |
+| `test_shown_words.py` | What the assistant decides from the words that GitHub shows of a text |
+| `test_languages.py` | The language of a report, the catalogs in locales/ and the area of a form |
+| `test_answer.py` | The engine's answer: its schema, its JSON, and the secrets that stop it |
+| `test_sanitize.py` | The cleaning of the engine's text, and its links into the repository |
+| `test_first_analysis.py` | The first analysis: its comment, its duplicates and its runs again |
+| `test_labels.py` | The labels: kinds, priorities, owners, issue types, and labels as code |
+| `test_related_repositories.py` | The related repositories, whose issues a first analysis searches and links |
+| `test_follow_ups.py` | Follow-ups, replies after a release and the questions of maintainers |
+| `test_collapsed_comments.py` | Comments that GitHub shows collapsed, and what still counts them |
+| `test_sweeps.py` | The daily sweep: reminders, closings, duplicates, locks and long lists |
+| `test_releases.py` | Fixed issues, which close with the release that ships the fix |
+| `test_digests.py` | The digest, the numbers of the quality, the candidates and the issue of the digest |
+| `test_learning.py` | What a first analysis learns from the maintainers' corrections |
+| `test_gh.py` | The calls of gh: the commands, the errors, and what runs again |
+| `test_command_line.py` | The commands of the script, its engines, fixtures, outputs and log |
+| `test_timing.py` | How long the readings take: no text makes one slow, in time linear in the text |
 | `test_by_hand.py` | A run by hand: who may start one, the override of the one-comment rule and the instruction that steers it |
 | `test_decisions.py` | What the assistant decides by itself, the area of a form with its owners, the language of its comments and the denial of a fix, on both readings: each follows GitHub's rendering on `rendered`, on the texts of `fixtures/rendered-decisions.json`, and the cleaned source on `cleaned`; a text without a rendering decides nothing; each rendering is read once for each command, at the cost of one or two requests, and the sweep and the digest have limits of their own |
 | `test_discussions.py` | The first answers in Discussions: the event, the limits, the context, the checks of the answer and the set-up |

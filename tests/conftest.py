@@ -61,7 +61,7 @@ def pytest_xdist_auto_num_workers() -> int | None:
 
 
 # The figures that the timing of the readings records for each case, with
-# holds_its_growth of test_assistant.py, as pytest reports them: in the process that
+# holds_its_growth of test_timing.py, as pytest reports them: in the process that
 # runs the case, and with pytest-xdist also in the one that gathers the reports of
 # the others, which alone writes the summary.
 TIMINGS: list[dict[str, str]] = []
@@ -96,7 +96,9 @@ def timing_summary(timings: list[dict[str, str]]) -> str:
             "",
             "For each reading of an issue, how many times as long it took at most on a "
             "whole text as on an eighth of it, and its slowest reading of a whole text, "
-            "in seconds of processor time, as tests/test_assistant.py times them.",
+            "in seconds of processor time, as tests/test_timing.py times them. A "
+            "reading too quick to be slow on any text has no row (harmless() of "
+            "tests/support.py).",
             "",
             "| Reading | Highest growth | on the text | Slowest whole | on the text |",
             "| --- | ---: | --- | ---: | --- |",

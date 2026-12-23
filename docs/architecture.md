@@ -100,6 +100,7 @@ Each of these has a page of its own:
 
 - [How a change of a template reaches the repositories](architecture/templates.md)
 - [How the assistant is tested](architecture/testing.md)
+- [How the engines are checked](architecture/engine-contracts.md)
 - [The modules of the package](architecture/modules.md)
 - [The canary and the Workflow test](architecture/dry-runs.md)
 - [Failures and hard texts](architecture/failures.md)

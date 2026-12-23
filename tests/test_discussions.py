@@ -1074,31 +1074,45 @@ def test_the_notice_names_the_categories_that_get_answers(config, language):
     assert "{categories}" not in assistant.notice(answering, engine, language)
 
 
-def test_install_adds_the_discussions_to_a_notice_written_before(tmp_path):
+@pytest.mark.parametrize(
+    ("name", "line"),
+    [
+        (
+            "SUPPORT.md",
+            "- **Questions in Discussions** in Q&A get a first answer from the "
+            "assistant, with the same checks and the same AI, which can be wrong there "
+            "too. If it answers your question, you can mark it as the answer; the "
+            "maintainers and the community read along.\n",
+        ),
+        (
+            "SUPPORT.de.md",
+            "- **Fragen in den Discussions** in Q&A bekommen eine erste Antwort des "
+            "Assistenten, mit denselben Prüfungen",
+        ),
+    ],
+    ids=["in English", "in German"],
+)
+def test_install_adds_the_discussions_to_a_notice_written_before(tmp_path, name, line):
     """A repository that used the assistant before it named categories has a
-    notice without them; install adds the line once."""
+    notice without them; install adds the line once, in the language of the notice."""
     assistant.install(tmp_path, REF, "v1.0.0")
     settings = tmp_path / assistant.SETTINGS / "config.toml"
-    starter = settings.read_text("utf-8")
-    support = tmp_path / "SUPPORT.md"
+    starter = settings.read_text("utf-8").replace("SUPPORT.md", name)
+    support = tmp_path / name
     settings.write_text(starter.replace('answer_categories = ["Q&A"]', ""), "utf-8")
-    support.unlink()
+    support.unlink(missing_ok=True)
     assistant.add_notices(tmp_path)
     before = support.read_text("utf-8")
-    assert "Questions in Discussions" not in before
+    assert "Discussions**" not in before
     assert assistant.add_notices(tmp_path) == []
     settings.write_text(starter, "utf-8")
     assert assistant.add_notices(tmp_path) == [
-        "added the answers in Discussions to SUPPORT.md; adapt it"
+        f"added the answers in Discussions to {name}; adapt it"
     ]
     after = support.read_text("utf-8")
     assert after.startswith(before.rstrip())
-    assert after.endswith(
-        "\n\n- **Questions in Discussions** in Q&A get a first answer from the "
-        "assistant, with the same checks and the same AI, which can be wrong there "
-        "too. If it answers your question, you can mark it as the answer; the "
-        "maintainers and the community read along.\n"
-    )
+    added = after.removeprefix(before.rstrip())
+    assert added.startswith(f"\n\n{line}") and added.count("\n") == 3
     assert assistant.add_notices(tmp_path) == []
 
 

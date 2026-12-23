@@ -1292,6 +1292,20 @@ def test_a_maintainer_s_issue_whose_rendering_can_t_be_read_gets_no_comment(boxe
     assert muted(github) and not github.comment_store.get(12)
 
 
+def test_the_note_of_an_unread_rendering_names_the_box_of_the_settings(boxed):
+    named = dataclasses.replace(boxed, opt_out_field="Ohne KI")
+    issue = make_issue(body=BUG_BODY + TOO_LARGE)
+    plan = assistant.handle_event(
+        FakeGitHub(named, dict(issue)),
+        "issues",
+        event("opened", issue),
+        named,
+        reader=reader(),
+    )
+    note = UNREAD_NOTE.format(reason=assistant.ESTIMATED_TOO_LARGE)
+    assert plan.notes == [note.replace("Automated analysis", "Ohne KI")]
+
+
 def test_the_reporter_ends_a_mute_of_an_unread_rendering(boxed):
     """An issue without the field, muted since its rendering couldn't be read: the
     reporter's /assistant again ends it, once its page can be read, while it waits

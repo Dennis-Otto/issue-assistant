@@ -16,7 +16,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 import pytest
-from test_assistant import built
+from test_timing import built
 
 import issue_assistant as assistant
 from issue_assistant.github_html import tree_of
@@ -1009,7 +1009,7 @@ def test_math_stays_as_its_tex_or_becomes_its_note():
     assert any(case["notes of math"] for case in cases)
 
 
-# Long HTML texts in the shape of SLOW_TEXTS of tests/test_assistant.py, each built
+# Long HTML texts in the shape of SLOW_TEXTS of tests/test_timing.py, each built
 # with an eighth of its repetitions too, the depth held inside a piece.
 P = '<p dir="auto">'
 FOOTNOTE_REFERENCE_HTML = (

@@ -200,7 +200,7 @@ def test_the_calls_run_for_every_file_that_the_dry_runs_run_or_read():
         ".github/findings.toml",
     ):
         assert script.watched(path), path
-    for path in ("README.md", "docs/architecture.md", "tests/test_assistant.py"):
+    for path in ("README.md", "docs/architecture.md", "tests/test_events.py"):
         assert not script.watched(path), path
 
 

@@ -13,7 +13,7 @@ and write each name and alias that holds no blank, in small letters, sorted and
 apart, as here, but the one that names a vendor of an AI too: the package names a
 vendor only in its table of engines (tests/test_templates.py), so a fence of that
 language loses its name. Then change the version above. The words of DRAWN, which GitHub
-draws, are in it, which tests/test_assistant.py checks, and `math`, which Linguist
+draws, are in it, which tests/test_structures.py checks, and `math`, which Linguist
 doesn't name, comes on its own.
 """
 
