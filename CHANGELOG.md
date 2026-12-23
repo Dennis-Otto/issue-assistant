@@ -4,6 +4,14 @@ All notable changes of the issue assistant. The complete notes of every version,
 
 ## Unreleased
 
+## [1.23.0](https://github.com/Dennis-Otto/issue-assistant/compare/v1.22.0...v1.23.0) (2026-12-23)
+
+
+### Features
+
+* no run of the AI for a conversation that moved on, and no analysis on the wrong issue ([#754](https://github.com/Dennis-Otto/issue-assistant/issues/754)) ([8d6b776](https://github.com/Dennis-Otto/issue-assistant/commit/8d6b7765037db6708361cd079fb6f149c07d5f52))
+* the set-up offers Discussions and private reporting, and the check finds a misspelt category ([#755](https://github.com/Dennis-Otto/issue-assistant/issues/755)) ([48e038c](https://github.com/Dennis-Otto/issue-assistant/commit/48e038c0e68b0ba76709b0c30a209fc95a4803f0))
+
 ## [1.22.0](https://github.com/Dennis-Otto/issue-assistant/compare/v1.21.0...v1.22.0) (2026-12-23)
 
 ### Features
