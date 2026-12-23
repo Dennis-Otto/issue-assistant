@@ -1739,6 +1739,9 @@ class FakeEnvironments(assistant.GitHub):
         self.secrets = [{"name": name} for name in secrets]
         self.calls = []
         self.error = None
+        # What the repository shows, and whether it takes private reports.
+        self.shown = {"default_branch": "trunk", "has_discussions": True}
+        self.private_reports = False
 
     def _gh(self, args, data=None, *, read=True):
         method = args[args.index("--method") + 1] if "--method" in args else "GET"
@@ -1746,7 +1749,10 @@ class FakeEnvironments(assistant.GitHub):
         self.calls.append((method, path, data))
         environment = "/environments/issue-assistant"
         if path == "":
-            return {"default_branch": "trunk"}
+            return self.shown
+        if path == "/private-vulnerability-reporting":
+            self.private_reports = self.private_reports or method == "PUT"
+            return None if method == "PUT" else {"enabled": self.private_reports}
         if (method, path) == ("PUT", environment):
             self.environment = {"name": "issue-assistant", **data}
             return self.environment
@@ -1898,6 +1904,109 @@ def test_setup_asks_for_the_one_secret_of_another_engine(
     assert list(assistant.set_up_github(github, chosen, ask=False))[1:] == [
         f"kept the secret of {name} in the environment issue-assistant"
     ]
+
+
+def chooser_of(root, *pages):
+    """The chooser of new issues with a link to each of the pages."""
+    links = "".join(f"  - url: https://github.com/{REPOSITORY}{at}\n" for at in pages)
+    path = root / assistant.CHOOSER
+    path.write_text(f"contact_links:\n{links}", encoding="utf-8")
+
+
+def features_of(github, config, ask):
+    """What install --setup says of the features, before the setting without an API."""
+    lines = assistant.turn_on_features(github, config, github.about(), ask=ask)
+    return list(lines)
+
+
+PRIVATE = "the private reporting of vulnerabilities"
+LINKED = "since .github/ISSUE_TEMPLATE/config.yml links"
+
+
+def test_setup_turns_on_what_the_chooser_links_once_the_maintainer_says_yes(
+    monkeypatch, config, root
+):
+    """Both links of the starter led nowhere until someone found the two settings."""
+    chooser_of(root, "/discussions/categories/q-a", "/security/advisories/new")
+    github = FakeEnvironments()
+    github.shown = {"has_discussions": False, "visibility": "public"}
+    asked, commands = [], []
+
+    def gh(args, check):
+        commands.append(" ".join(args))
+        return subprocess.CompletedProcess(args, 0)
+
+    def answer(text):
+        return lambda question: asked.append(question) or text
+
+    monkeypatch.setattr(assistant.subprocess, "run", gh)
+    monkeypatch.setattr("builtins.input", answer(" Y "))
+    command = f"gh repo edit {REPOSITORY} --enable-discussions"
+    assert features_of(github, config, ask=True) == [
+        f"turned on Discussions for {REPOSITORY}",
+        f"turned on {PRIVATE} for {REPOSITORY}",
+    ]
+    assert commands == [command] and github.private_reports
+    chooser = ".github/ISSUE_TEMPLATE/config.yml"
+    assert asked == [
+        f"Turn on Discussions for {REPOSITORY}? {chooser} links them. [y/N] ",
+        f"Turn on {PRIVATE} for {REPOSITORY}? {chooser} links it. [y/N] ",
+    ]
+    # On, there is nothing to ask.
+    github.shown["has_discussions"] = True
+    assert features_of(github, config, ask=True) == [] and len(asked) == 2
+
+
+@pytest.mark.parametrize("answer", ["", "n", "yep", None, "no terminal"])
+def test_setup_changes_nothing_that_nobody_said_yes_to(
+    monkeypatch, config, root, answer
+):
+    chooser_of(root, "/discussions/categories/q-a", "/security/advisories/new")
+    github = FakeEnvironments()
+    github.shown = {"has_discussions": False, "visibility": "public"}
+
+    def said(question):
+        assert answer != "no terminal"
+        if answer is None:
+            raise EOFError
+        return answer
+
+    monkeypatch.setattr("builtins.input", said)
+    monkeypatch.setattr(assistant.subprocess, "run", None)
+    settings = f"https://github.com/{REPOSITORY}/settings/security_analysis"
+    assert features_of(github, config, ask=answer != "no terminal") == [
+        f"left for you: gh repo edit {REPOSITORY} --enable-discussions, {LINKED} them",
+        f"left for you: turn on {PRIVATE} under Settings > Advanced Security, "
+        f"{settings}, {LINKED} it",
+    ]
+    assert not github.private_reports
+
+
+def test_setup_offers_only_what_the_repository_uses(monkeypatch, config, root):
+    """Without a link, Discussions are asked for only where a category gets answers;
+    a private repository has no private reporting; and a refusal of gh is an error."""
+    github = FakeEnvironments()
+    github.shown = {"has_discussions": False, "visibility": "public"}
+    chooser_of(root)
+    assert features_of(github, config, ask=True) == []
+    (root / assistant.CHOOSER).unlink()
+    assert features_of(github, config, ask=True) == []
+    answering = dataclasses.replace(config, answer_categories=("Q&A",))
+    (line,) = features_of(github, answering, ask=False)
+    assert line.endswith(
+        ", since .github/issue-assistant/config.toml names categories that get answers"
+    )
+    chooser_of(root, "/security/advisories/new")
+    github.shown["visibility"] = "private"
+    assert features_of(github, config, ask=True) == []
+    monkeypatch.setattr("builtins.input", lambda question: "yes")
+    monkeypatch.setattr(
+        assistant.subprocess,
+        "run",
+        lambda args, check: subprocess.CompletedProcess(args, 1),
+    )
+    with pytest.raises(assistant.AssistantError, match="gh turned nothing on; run gh"):
+        features_of(github, answering, ask=True)
 
 
 def test_setup_stops_when_github_fails(config):

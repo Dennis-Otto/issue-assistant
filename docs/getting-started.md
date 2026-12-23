@@ -36,7 +36,7 @@ A set-up has three parts: what `install` writes, what you edit, and what you set
 
     `install` pins the workflows to the commit and the tag of its checkout, and writes the settings and the starters that the repository lacks. Each step looks first, so running it again changes nothing but the workflows.
 
-    `--setup` creates the environment `issue-assistant`, which only the default branch may use, and asks for the engine's secret. For Claude, that is `CLAUDE_CODE_OAUTH_TOKEN`, the token of a subscription, which `claude setup-token` creates; an API key goes into `ANTHROPIC_API_KEY` of the same environment instead.
+    `--setup` creates the environment `issue-assistant`, which only the default branch may use, and asks for the engine's secret. For Claude, that is `CLAUDE_CODE_OAUTH_TOKEN`, the token of a subscription, which `claude setup-token` creates; an API key goes into `ANTHROPIC_API_KEY` of the same environment instead. Then it offers to turn on what the set-up links, Discussions and private vulnerability reporting, and changes neither without your *y*.
 
     **For another AI,** add `--engine gemini`, `--engine codex` or `--engine copilot`. The settings, the hosts of the firewall policy, the secret and the notice to reporters then are those of this engine from the start; [Change the engine](engines.md#change-the-engine) switches later.
 
@@ -50,7 +50,7 @@ A set-up has three parts: what `install` writes, what you edit, and what you set
 
 3. **Let the release close fixed issues:** under *Settings → General → Issues*, clear **Auto-close issues with merged linked pull requests**, which has no API. A repository without releases sets `close_with_release = false` in `config.toml`, and one whose release workflow [starts the sweep itself](features/fix-to-release.md#how-a-release-starts-the-sweep) `sweep_after_release_workflow = false`.
 
-    **Turn on what the chooser links to,** when `install` wrote `.github/ISSUE_TEMPLATE/config.yml`, as both links lead nowhere until then: *Settings → General → Features → Discussions*, and *Settings → Advanced Security → Private vulnerability reporting*. GitHub offers private vulnerability reporting only for public repositories, so a private repository removes that link.
+    **Turn on what the chooser links to,** unless you said yes to it in step 1 and when `install` wrote `.github/ISSUE_TEMPLATE/config.yml`, as both links lead nowhere until then: *Settings → General → Features → Discussions*, and *Settings → Advanced Security → Private vulnerability reporting*. GitHub offers private vulnerability reporting only for public repositories, so a private repository removes that link.
 
     **[Turn on updates](getting-started.md#turn-on-updates)** by Dependabot or Renovate, if neither looks after the repository yet.
 

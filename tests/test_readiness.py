@@ -45,11 +45,17 @@ class ReadyRepository(assistant.GitHub):
             "labels": [{"name": label.name} for label in config.labels],
             "private-vulnerability-reporting": {"enabled": True},
         }
+        self.categories = ["Announcements", "Q&A"]
         for name in assistant.TEMPLATE_WORKFLOWS:
             self.answers[f"actions/workflows/{name}"] = ACTIVE
             self.answers[f"actions/workflows/{name}/runs"] = {"workflow_runs": []}
 
     def _gh(self, args, data=None, *, read=True):
+        if args == ["api", "graphql", "--input", "-"]:
+            assert "discussionCategories" in data["query"]
+            nodes = [{"name": name} for name in self.categories]
+            found = {"repository": {"discussionCategories": {"nodes": nodes}}}
+            return {"data": found}
         assert args[0] == "api" and data is None and "--method" not in args, args
         described("GET", args[1])
         path = args[1].removeprefix(f"repos/{REPOSITORY}").lstrip("/")
@@ -83,6 +89,7 @@ def test_a_repository_that_is_ready_has_nothing_to_fix(github, config):
     assert [text for _, text in findings(github, config, READY)] == [
         "Issues are turned on.",
         "Discussions are turned on.",
+        "The categories that get answers are there.",
         "The policy of GitHub Actions lets the workflows run.",
         *(
             f".github/workflows/{name} is turned on."
@@ -107,12 +114,31 @@ def test_the_features_that_the_assistant_needs_are_turned_on(github, config):
         (FIX, "The repository is archived, so none of its workflows runs."),
         (FIX, f"Issues are turned off: turn them on {where}."),
     ]
+    # GitHub names no category then, and the repository needs only one line of it.
+    github.categories = []
     config = dataclasses.replace(config, answer_categories=("Q&A", "Help"))
-    assert findings(github, config)[2] == (
-        FIX,
-        "Discussions are turned off, while [discussions] answer_categories names Q&A, "
-        f"Help: turn them on {where}, or name none.",
-    )
+    assert findings(github, config)[2:] == [
+        (
+            FIX,
+            "Discussions are turned off, while [discussions] answer_categories names Q&A, "
+            f"Help: turn them on {where}, or name none.",
+        )
+    ]
+
+
+def test_a_category_that_gets_answers_is_one_of_the_repository(github, config):
+    """GitHub names categories in any case; a misspelt one got no answer for good."""
+    config = dataclasses.replace(config, answer_categories=("q&a ", "Help", "Idea"))
+    assert findings(github, config) == [
+        (
+            FIX,
+            "[discussions] answer_categories names what is no category on GitHub, "
+            "Help, Idea, so nobody gets an answer there. The repository has "
+            "Announcements, Q&A: correct the name in "
+            ".github/issue-assistant/config.toml, or add the category on "
+            f"https://github.com/{REPOSITORY}/discussions/categories.",
+        )
+    ]
 
 
 OWN = "Dennis-Otto/issue-assistant/.github/workflows/*@*"
@@ -195,12 +221,12 @@ def test_each_workflow_is_there_turned_on_and_passed(github, config):
     run = {"conclusion": "startup_failure", "html_url": "https://github.com/run/1"}
     github.answers[f"{path}/findings.yml/runs"] = {"workflow_runs": [run]}
     folder = ".github/workflows"
+    absent = (
+        FIX,
+        f"{folder}/issue-assistant.yml isn't on the default branch yet: commit what "
+        "install wrote, and push or merge it.",
+    )
     assert findings(github, config) == [
-        (
-            FIX,
-            f"{folder}/issue-assistant.yml isn't on the default branch yet: commit "
-            "what install wrote, and push or merge it.",
-        ),
         (
             FIX,
             f"{folder}/issue-lifecycle.yml is turned off, as GitHub does with a "
@@ -213,12 +239,27 @@ def test_each_workflow_is_there_turned_on_and_passed(github, config):
             f"{REPOSITORY}",
         ),
         (NOTE, "The last run of findings.yml failed: https://github.com/run/1"),
+        absent,
     ]
     # A run that a newer one replaced says nothing, and neither does no run at all.
     run["conclusion"] = "cancelled"
     assert (READY, f"{folder}/findings.yml is turned on.") in findings(
         github, config, READY
     )
+
+
+def test_the_workflows_that_are_not_there_yet_come_in_one_line(github, config):
+    """Right after install, mostly all of them: one commit brings them."""
+    needed = assistant.needed_workflows(config)
+    for name in needed:
+        del github.answers[f"actions/workflows/{name}"]
+    assert findings(github, config) == [
+        (
+            FIX,
+            f"{', '.join(needed)} of .github/workflows aren't on the default branch "
+            "yet: commit what install wrote, and push or merge it.",
+        )
+    ]
 
 
 def test_the_environment_is_for_the_default_branch_and_holds_no_run_up(github, config):

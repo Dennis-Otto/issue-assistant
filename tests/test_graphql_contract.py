@@ -459,6 +459,15 @@ REQUESTS = {
         {"repository": {"discussions": {"pageInfo": PAGE, "nodes": [DISCUSSION]}}},
         [DISCUSSION],
     ),
+    "the categories of the discussions": Request(
+        lambda github: assistant.categories_of(github),
+        {
+            "repository": {
+                "discussionCategories": {"nodes": [{"name": "Q&A"}, {"name": "Ideas"}]}
+            }
+        },
+        ["Q&A", "Ideas"],
+    ),
     # GitHub answers the document with the open issues here, and with the closed
     # ones that changed last when asked for any.
     "the issues of the context": Request(
@@ -935,7 +944,7 @@ def test_every_graphql_document_of_the_script_is_checked(monkeypatch, schema):
         for request in REQUESTS.values()
         for sent in send(monkeypatch, schema, request)[1]
     }
-    assert len(documents) == 18
+    assert len(documents) == 19
     assert documents == checked
 
 
