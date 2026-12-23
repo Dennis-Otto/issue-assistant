@@ -304,7 +304,7 @@ def reaching(names: set[str], bindings: list[tuple[str, ast.AST]]) -> set[str]:
 def package_names(tree: ast.Module) -> set[str]:
     """The names of a module that reach the package: those under which it imports
     the package or a name of it, and its constants, functions and classes that use
-    one of them, as READINGS and reading() of tests/test_assistant.py do."""
+    one of them, as READINGS and reading() of tests/test_timing.py do."""
     imported = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):

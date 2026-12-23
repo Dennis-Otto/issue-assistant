@@ -1432,7 +1432,7 @@ class FakeGitHub(assistant.GitHub):
 
     def sibling(self, repository):
         """The fake of a related repository, which GitHub.sibling reads once it is
-        public; tests/test_assistant.py tests that with gh itself."""
+        public; tests/test_gh.py tests that with gh itself."""
         self.calls.append(("SIBLING", repository, None))
         self._failing(f"SIBLING {repository}")
         return self.sibling_store.get(repository)

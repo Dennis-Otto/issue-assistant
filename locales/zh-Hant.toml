@@ -6,7 +6,7 @@
 # A machine draft: native speakers are welcome to improve it.
 # Every catalog in locales/ has the texts of locales/en.toml with the same
 # placeholders in braces, twelve months and stopwords of its own, which
-# tests/test_assistant.py checks. A new language is one more file, named after its
+# tests/test_languages.py checks. A new language is one more file, named after its
 # code of ISO 639-1, such as fr.toml, with its script where a language has two, as here.
 
 # The language in English, as the prompt names it to the AI.
