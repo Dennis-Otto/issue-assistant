@@ -22,7 +22,7 @@ from typing import Protocol
 from blueprint import dependabot
 from blueprint.coach import escape_data
 from blueprint.dependabot import Acceptance, acceptances
-from blueprint.github import Json
+from blueprint.github import Json, own_issue
 
 # How long before its end an acceptance is named: two weeks, the time to take the
 # update that moves the version or to look at the advisories again. The job that warns
@@ -33,9 +33,6 @@ TITLE = "An acceptance of advisories in osv-scanner.toml ends soon"
 # The issue of the command, which it finds again by this mark in its text.
 MARKER = "<!-- blueprint: accepted advisories end -->"
 LABELS = ["dependencies", "security"]
-# How GitHub names a person who belongs to a repository in what they open there, as
-# blueprint/best_practices.py has it for its issue.
-MAINTAINERS = ("OWNER", "MEMBER", "COLLABORATOR")
 # The reason that the warning gives an entry of [[IgnoredVulns]] without one: it closes
 # no Dependabot alert, but OSV-Scanner reports its advisory again on its date all the
 # same.
@@ -163,26 +160,6 @@ def body(soon: list[Acceptance]) -> str:
     )
 
 
-def own_issue(client: Client, repo: str) -> Json:
-    """The open issue of the command, or None, found by its mark and not by its label,
-    so that one that someone takes away, or that the repository lacks, opens no second
-    issue. An issue of anyone else with the mark in its text stays as it is: the
-    command writes only into one that a bot opened, or a person who belongs to the
-    repository."""
-    for item in client.get_all(f"repos/{repo}/issues?state=open"):
-        opener = item.get("user") or {}
-        if (
-            "pull_request" not in item
-            and MARKER in str(item.get("body") or "")
-            and (
-                opener.get("type") == "Bot"
-                or item.get("author_association") in MAINTAINERS
-            )
-        ):
-            return item
-    return None
-
-
 @dataclass(frozen=True)
 class Outcome:
     """The acceptances that end soon, and what the command did with the issue."""
@@ -208,7 +185,7 @@ def keep_issue(
     summary = [f"- {text}" for text in said] or [
         f"No acceptance of an osv-scanner.toml ends within {WINDOW.days} days."
     ]
-    issue = own_issue(client, repo)
+    issue = own_issue(client, repo, MARKER)
     if not soon and issue is None:
         return Outcome(soon, warnings, summary)
     if not soon:

@@ -208,7 +208,11 @@ jobs:
         run: |
           # A call that GitHub fails runs three times at most; 75 says that GitHub kept
           # failing. Any other error, such as a label that the repository lacks, stays
-          # one.
+          # one. What gh prints then is what no_answer of After the checks has.
+          no_answer='HTTP 5[0-9]{2}|time(d )?out|deadline exceeded|connection (reset|refused)|unexpected EOF|: EOF$'
+          no_answer+='|^error connecting to |network is unreachable|no route to host|http2: |stream error: '
+          no_answer+='|something went wrong while executing your query|non-200 OK status code: 5'
+          no_answer+='|invalid character .+ looking for beginning of value|unexpected end of JSON input'
           tried() {
             local attempt
             for attempt in 1 2 3; do
@@ -216,7 +220,7 @@ jobs:
                 return 0
               fi
               cat "$RUNNER_TEMP/gh-errors" >&2
-              grep -qiE 'HTTP 5[0-9]{2}|timeout|timed out|connection reset|unexpected EOF' "$RUNNER_TEMP/gh-errors" || return 1
+              grep -qiE "$no_answer" "$RUNNER_TEMP/gh-errors" || return 1
               ((attempt == 3)) || sleep $((attempt * 10))
             done
             return 75

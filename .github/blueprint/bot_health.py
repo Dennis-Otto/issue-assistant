@@ -71,7 +71,7 @@ from zoneinfo import ZoneInfo
 from blueprint import github, lock_age
 from blueprint.coach import PREFIX as COACH_PREFIX
 from blueprint.github import Api, GitHubError, Json
-from blueprint.outage import couldnt_start, never_started, unreachable
+from blueprint.outage import catches_up, couldnt_start, never_started, unreachable
 from blueprint.social_preview import (
     PICTURE,
     PRIVATE,
@@ -256,6 +256,9 @@ PARKED_TITLE = "Renovate leaves pull requests alone"
 # Renovate's branches, its comment on a pull request whose branch it takes for edited,
 # and the box in the description that asks it to build the branch anew.
 RENOVATE_BRANCH = "renovate/"
+# The branches of the pull requests with the fix of an update, after the name of its own
+# (blueprint/renovate_fix.py, which can't be imported here: it reads this module).
+FIX_BRANCH = "bot/renovate-fix/"
 EDITED = "Edited/Blocked Notification"
 BOX = "<!-- rebase-check -->"
 UNTICKED = f"- [ ] {BOX}"
@@ -2072,8 +2075,8 @@ def sweep(
         stopped += stopped_bots(api, repo, workflows, now)
     except GitHubError as error:
         stops = [f"Couldn't look: {code(str(error))}"]
-        healthy = error.unavailable
-        if error.unavailable and notices is not None:
+        healthy = catches_up(error)
+        if catches_up(error) and notices is not None:
             notices.append(unreachable(error))
     for workflow in workflows:
         name = str(workflow["name"])
@@ -2103,7 +2106,7 @@ def sweep(
             )
         except GitHubError as error:
             state, started = f"couldn't look: {code(str(error))}", False
-            if not error.unavailable:
+            if not catches_up(error):
                 healthy = False
             elif notices is not None and not notices:
                 notices.append(unreachable(error))
@@ -2117,8 +2120,8 @@ def sweep(
         try:
             again, tried = again_after_stops(api, repo, stopped)
         except GitHubError as error:
-            again, tried = [f"Couldn't look: {code(str(error))}"], error.unavailable
-            if error.unavailable and notices is not None and not notices:
+            again, tried = [f"Couldn't look: {code(str(error))}"], catches_up(error)
+            if catches_up(error) and notices is not None and not notices:
                 notices.append(unreachable(error))
         stops += again
         healthy = healthy and tried
@@ -2133,7 +2136,7 @@ def sweep(
             )
         except GitHubError as error:
             news, started = f"Couldn't look: {code(str(error))}", False
-            if not error.unavailable:
+            if not catches_up(error):
                 healthy = False
             elif notices is not None and not notices:
                 notices.append(unreachable(error))
@@ -2144,7 +2147,7 @@ def sweep(
         uploaded = preview_report(api, repo, root, branch, issues.get(PREVIEW), opener)
     except (GitHubError, Unreadable) as error:
         uploaded = f"Couldn't compare it: {code(str(error))}"
-        if isinstance(error, GitHubError) and error.unavailable:
+        if isinstance(error, GitHubError) and catches_up(error):
             # As for the workflows: the next look compares it (decision 0136).
             if notices is not None and not notices:
                 notices.append(unreachable(error))
@@ -2156,7 +2159,7 @@ def sweep(
         parked = parked_report(api, repo, issues.get(PARKED), now)
     except GitHubError as error:
         parked = f"Couldn't look: {code(str(error))}"
-        if not error.unavailable:
+        if not catches_up(error):
             healthy = False
         elif notices is not None and not notices:
             notices.append(unreachable(error))
@@ -2396,18 +2399,11 @@ NEEDLESS = (
         "an empty commit",
         "the weekly refresh has no new version to bring",
     ),
-    # The groups of the blueprint's own .github/renovate.json5 that refresh the
-    # package-lock.json of .github/a11y and that of .github/prose, each alone.
+    # The group of the blueprint's own .github/renovate.json5 that refreshes the
+    # package-lock.json of .github/a11y and that of .github/prose, and nothing else.
     Needless(
         EMPTY_COMMIT,
-        "renovate/lock-file-maintenance-the-tools-of-the-accessibility-check",
-        "Dennis-Otto/repo-blueprint",
-        "an empty commit",
-        "the weekly refresh has no version a week old to bring",
-    ),
-    Needless(
-        EMPTY_COMMIT,
-        "renovate/lock-file-maintenance-the-tools-of-the-prose-check",
+        "renovate/lock-file-maintenance-the-tools-of-the-documents",
         "Dennis-Otto/repo-blueprint",
         "an empty commit",
         "the weekly refresh has no version a week old to bring",
@@ -2744,6 +2740,72 @@ def moved_on(api: Api, repo: str, sha: str, base: str) -> bool:
     return int(compared.get("ahead_by") or 0) > 0
 
 
+def newest_checks(api: Api, repo: str, sha: str) -> list[Json]:
+    """The newest run of each check of a commit, as the rules of the base take it."""
+    listed = api.get(f"repos/{repo}/commits/{sha}/check-runs?per_page=100") or {}
+    runs = sorted(listed.get("check_runs", []), key=lambda item: int(item["id"]))
+    return list({str(run["name"]): run for run in runs}.values())
+
+
+def built_at(commits: Sequence[Json], sha: str) -> datetime | None:
+    """When the head of a pull request was committed, or None where GitHub's list of
+    its commits doesn't reach it."""
+    return next(
+        (
+            datetime.fromisoformat(str(commit["commit"]["committer"]["date"]))
+            for commit in commits
+            if commit["sha"] == sha
+        ),
+        None,
+    )
+
+
+def red_behind_the_base(
+    api: Api, repo: str, pull: Mapping[str, Any], commits: Sequence[Json], now: datetime
+) -> str | None:
+    """The line of the summary for an update of Renovate whose checks failed on an older
+    base, where it ticks the box for a rebase; None for any other pull request.
+
+    Renovate builds a branch anew only when it conflicts or its versions change, as the
+    branch bot brings each update up to date in its turn (decision 1466). The branch bot
+    leaves out one whose required check failed, so nothing would try an update again
+    whose cause a merge into the base took away, such as a new version of another tool
+    or a lock file that the merge of the base left inconsistent. The look asks for a new
+    branch once a day at most, when the head is at least 20 hours old, every check of it
+    has ended, one of them failed and the base has moved on since."""
+    body = str(pull.get("body") or "")
+    labels = {str(label["name"]) for label in pull.get("labels") or []}
+    sha = str(pull["head"]["sha"])
+    base = str(pull["base"]["ref"])
+    built = built_at(commits, sha)
+    if (
+        UNTICKED not in body
+        or REBASE_LABEL in labels
+        or built is None
+        or now - built < ONCE_A_DAY
+    ):
+        return None
+    runs = newest_checks(api, repo, sha)
+    failed = sorted(str(run["name"]) for run in runs if run["conclusion"] in FAILED)
+    if (
+        not failed
+        or any(run["status"] != "completed" for run in runs)
+        or not moved_on(api, repo, sha, base)
+    ):
+        return None
+    api.patch(
+        f"repos/{repo}/pulls/{pull['number']}",
+        {"body": body.replace(UNTICKED, TICKED, 1)},
+    )
+    names = ", ".join(code(name) for name in failed[:3])
+    more = f" and {len(failed) - 3} more" if len(failed) > 3 else ""
+    return (
+        f"#{pull['number']} {code(str(pull['head']['ref']))}: {names}{more} failed on "
+        f"its head of {moment(built)}, and {code(base)} has moved on since: ticked the "
+        "box for a rebase, and Renovate builds it anew in its next run."
+    )
+
+
 def held_by_its_age(
     api: Api, repo: str, pull: Mapping[str, Any], commits: Sequence[Json], now: datetime
 ) -> str | None:
@@ -2768,17 +2830,10 @@ def held_by_its_age(
     if not branch.startswith(REFRESH_BRANCHES):
         return None
     sha = str(pull["head"]["sha"])
-    listed = api.get(f"repos/{repo}/commits/{sha}/check-runs?per_page=100") or {}
-    # The newest run of each check, as the rules of the base take it.
-    newest = {
-        str(run["name"]): run
-        for run in sorted(
-            listed.get("check_runs", []), key=lambda item: int(item["id"])
-        )
-    }
-    if any(run["status"] != "completed" for run in newest.values()):
+    newest = newest_checks(api, repo, sha)
+    if any(run["status"] != "completed" for run in newest):
         return None
-    failed = [run for run in newest.values() if run["conclusion"] in FAILED]
+    failed = [run for run in newest if run["conclusion"] in FAILED]
     if [str(run["name"]) for run in failed] != [AGE_CHECK]:
         return None
     job = int(failed[0]["id"])
@@ -2795,14 +2850,7 @@ def held_by_its_age(
             f"{link}: only the age of what it brings holds it, and Renovate builds it "
             "anew in its next run, as its box for a rebase or its label asks."
         )
-    built = next(
-        (
-            datetime.fromisoformat(str(commit["commit"]["committer"]["date"]))
-            for commit in commits
-            if commit["sha"] == sha
-        ),
-        None,
-    )
+    built = built_at(commits, sha)
     if UNTICKED not in body or built is None:
         return None
     ready = next(
@@ -2864,9 +2912,11 @@ def parked_report(api: Api, repo: str, issue: Issue | None, now: datetime) -> st
     for a new build of a refresh of the lock files that the age of what it brings
     holds, once that reason may be gone. The lines of the summary; empty when there is
     nothing to say."""
+    opened = api.get(f"repos/{repo}/pulls?state=open&per_page=100") or []
+    branches = {str(pull["head"]["ref"]) for pull in opened}
     pulls = [
         pull
-        for pull in api.get(f"repos/{repo}/pulls?state=open&per_page=100") or []
+        for pull in opened
         if str(pull["head"]["ref"]).startswith(RENOVATE_BRANCH)
         # The name of a fork's branch says nothing about who made it.
         and ((pull["head"].get("repo") or {}).get("full_name")) == repo
@@ -2877,10 +2927,14 @@ def parked_report(api: Api, repo: str, issue: Issue | None, now: datetime) -> st
         commits = api.get(f"repos/{repo}/pulls/{number}/commits?per_page=100") or []
         look = look_at_pull(api, repo, pull, commits, now)
         if look is None:
-            # A refresh on its automatic path that only the age of what it brings
-            # holds (decision 1398).
-            held = held_by_its_age(api, repo, pull, commits, now)
-            look = None if held is None else (held, False)
+            # One on its automatic path: a refresh that only the age of what it brings
+            # holds (decision 1398), or an update that failed on an older base, unless a
+            # pull request with its fix is open, which brings it too (decision 1409).
+            asked = held_by_its_age(api, repo, pull, commits, now)
+            name = str(pull["head"]["ref"]).removeprefix(RENOVATE_BRANCH)
+            if asked is None and FIX_BRANCH + name not in branches:
+                asked = red_behind_the_base(api, repo, pull, commits, now)
+            look = None if asked is None else (asked, False)
         if look is not None:
             found.append(look)
     lines = [f"- {line}" for line, _ in found]

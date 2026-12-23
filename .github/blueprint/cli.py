@@ -24,6 +24,7 @@ from xml.etree import ElementTree
 import blueprint
 from blueprint import (
     advisories,
+    after_checks,
     annotate,
     best_practices,
     composer_refresh,
@@ -133,6 +134,7 @@ from blueprint.migrate import (
 )
 from blueprint.notices import third_party_notices
 from blueprint.outage import (
+    catches_up,
     check_unavailable,
     couldnt_start,
     failed_unstarted,
@@ -916,6 +918,18 @@ def job_output(output: str | Path | None, lines: str) -> None:
             file.write(lines)
 
 
+def look_command(api: Api, repo: str, arguments: argparse.Namespace, root: Path) -> int:
+    """What the other bots after the checks have to do for the head of a pull request,
+    as outputs of the job of the coach, which starts their jobs only then."""
+    number = int(arguments.pull) if arguments.pull else None
+    found, unknown = after_checks.look(
+        api, repo, arguments.sha, number, arguments.failed, root
+    )
+    job_output(arguments.output, after_checks.outputs(found))
+    sys.stdout.write(after_checks.summary(unknown))
+    return 0
+
+
 def renovate_fix_command(
     api: Api, repo: str, arguments: argparse.Namespace, root: Path
 ) -> int:
@@ -1173,7 +1187,10 @@ def decisions_command(arguments: argparse.Namespace, root: Path) -> int:
     if os.environ.get("GITHUB_ACTIONS") == "true":
         place = f"{folder}/{decisions.INDEX}" if index is not None else ""
         for finding in numbers + rows:
-            print(annotate.Annotation("Records of decisions", finding, place).command())
+            # A finding of one record starts with its file, which the pull request has.
+            name = finding.partition(" ")[0]
+            file = f"{folder}/{name}" if name in names else place
+            print(annotate.Annotation("Records of decisions", finding, file).command())
     if numbers:
         own = (
             f", {decisions.own_number(pull.main, pull.number):04d},"
@@ -2881,6 +2898,22 @@ def add_coach_parsers(
     coach_report_parser.add_argument(
         "--coverage-base", default="", help="the coverage report of main, if any"
     )
+    look_parser = coach_actions.add_parser(
+        "look",
+        help="whether a check of the head of a pull request kept a fix and whether an "
+        "alert of it is open, for the jobs of the other bots after the checks, which "
+        "take a runner only then",
+    )
+    look_parser.add_argument("sha", help="the head of the pull request")
+    look_parser.add_argument(
+        "--pull", default="", help="its number, when the run of the checks names it"
+    )
+    look_parser.add_argument(
+        "--failed", type=int, help="the run that started the look, when it failed"
+    )
+    look_parser.add_argument(
+        "--output", help="the file of the outputs of the step, $GITHUB_OUTPUT"
+    )
     signatures_parser = coach_actions.add_parser(
         "signatures",
         help="whether a commit of a pull request lacks the verified signature that the "
@@ -3974,7 +4007,7 @@ def standalone_command(
             return 2
     if (
         arguments.command == "coach"
-        and arguments.action == "report"
+        and arguments.action in ("report", "look")
         and not (
             re.fullmatch(r"[0-9a-f]{40}", arguments.sha)
             and re.fullmatch(r"[0-9]*", arguments.pull)
@@ -4090,7 +4123,8 @@ def standalone_command(
 
 def waits_out_an_outage(arguments: argparse.Namespace) -> bool:
     """Whether the command is a bot that ends with a notice, not a failure, when GitHub
-    keeps failing: its next event or run does what it couldn't (decision 0136). A
+    keeps failing, or when a run of the schedule has used up its rate limit: its next
+    event or run does what it couldn't (decisions 0136 and 1471). A
     check, such as that of the signatures, still fails, as it must not pass unseen.
     So does the fix bot after the checks, but not its command on a comment, whose
     failure tells the person who asked (decision 0155)."""
@@ -4129,6 +4163,8 @@ def main(
         repo = arguments.repo or current_repo(api)
         if arguments.command == "coach" and arguments.action == "signatures":
             return signatures_command(api, repo, arguments)
+        if arguments.command == "coach" and arguments.action == "look":
+            return look_command(api, repo, arguments, root)
         if arguments.command == "coach":
             number = int(arguments.pull) if arguments.pull else None
             catalog = Catalog.load(root)
@@ -4231,7 +4267,7 @@ def main(
     ) as error:
         if (
             isinstance(error, GitHubError)
-            and error.unavailable
+            and catches_up(error)
             and waits_out_an_outage(arguments)
         ):
             print(unreachable(error), file=sys.stderr)

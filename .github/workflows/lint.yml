@@ -88,6 +88,7 @@ jobs:
       - name: Lint the workflows
         id: workflow-lint
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        timeout-minutes: 5
         # The image itself, as for REUSE: a step that names a docker:// image is
         # an action too, and the allowed actions in .github/repository.toml can't
         # name an image.
@@ -327,6 +328,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: ${{ !cancelled() && steps.documents.outputs.changed == 'true' }}
         continue-on-error: true
+        timeout-minutes: 5
         with:
           node-version: 24
           cache: npm

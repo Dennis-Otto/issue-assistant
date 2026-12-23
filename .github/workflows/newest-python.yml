@@ -58,12 +58,14 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         id: python
+        timeout-minutes: 5
         with:
           python-version: "3.x"
           check-latest: true
       - name: Name the Python of the run
         run: echo "The checks run with $(python --version), the newest release of Python." >> "$GITHUB_STEP_SUMMARY"
       - name: Install the hash-pinned tools
+        timeout-minutes: 5
         run: pip install --require-hashes -r requirements-dev.txt
       - name: Run the checks
         run: bash scripts/check.sh
