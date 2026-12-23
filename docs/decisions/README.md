@@ -44,3 +44,4 @@ Copy [the template](0000-template.md) to a file named after the number of the pu
 | [0036](0036-the-end-of-release-starts-the-sweep-unless-the-release-starts-it.md) | The end of a workflow named `Release` starts the sweep, unless the release workflow starts it itself and `[releases] sweep_after_release_workflow` is `false` | accepted |
 | [0037](0037-a-failed-run-of-the-assistant-can-start-a-workflow-of-the-repository.md) | A failed run of the issue assistant starts the workflow of the repository that `[failures] workflow` names, from a last job of a variant of `issue-assistant.yml` | accepted |
 | [0585](0585-the-ai-reads-github-s-renderings-by-default.md) | The AI reads GitHub's renderings by default | accepted, amended on 2026-12-06 for what the assistant decides by itself, and on 2026-12-22 for a secondary rate limit |
+| [0754](0754-the-ai-starts-only-while-its-task-is-left.md) | The AI starts only while its task is left | accepted |
