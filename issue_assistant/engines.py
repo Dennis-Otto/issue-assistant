@@ -76,6 +76,9 @@ class Engine:
     # command line, and no other.
     credentials: tuple[str, ...]
     schema: str = ENFORCED
+    # The action that the engine's step runs, which the policy of a repository has to
+    # allow; none for an engine whose command line `analyze` runs.
+    action: str = ""
     # The levels of effort that it takes; none for an engine without the setting.
     efforts: tuple[str, ...] = EFFORTS
     # Which of STOPS it stops at.
@@ -103,6 +106,7 @@ ENGINES = {
         "Anthropic",
         "claude-opus-5-5",
         ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"),
+        action="anthropics/claude-code-action",
         # As in the step of the workflow: --restricted removes every tool that runs
         # code or reaches the network and confines the file tools to the checkout,
         # and --tools leaves only those that read.
@@ -134,6 +138,7 @@ ENGINES = {
         "gpt-6.1-sol",
         ("OPENAI_API_KEY",),
         schema=STRICT,
+        action="openai/codex-action",
         stops_at=(),
         action_arguments=(
             "--json",

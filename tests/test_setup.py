@@ -1604,6 +1604,50 @@ def test_install_writes_the_rest_without_reading_actionlint_s_settings(
     assert path.read_text("utf-8") == "self-hosted-runner:\n  labels: []\n"
 
 
+def test_check_names_the_hosts_that_only_another_engine_needs(config, root, capsys):
+    """After a change of the engine, the hosts of the old one stay open for the AI. It
+    only warns: a maintainer may need one for something else."""
+    policy = root / assistant.FIREWALL
+    policy.write_text(
+        assistant.firewall_policy("claude")
+        + "  - API.openai.com\n  - generativelanguage.googleapis.com\n"
+        + "  - packages.example.org\n",
+        encoding="utf-8",
+    )
+    warning = assistant.unused_hosts(config)
+    assert warning == (
+        ".github/egress-firewall.yaml still lets the AI reach hosts that Claude "
+        "doesn't need: api.openai.com (Codex), generativelanguage.googleapis.com "
+        "(Gemini). Remove them from allow, unless you need them for something else"
+    )
+    assert assistant.check(config) == []
+    assert assistant.cli.check_command(root, "") == 0
+    assert f"::warning::{warning}" in capsys.readouterr().out
+    # The hosts of the engine in use are none of them, whichever it is.
+    codex = dataclasses.replace(config, engine="codex")
+    assert "api.openai.com" not in assistant.unused_hosts(codex)
+    assert "api.anthropic.com (Claude)" in assistant.unused_hosts(codex)
+    for engine in assistant.ENGINES:
+        policy.write_text(assistant.firewall_policy(engine), encoding="utf-8")
+        chosen = dataclasses.replace(config, engine=engine)
+        assert assistant.unused_hosts(chosen) == "", engine
+
+
+@pytest.mark.parametrize(
+    "policy", [None, "allow: x\n", "- x\n", "mode: enforce\n", "a: ["]
+)
+def test_a_policy_of_another_shape_names_no_unused_host(config, root, policy):
+    """check reports what is wrong with it."""
+    path = root / assistant.FIREWALL
+    if policy is None:
+        path.unlink()
+    else:
+        path.write_text(policy, encoding="utf-8")
+    assert assistant.unused_hosts(config) == ""
+    unknown = dataclasses.replace(config, engine="other")
+    assert assistant.unused_hosts(unknown) == ""
+
+
 # Setting up GitHub
 
 
@@ -2861,7 +2905,7 @@ def test_the_install_command_writes_into_the_workspace(monkeypatch, tmp_path, ca
         f"PYTHONPATH={package.as_posix()} python3 -P -m issue_assistant check, turn on "
         "updates by Dependabot or Renovate, as "
         "https://dennis-otto.github.io/issue-assistant/getting-started.html"
-        "#turn-on-updates shows, commit, push, and try it under Actions > Issue "
+        "#turn-on-updates shows, commit, push, let check --github ask GitHub whether all is ready, and try it under Actions > Issue "
         "assistant > Run workflow"
     )
     assert "# v1.2.3" in (target / ".github/workflows/labels.yml").read_text("utf-8")
@@ -2913,7 +2957,7 @@ def test_install_leaves_the_updates_out_where_a_tool_moves_the_pins(
     )
     assert code == 0
     last = capsys.readouterr().out.splitlines()[-1]
-    assert "issue_assistant check, commit, push, and try it" in last
+    assert "issue_assistant check, commit, push, let check --github" in last
     assert "Dependabot" not in last
 
 

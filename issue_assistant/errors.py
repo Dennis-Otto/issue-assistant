@@ -63,8 +63,11 @@ class GitHubError(Exception):
         status: int | None = None,
         types: Iterable[str] = (),
         codes: Iterable[str] = (),
+        timed_out: bool = False,
     ) -> None:
         super().__init__(message)
+        # Whether gh gave no answer in the time of a call, so that it was stopped.
+        self.timed_out = timed_out
         self.status = status
         self.types = frozenset(types)
         self.codes = frozenset(codes)
@@ -132,7 +135,11 @@ class GitHubError(Exception):
         return bool(NETWORK_FAILURE.search(text) or QUERY_FAILURE.search(text))
 
     def wait(self, tries: int, read: bool) -> int | None:
-        """The seconds to wait before the call runs again; None if it shouldn't."""
+        """The seconds to wait before the call runs again; None if it shouldn't. One
+        that ran out of its time runs again only once, since each try may take all of
+        it again."""
+        if self.timed_out:
+            return SERVER_ERROR_WAITS[0] if read and tries == 1 else None
         if tries > len(SERVER_ERROR_WAITS):
             return None
         if self.rate_limited():

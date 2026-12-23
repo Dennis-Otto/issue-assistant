@@ -3041,8 +3041,25 @@ def test_every_answer_of_a_multiple_choice_area_becomes_a_label(config):
             "zh",
         ),
         ("The button 保存 does nothing when I click it, and the log is empty.", "en"),
+        # The traditional script has a catalog of its own; what both scripts write
+        # alike reads as the simplified one.
+        ("登入後頁面一片空白，按鈕也沒有反應", "zh-Hant"),
+        ("更新之後無法開啟設定", "zh-Hant"),
+        ("更新之后无法打开设置", "zh"),
+        ("更新失敗", "zh"),
+        ("ダッシュボードが更新されない、設定も開けない", "ja"),
         # Russian and Ukrainian share most of their letters, but not all.
         ("После обновления карточка пустая, и ничего не работает", "ru"),
+        # A short report has one stopword of Russian and no letter that only Russian
+        # writes; one word is enough where no neighbor of it can be meant.
+        ("Карта пустая после обновления.", "ru"),
+        ("Кнопка не нажимается, что делать?", "ru"),
+        ("Карта пустая.", "en"),
+        # Bulgarian and Serbian have no catalog.
+        ("Картата е празна и не се зарежда.", "en"),
+        ("Картица је празна и не ради.", "en"),
+        # A log with more English than that stays English.
+        ("The card is empty: что", "en"),
         ("Після оновлення картка порожня", "uk"),
         # Spanish shares many short words with Italian, such as "una", "mi" and
         # "del": they count for neither, so a Spanish report isn't Italian.
@@ -3278,11 +3295,11 @@ def test_dates_read_naturally(language, named):
 # The catalogs of the languages in locales/
 
 LOCALES = assistant.TOOL / "locales"
-CATALOGS = sorted(LOCALES.glob("*.toml"))
+CATALOGS = sorted(LOCALES.glob("*.toml"), key=lambda path: path.stem)
 ENGLISH = tomllib.loads((LOCALES / "en.toml").read_text("utf-8"))
 # The languages that leave no space between their words: no word of theirs can be
 # counted, so their catalogs have no stopwords, and the guess counts their letters.
-UNSPACED = {"ja", "zh"}
+UNSPACED = {"ja", "zh", "zh-Hant"}
 
 
 def fields(template):
@@ -3313,7 +3330,7 @@ def test_every_catalog_has_each_text_of_english_with_its_placeholders(path):
         english = ENGLISH["text"].get(key, ENGLISH["text"]["days.other"])
         assert fields(template) == fields(english), (path.stem, key)
     assert (
-        re.fullmatch(r"[a-z]{2}", path.stem)
+        re.fullmatch(r"[a-z]{2}(-[A-Z][a-z]{3})?", path.stem)
         and catalog["name"].replace(" ", "").isalpha()
     )
     assert len(set(catalog["months"])) == 12
@@ -3333,6 +3350,20 @@ def test_every_catalog_has_each_text_of_english_with_its_placeholders(path):
     assert path.read_text("utf-8").startswith(
         "# SPDX-FileCopyrightText: 2026 Dennis Otto\n# SPDX-License-Identifier: AGPL-3.0-or-later\n"
     )
+
+
+def test_each_catalog_of_chinese_keeps_to_its_script():
+    """A comment that mixes the scripts reads as a machine's, and a reporter's own
+    script tells which catalog they get: so no character counts for both."""
+    simplified, traditional = assistant.SIMPLIFIED, assistant.TRADITIONAL
+    for code, other in (("zh", traditional), ("zh-Hant", simplified)):
+        for key, text in assistant.TEXT[code].items():
+            assert not other.search(text), (code, key)
+    pairs = [
+        re.sub(r"[^\u4e00-\u9fff]", "", item.pattern)
+        for item in (simplified, traditional)
+    ]
+    assert all(pairs) and not set(pairs[0]) & set(pairs[1])
 
 
 def test_each_stopword_counts_for_one_language():
@@ -3355,6 +3386,7 @@ OTHER_ISSUE_WORDS = {
     "tr": "issue",
     "uk": "звернен",
     "zh": "issue",
+    "zh-Hant": "issue",
 }
 
 
@@ -3382,6 +3414,7 @@ OTHER_ADDRESS = {
     "tr": r"\b(?:sen|senin|yaz)\b|\w(?:[td][iıuü]ğ[iıuü]n|m[iıuü]şs[iıuü]n|bilirsin)\b",
     "uk": r"\b(?:ти|тебе|тобі|тво\w+|твій)\b",
     "zh": "你",
+    "zh-Hant": "你",
 }
 
 
@@ -7228,6 +7261,48 @@ def test_the_discussions_end_at_their_limit(config):
         ("Bile ama mock", "", ["bile", "ama", "mock"]),
         # A word too long for GitHub's query goes too.
         ("Card " + "x" * 41 + " empty " + "y" * 40, "", ["card", "empty", "y" * 40]),
+        # Chinese and Japanese leave no blank between their words, and GitHub finds a
+        # phrase only where an issue has each of its characters: its parts go too,
+        # without what says little, and the words of other scripts first.
+        (
+            "表格滚动时表头错位",
+            "",
+            ["表格滚动时表头错位", "表格滚动", "表头错位"],
+        ),
+        (
+            "[Bug] 网站支持回源双向校验（mTLS）",
+            "",
+            ["mtls", "网站支持回源双向校验", "网站", "回源双向", "校验"],
+        ),
+        (
+            "請問如何開啟工具列的外掛模組",
+            "",
+            ["請問如何開啟工具列的外掛模組", "開啟工具列", "外掛模組"],
+        ),
+        # A word that is written with a character that says little stays whole.
+        ("下载文件时后台报错", "", ["下载文件时后台报错", "下载文件", "后台"]),
+        (
+            "ログイン後、画面が真っ白になります",
+            "",
+            ["ログイン後", "画面が真っ白になります", "ログイン", "画面"],
+        ),
+        # Of more than two phrases, the parts say more than the third one.
+        (
+            "保存失败，界面卡死，重启后恢复",
+            "",
+            ["保存失败", "界面卡死", "保存", "重启", "恢复"],
+        ),
+        (
+            "ダッシュボードのSVG出力2026",
+            "",
+            ["svg", "ダッシュボードのsvg出力2026", "ダッシュボード", "出力"],
+        ),
+        # A phrase that is too long for GitHub's query goes in its parts alone.
+        ("表" * 41, "", ["表" * 4, "表" * 5]),
+        ("更新", "", []),
+        # A last character alone stays with the part before it.
+        ("数据库面板", "", ["数据库面板"]),
+        ("保存", "TypeError", ["typeerror", "保存"]),
     ],
 )
 def test_the_search_for_older_issues_takes_the_telling_words(title, body, terms):
@@ -15240,6 +15315,10 @@ def test_a_summary_for_the_maintainers_of_more_than_700_characters_is_refused(co
         ("pt-BR", 'did you mean "pt"?'),
         ("de_CH", 'did you mean "de"?'),
         ("EN", 'did you mean "en"?'),
+        ("zh-CN", 'did you mean "zh"?'),
+        ("zh-TW", 'did you mean "zh-Hant"?'),
+        ("zh_hk", 'did you mean "zh-Hant"?'),
+        ("tw-zh", "known: " + ", ".join(f'"{c}"' for c in assistant.LANGUAGES)),
         ("sv", "known: " + ", ".join(f'"{c}"' for c in assistant.LANGUAGES)),
     ],
 )
@@ -19222,6 +19301,45 @@ def test_a_read_runs_again_after_each_kind_of_broken_connection(
         assert len(commands) == 1 and waits == []
 
 
+def test_a_call_that_stalls_ends_and_a_read_runs_once_more(monkeypatch, capsys):
+    """gh has no time limit of its own: a connection that stalls would hold the job up
+    to its timeout. A paginated read gets the time of its many pages."""
+    limits, answers = [], []
+
+    def run(command, timeout, **options):
+        limits.append(timeout)
+        answer = answers.pop(0)
+        if answer is None:
+            raise subprocess.TimeoutExpired(command, timeout)
+        return Completed(json.dumps(answer))
+
+    waits = []
+    monkeypatch.setattr(assistant.subprocess, "run", run)
+    monkeypatch.setattr(assistant.time, "sleep", waits.append)
+    github = assistant.GitHub(REPOSITORY)
+    one, pages = assistant.REQUEST_SECONDS, assistant.PAGES_SECONDS
+    answers[:] = [None, {"number": 1}]
+    assert github.issue(1) == {"number": 1}
+    assert limits == [one, one] and waits == [2]
+    assert capsys.readouterr().out == (
+        f"::notice::gh repos/{REPOSITORY}/issues/1: no answer within {one} s; trying "
+        "again in 2 s\n"
+    )
+    answers[:] = [[[{"id": 1}], [{"id": 2}]]]
+    assert github.comments(1) == [{"id": 1}, {"id": 2}]
+    assert limits[2:] == [pages] and pages > one
+    # Only once more, and never a write, which GitHub may have done.
+    for call, tries in (
+        (lambda: github.issue(1), 2),
+        (lambda: github.react(1, "x"), 1),
+    ):
+        limits.clear()
+        answers[:] = [None] * tries
+        with pytest.raises(assistant.GitHubError, match="no answer within") as stopped:
+            call()
+        assert len(limits) == tries and not stopped.value.missing()
+
+
 def test_a_write_runs_again_only_when_github_refused_it(monkeypatch, tmp_path):
     github = assistant.GitHub(REPOSITORY)
     # After a server error, GitHub may have posted the comment all the same.
@@ -20784,6 +20902,59 @@ def test_the_outcomes_of_questions_count_each_issue_once():
         "8 issues: answered 2, closed without an answer 2, settled otherwise 2, "
         "waiting 2"
     )
+
+
+def answered_late(config, *comments, number=40, **changes):
+    """The digest's list of a repository with one issue that a maintainer asked about
+    before the 30 days that the digest reads at once."""
+    changes.setdefault("updated_at", at(1))
+    issue = private(number, labels=("bug",), days_ago=90, **changes)
+    issue["comments"] = changes.get("comments", len(comments))
+    github = FakeGitHub(config, issue)
+    github.comment_store[number] = list(comments)
+    activity = assistant.Activity.read(github, NOW - assistant.FEEDBACK_PERIOD)
+    github.calls.clear()
+    found = assistant.waiting_on_maintainers(github, activity, NOW)
+    read = [path for _, path, _ in github.calls if f"issues/{number}/comments" in path]
+    return [(item.number, item.why) for item in found], len(read)
+
+
+def test_the_digest_finds_the_answer_to_an_old_question_of_a_maintainer(config):
+    """The question is older than the 30 days whose comments the digest reads: the
+    answer to it fell out of the list, and nobody saw that the reporter was back."""
+    asked = said(401, "owner", 45, "MEMBER")
+    answer = said(402, "reporter", 2)
+    waits = [(40, "the reporter answered 2 days ago")]
+    assert answered_late(config, asked, answer) == (waits, 1)
+    # From the first answer on, also one from before the 30 days.
+    earlier = said(403, "reporter", 40)
+    assert answered_late(config, asked, earlier, answer) == (
+        [(40, "the reporter answered 40 days ago")],
+        1,
+    )
+    # No word of a maintainer at all, or one since, or none of the reporter.
+    assert answered_late(config, said(404, "someone", 45), answer) == ([], 1)
+    replied = said(405, "owner", 1, "MEMBER")
+    assert answered_late(config, asked, answer, replied) == ([], 0)
+    assert answered_late(config, asked, said(406, "someone", 2)) == ([], 0)
+    assert answered_late(config, asked, notice(407, 2)) == ([], 0)
+    # The 30 days hold every comment of the issue: no request more.
+    assert answered_late(config, answer) == ([], 0)
+    assert answered_late(config, answer, comments=None) == ([], 0)
+
+
+def test_the_digest_reads_the_older_comments_of_a_limited_number(config, monkeypatch):
+    monkeypatch.setattr(assistant.digests, "OLDER_CONVERSATIONS", 1)
+    known = {"labels": ("bug",), "days_ago": 90, "comments": 2, "updated_at": at(2)}
+    github = FakeGitHub(config, *(private(number, **known) for number in (40, 41)))
+    for number in (40, 41):
+        github.comment_store[number] = [
+            said(10 * number, "owner", 45, "MEMBER"),
+            said(10 * number + 1, "reporter", 2),
+        ]
+    activity = assistant.Activity.read(github, NOW - assistant.FEEDBACK_PERIOD)
+    found = assistant.waiting_on_maintainers(github, activity, NOW)
+    assert len(found) == 1
 
 
 def test_the_digest_lists_what_waits_on_whom(config, capsys):

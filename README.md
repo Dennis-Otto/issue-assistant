@@ -33,7 +33,7 @@ git clone --quiet --depth 1 --branch "$tag" https://github.com/Dennis-Otto/issue
 
 This installs the workflows of the latest release and asks for the secret of Claude. For another AI, add `--engine gemini`, `codex` or `copilot`.
 
-Then [describe the project, clear one setting and try it](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/getting-started.md#set-up-a-repository) on an issue. A run by hand starts as a dry run: it shows the comment and posts nothing.
+Then [describe the project, clear one setting and try it](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/getting-started.md#set-up-a-repository) on an issue. A run by hand starts as a dry run: it shows the comment and posts nothing. [`check --github`](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/getting-started.md#see-what-is-missing-on-github) names what the repository still lacks on GitHub, such as the secret, and how to fix it.
 
 Coming from the [GitHub Marketplace](https://github.com/marketplace/actions/read-only-issue-assistant)? Its *Use latest version* offers a bare step with an empty `command`: give it `command: check` to [check the set-up in your CI](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/getting-started.md#keep-it-checked). `install` above writes the workflows of the assistant.
 
@@ -66,7 +66,7 @@ A GitHub Action that looks after the issues of a repository. Each line leads to 
 - <a name="from-the-fix-to-the-release"></a>**[From the fix to the release](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/features/fix-to-release.md):** a fixed issue stays open until a release ships the fix, then closes with a link to it.
 - <a name="what-the-ai-reads"></a>**[What the AI reads](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/features/what-the-ai-reads.md):** each task reads what it needs and no more, and a first analysis learns from the maintainers' corrections.
 - **[Saying no to the AI](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/features/opt-out.md):** a box in the issue form keeps the AI out of an issue, and all that runs without AI goes on.
-- <a name="languages"></a>**[Languages](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/features/languages.md):** fourteen catalogs for the reporters, and a folded summary for maintainers who don't read their language.
+- <a name="languages"></a>**[Languages](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/features/languages.md):** fifteen catalogs for the reporters, and a folded summary for maintainers who don't read their language.
 - <a name="limits-of-the-ai-runs"></a>**[Limits of the AI runs](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/features/limits.md):** no stranger can run up the bill: the runs that others than the maintainers start are limited.
 - <a name="what-one-run-may-cost"></a>**[What one run may cost](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/features/cost.md):** each run stops at its turns and its dollars, and the summary of its job says what it cost.
 - <a name="what-the-sweep-tells-the-maintainers"></a>**[What the sweep tells the maintainers](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/features/digest.md):** every morning what waits on whom, if you want in a pinned issue, and once a month how well it did.

@@ -48,6 +48,11 @@ SEARCHED = 30
 
 EVALUATION_PAGES = 10
 
+# The seconds that one call of gh may take, which has no limit of its own. GitHub ends
+# a request after 10 s; 38 pages took 1.2 s each (2026-12-22).
+REQUEST_SECONDS = 60
+PAGES_SECONDS = 480
+
 # The call of gh that sends a request of renderings, with its GraphQL on stdin.
 RENDERING_CALL = ("api", "graphql", "--input", "-")
 
@@ -60,6 +65,23 @@ ROLE_RIGHTS = (
     ("triage", "triage"),
     ("read", "pull"),
 )
+
+
+def run_gh(
+    args: Iterable[str], data: object, seconds: float
+) -> subprocess.CompletedProcess[str]:
+    """One call of gh, with the version of the API, that ends after `seconds`; an
+    answer that breaks off within a character is a failed call, not a traceback."""
+    return subprocess.run(
+        ["gh", *args, "--header", API_VERSION_HEADER],
+        input=None if data is None else json.dumps(data),
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        capture_output=True,
+        check=False,
+        timeout=seconds,
+    )
 
 
 class GitHub:
@@ -93,24 +115,22 @@ class GitHub:
 
         A secondary rate limit runs it again after a minute, up to 3 times. After a
         server error only a read runs again, after 2, 4 and 8 seconds: GitHub may
-        have done a write anyway, and the next run completes what is missing.
+        have done a write anyway, and the next run completes what is missing. So does
+        a read without an answer in its time (REQUEST_SECONDS), once.
         """
+        limit = PAGES_SECONDS if "--paginate" in args else REQUEST_SECONDS
         tries = 1
         while True:
-            result = subprocess.run(
-                ["gh", *args, "--header", API_VERSION_HEADER],
-                input=None if data is None else json.dumps(data),
-                text=True,
-                encoding="utf-8",
-                # An answer that breaks off within a character is a failed call, not
-                # a traceback.
-                errors="replace",
-                capture_output=True,
-                check=False,
-            )
-            if result.returncode == 0:
-                return json.loads(result.stdout) if result.stdout.strip() else None
-            error = GitHubError.of(args, result.stdout, result.stderr)
+            try:
+                result = run_gh(args, data, limit)
+            except subprocess.TimeoutExpired:
+                error = GitHubError(
+                    f"gh {args[1]}: no answer within {limit} s", timed_out=True
+                )
+            else:
+                if result.returncode == 0:
+                    return json.loads(result.stdout) if result.stdout.strip() else None
+                error = GitHubError.of(args, result.stdout, result.stderr)
             wait = error.wait(tries, read)
             if wait is None:
                 raise error
@@ -138,15 +158,18 @@ class GitHub:
             return [item for page in response for item in page]
         return response
 
+    def about(self) -> dict[str, Any]:
+        """The repository as GitHub describes it, such as its features."""
+        found: dict[str, Any] = self._gh(["api", f"repos/{self.repository}"])
+        return found
+
     def default_branch(self) -> str:
-        """The default branch of the repository, which `install --setup` reads."""
-        repository = self._gh(["api", f"repos/{self.repository}"])
-        return str(repository["default_branch"])
+        return str(self.about()["default_branch"])
 
     def public(self) -> bool:
         """Whether the repository is public; not one that the token can't see."""
         try:
-            repository = self._gh(["api", f"repos/{self.repository}"])
+            repository = self.about()
         except GitHubError as error:
             if not error.missing():
                 raise
@@ -228,20 +251,10 @@ class GitHub:
     ) -> subprocess.CompletedProcess[str]:
         """One request of renderings, once: never through _gh, whose waits and
         errors are those of the sources, and with gh's answer also when it fails."""
-        return subprocess.run(
-            ["gh", *RENDERING_CALL, "--header", API_VERSION_HEADER],
-            input=json.dumps(request),
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            capture_output=True,
-            check=False,
-            timeout=timeout,
-        )
+        return run_gh(RENDERING_CALL, request, timeout)
 
     def _pause(self, seconds: float) -> None:
-        """The pause before one more try of a failed read of a text of the task:
-        a wait of its own, never one of the waits of _gh."""
+        """A wait of the renderings, never one of the waits of _gh."""
         time.sleep(seconds)
 
     def remember(self) -> None:

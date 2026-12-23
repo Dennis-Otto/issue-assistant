@@ -1,6 +1,6 @@
 # The AI reads GitHub's renderings by default
 
-- Status: accepted, amended on 2026-12-06 for what the assistant decides by itself
+- Status: accepted, amended on 2026-12-06 for what the assistant decides by itself, and on 2026-12-22 for a secondary rate limit
 - Date: 2026-11-29
 
 ## Context
@@ -30,5 +30,7 @@ Not one repository first: the release is the switch, and a second release is the
 The promise that the AI doesn't read what GitHub doesn't show rests on GitHub's rendering, read by number as `renderings.py` reads it, never by a node id nor through the search ([#521](https://github.com/Dennis-Otto/issue-assistant/issues/521)); on the closed list of the converter, which leaves out what it doesn't know; on `Visible`, which takes out the invisible characters; and on the cleaning where it stays.
 
 A text that its author makes too large or too slow, or edits while the run reads it, gets no analysis of it, and an outage of GitHub's renderings leaves the new issues of that time without a first analysis until a run by hand. A run costs one request and one point more for each command.
+
+**Amended on 2026-12-22: one wait for a secondary rate limit.** [#521](https://github.com/Dennis-Otto/issue-assistant/issues/521) and [#598](https://github.com/Dennis-Otto/issue-assistant/issues/598) had any rate limit end the renderings of a command at once. For a secondary one, that muted a new issue: its text had no rendering, so the box of the opt-out counted as ticked, and its reporter read that the page couldn't be read, for a limit that ends after a minute. So a command waits for it once, the minute that GitHub asks for, while its time holds the wait and one more call, and sends the same request again. The refused request counts as a failed one, a second refusal ends the renderings as before, and the rate limit of the hour is never waited for. The job of the attachments has a minute in all and waits for none.
 
 A repository that owns its `config.toml` goes back with `[context] reading = "cleaned"`. A repository made from the Repo Blueprint can't set the key, since its `config.toml` belongs to the blueprint; it goes back with a patch release whose default is `cleaned`, which takes hours through the blueprint's sync bot, a release of the blueprint and its Rollout. The first runs on texts of reporters are checked by hand, as [The reading rendered](../security/rendered-reading.md#checking-the-reading) says.

@@ -1625,6 +1625,7 @@ FORMER_PAGES: dict[str, tuple[str, ...]] = {
     "architecture.md": (
         "architecture/templates.md",
         "architecture/testing.md",
+        "architecture/engine-contracts.md",
         "architecture/dry-runs.md",
         "architecture/failures.md",
     ),

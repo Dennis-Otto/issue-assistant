@@ -60,6 +60,7 @@ The code is the package `issue_assistant/`, of the standard library alone ([deci
 | `issue_assistant/actionlint.py` | Reading YAML, and adding to actionlint's settings without losing their comments |
 | `issue_assistant/setup_check.py` | `check`: everything it reports about a repository's set-up |
 | `issue_assistant/installation.py` | `install` and `set_up_github`: the files of a repository and its settings on GitHub |
+| `issue_assistant/readiness.py` | `ready_findings`: what a repository needs on GitHub itself, for `check --github`, each part read on its own, so that one that GitHub refuses ends no other |
 | `issue_assistant/running.py` | `analyze`: choosing the engine, installing its command line, starting it and reporting its usage |
 | `issue_assistant/evaluation.py` | `evaluate`: replaying closed issues through the engine and scoring its answers |
 | `issue_assistant/pairing.py` | Paired replays (#545): the file of a paired run of `evaluate`, which holds numbers and names only, the statistics that compare its arms, and the report of `paired-report` |

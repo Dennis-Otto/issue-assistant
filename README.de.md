@@ -36,7 +36,7 @@ git clone --quiet --depth 1 --branch "$tag" https://github.com/Dennis-Otto/issue
 
 Das installiert die Workflows des neuesten Releases und fragt nach dem Secret von Claude. Für eine andere KI hänge `--engine gemini`, `codex` oder `copilot` an.
 
-Dann [beschreibst du das Projekt, leerst eine Einstellung und probierst es aus](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/getting-started.de.md#set-up-a-repository). Ein Lauf von Hand startet als Probelauf: Er zeigt den Kommentar und postet nichts.
+Dann [beschreibst du das Projekt, leerst eine Einstellung und probierst es aus](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/getting-started.de.md#set-up-a-repository). Ein Lauf von Hand startet als Probelauf: Er zeigt den Kommentar und postet nichts. [`check --github`](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/getting-started.de.md#see-what-is-missing-on-github) nennt, was dem Repository auf GitHub noch fehlt, etwa das Secret, und wie du es behebst.
 
 Du kommst aus dem [GitHub Marketplace](https://github.com/marketplace/actions/read-only-issue-assistant)? Sein *Use latest version* bietet einen nackten Schritt mit leerem `command` an: Gib ihm `command: check`, um [die Einrichtung in deiner CI zu prüfen](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/getting-started.de.md#keep-it-checked). `install` oben schreibt die Workflows des Assistenten.
 
@@ -69,7 +69,7 @@ Eine GitHub Action, die sich um die Issues eines Repositorys kümmert. Jede Zeil
 - **[Vom Fix zum Release](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/features/fix-to-release.md):** Ein behobenes Issue bleibt offen, bis ein Release den Fix ausliefert, und schließt dann mit einem Link darauf.
 - **[Was die KI liest](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/features/what-the-ai-reads.md):** Jede Aufgabe liest, was sie braucht, nicht mehr, und eine erste Analyse lernt aus den Korrekturen der Maintainer.
 - **[Nein zur KI sagen](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/features/opt-out.md):** Ein Kästchen im Issue-Formular hält die KI aus einem Issue heraus, und alles, was ohne KI läuft, geht weiter.
-- **[Sprachen](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/features/languages.md):** vierzehn Kataloge für die Meldenden und eine eingeklappte Zusammenfassung für Maintainer, die deren Sprache nicht lesen.
+- **[Sprachen](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/features/languages.md):** fünfzehn Kataloge für die Meldenden und eine eingeklappte Zusammenfassung für Maintainer, die deren Sprache nicht lesen.
 - **[Grenzen der KI-Läufe](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/features/limits.md):** Kein Fremder kann die Rechnung in die Höhe treiben: Die Läufe, die andere als die Maintainer starten, sind begrenzt.
 - **[Was ein Lauf kosten darf](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/features/cost.md):** Jeder Lauf hält bei seinen Runden und seinen Dollars an, und die Zusammenfassung seines Jobs sagt, was er gekostet hat.
 - **[Was der Durchlauf den Maintainern sagt](https://github.com/Dennis-Otto/issue-assistant/blob/main/docs/features/digest.md):** jeden Morgen, was auf wen wartet, wenn du willst in einem angehefteten Issue, und einmal im Monat, wie gut er war.

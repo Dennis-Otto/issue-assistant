@@ -2972,7 +2972,7 @@ def test_the_docs_install_the_command_lines_from_their_lock_files():
     pages = {
         "engines": ROOT / "docs" / "engines.md",
         "security": ROOT / "docs" / "security" / "engines.md",
-        "architecture": ROOT / "docs" / "architecture" / "testing.md",
+        "architecture": ROOT / "docs" / "architecture" / "engine-contracts.md",
         "decision": ROOT
         / "docs"
         / "decisions"

@@ -186,6 +186,7 @@ nav:
       - The modules of the package: architecture/modules.md
       - How a template travels: architecture/templates.md
       - How the assistant is tested: architecture/testing.md
+      - How the engines are checked: architecture/engine-contracts.md
       - The canary and the Workflow test: architecture/dry-runs.md
       - Failures and hard texts: architecture/failures.md
       - Roadmap: roadmap.md

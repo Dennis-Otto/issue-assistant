@@ -72,6 +72,10 @@ FEEDBACK_EVENTS = frozenset({"schedule", "workflow_dispatch", ""})
 # An issue that needs triage waits on the maintainers once it is this old.
 TRIAGE_WAIT = timedelta(days=3)
 
+# The most issues whose comments from before the FEEDBACK_PERIOD a digest reads, a
+# request each, for a question of a maintainer that is older than it.
+OLDER_CONVERSATIONS = 50
+
 # The kinds of the comments with which the assistant closes an issue.
 CLOSINGS = frozenset({"closed-unanswered", "closed-duplicate", "released"})
 
@@ -171,6 +175,19 @@ def reporter_answered(
         elif is_maintainer(comment):
             asked, answer = True, None
     return answer
+
+
+def may_answer_older(issue: dict[str, Any], comments: list[dict[str, Any]]) -> bool:
+    """Whether the reporter may have answered a question of a maintainer that is older
+    than the `comments` of the activity: they wrote among these, no maintainer did,
+    and the issue has more than these."""
+    author = login(issue.get("user"))
+    people = [comment for comment in comments if not is_bot(comment.get("user"))]
+    return (
+        any(login(comment.get("user")) == author for comment in people)
+        and not any(is_maintainer(comment) for comment in people)
+        and int(issue.get("comments") or 0) > len(comments)
+    )
 
 
 def objected(comments: list[dict[str, Any]]) -> datetime | None:
@@ -278,6 +295,7 @@ def waiting_on_maintainers(
     duplicate notice someone objected to, and the closed ones whose reporter
     objected to the closing as a duplicate; each until a maintainer answers."""
     found: dict[int, Waiting] = {}
+    older = 0
     for issue in github.open_issues(NEEDS_TRIAGE):
         opened = created(issue)
         if waits_on_others(issue) or is_maintainer(issue) or now - opened < TRIAGE_WAIT:
@@ -297,6 +315,9 @@ def waiting_on_maintainers(
         ):
             continue
         comments = activity.comments.get(number, [])
+        if older < OLDER_CONVERSATIONS and may_answer_older(issue, comments):
+            older += 1
+            comments = github.comments(number)
         if since := reporter_answered(issue, comments):
             why = f"the reporter answered {ago(since, now)}"
         elif since := objected(comments):

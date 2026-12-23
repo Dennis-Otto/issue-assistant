@@ -1777,7 +1777,9 @@ NUMBERS = {7: "seven", 14: "fourteen", 15: "fifteen", 16: "sixteen"}
 def test_the_languages_page_lists_every_catalog_with_its_address_and_its_day():
     page = (ROOT / "docs" / "features" / "languages.md").read_text("utf-8")
     rows = re.findall(
-        r"^\| `([a-z]{2})` \| ([^|]+) \| ([^|]+) \| ([^|]+) \|$", page, re.M
+        r"^\| `([a-z]{2}(?:-[A-Z][a-z]+)?)` \| ([^|]+) \| ([^|]+) \| ([^|]+) \|$",
+        page,
+        re.M,
     )
     assert [code for code, *_ in rows] == list(assistant.LANGUAGES)
     for code, name, address, day in rows:
