@@ -42,6 +42,7 @@ from .issues import (
     objecting,
     pinned_label,
     reactions_on,
+    read_before_asking,
     render_marker,
     text_of,
     upvotes,
@@ -75,6 +76,10 @@ TRIAGE_WAIT = timedelta(days=3)
 # The most issues whose comments from before the FEEDBACK_PERIOD a digest reads, a
 # request each, for a question of a maintainer that is older than it.
 OLDER_CONVERSATIONS = 50
+
+# `needs-info` follows the questions of the assistant at once, in the same job, which
+# stops after this time.
+LABELED_WITHIN = timedelta(minutes=5)
 
 # The kinds of the comments with which the assistant closes an issue.
 CLOSINGS = frozenset({"closed-unanswered", "closed-duplicate", "released"})
@@ -953,6 +958,23 @@ def asked_since(
     ]
     asked = [created(comment) for comment in asking(issue, comments)]
     return max(labeled + asked or [created(issue)])
+
+
+def answers_since(
+    issue: dict[str, Any], comments: list[dict[str, Any]], since: datetime
+) -> datetime:
+    """The moment after which what the reporter wrote answers a question of `since`,
+    as asked_since gives it: for questions of the assistant, when the AI had read the
+    issue, minutes before them. A label that a maintainer set by hand later asks anew."""
+    asked = asking(issue, comments)
+    read = read_before_asking(comments)
+    if (
+        read is None
+        or kind_of(asked[-1]) not in {"analysis", "follow-up"}
+        or since - created(asked[-1]) > LABELED_WITHIN
+    ):
+        return since
+    return read
 
 
 def closing_day(reminder: dict[str, Any], lifecycle: Lifecycle) -> date:

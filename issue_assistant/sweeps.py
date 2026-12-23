@@ -29,10 +29,11 @@ from .constants import (
     STALE,
 )
 from .decisions import issue_language, language_texts, shown_by
-from .digests import asked_since, asking, awaits_reopening, closing_day
+from .digests import answers_since, asked_since, asking, awaits_reopening, closing_day
 from .errors import GitHubError, SweepIncomplete
 from .github import GitHub
 from .issues import (
+    among_maintainers,
     as_shown,
     collapsed,
     conversing,
@@ -303,6 +304,17 @@ def sweep_labeled(
     return written(github, reader, isolate, entries)
 
 
+def label_events(
+    events: list[dict[str, Any]], action: str, name: str
+) -> list[dict[str, Any]]:
+    """The events in which someone gave the issue the label, or took it away."""
+    return [
+        event
+        for event in events
+        if event["event"] == action and (event.get("label") or {}).get("name") == name
+    ]
+
+
 def posted_since(comments: list[dict[str, Any]], kind: str, since: datetime) -> bool:
     """Whether the assistant posted a comment of the kind since the moment.
 
@@ -545,6 +557,13 @@ def mark_issue_fixed(
         or posted_since(comments, "released", moment(pull["mergedAt"]))
     ):
         return None
+    quiet = not lifecycle.comment_on_own_issues and among_maintainers(issue, comments)
+    if quiet and any(
+        created(event) >= moment(pull["mergedAt"])
+        for event in label_events(github.events(number), "labeled", FIXED)
+    ):
+        # Without a notice, the history of the label says that the fix was marked.
+        return None
 
     def mark() -> list[str]:
         # The labels before anything else: the label closes the issue with the
@@ -577,19 +596,20 @@ def mark_issue_fixed(
             )
         ):
             return closed
-        github.comment(
-            number,
-            render_fixed(
-                pull["number"],
-                branch,
-                issue_language(issue, comments, reader, github),
-                feature=requests_a_feature(issue),
-            ),
-        )
+        if not quiet:
+            github.comment(
+                number,
+                render_fixed(
+                    pull["number"],
+                    branch,
+                    issue_language(issue, comments, reader, github),
+                    feature=requests_a_feature(issue),
+                ),
+            )
         return [f"#{number}: fixed by #{pull['number']}; closes with the next release."]
 
     # The notice, or the comment of a release that shipped the fix already.
-    return Decided(language_texts(reader, issue, comments), mark)
+    return Decided([] if quiet else language_texts(reader, issue, comments), mark)
 
 
 @dataclass(frozen=True)
@@ -680,16 +700,7 @@ def closing_release(
     that close it; the reader holds the descriptions of its fixes."""
     number = issue["number"]
     events = fixes.events
-    label = max(
-        (
-            event
-            for event in events
-            if event["event"] == "labeled"
-            and (event.get("label") or {}).get("name") == FIXED
-        ),
-        key=created,
-        default=None,
-    )
+    label = max(label_events(events, "labeled", FIXED), key=created, default=None)
     labeled = created(label or issue)
     comments = fixes.comments
     # A fix that a release closed the issue with before it was last reopened
@@ -699,14 +710,18 @@ def closing_release(
         (created(event) for event in events if event["event"] == "reopened"),
         default=None,
     )
-    spent = reopened and max(
-        (
-            created(comment)
-            for comment in comments()
-            if kind_of(comment) == "released" and created(comment) <= reopened
-        ),
-        default=None,
-    )
+    spent = None
+    if reopened:
+        closings = [created(item) for item in comments() if kind_of(item) == "released"]
+        if not lifecycle.comment_on_own_issues:
+            # A release closes an issue of the maintainers alone without a comment, and
+            # takes the label away, which the assistant does nowhere else.
+            closings += [
+                created(event)
+                for event in label_events(events, "unlabeled", FIXED)
+                if login(event.get("actor")) == BOT
+            ]
+        spent = max((at for at in closings if at <= reopened), default=None)
     # The fixes that the label waits for: merged after that release, and at most
     # MERGE_LOOKBACK before the label, the latest that a sweep sets it, with the
     # time of its run. One whose words deny the fix, which GitHub lists all the
@@ -740,10 +755,12 @@ def closing_release(
     )
     if not release:
         return None
-    posted = posted_since(comments(), "released", since)
+    silent = posted_since(comments(), "released", since) or (
+        not lifecycle.comment_on_own_issues and among_maintainers(issue, comments())
+    )
 
     def close() -> list[str]:
-        if not posted:
+        if not silent:
             github.comment(
                 number,
                 render_released(
@@ -776,7 +793,7 @@ def closing_release(
             )
         return [f"#{number}: closed, released in {release['tag_name']}."]
 
-    return Decided([] if posted else language_texts(reader, issue, comments()), close)
+    return Decided([] if silent else language_texts(reader, issue, comments()), close)
 
 
 def reopened_by_hand(
@@ -821,14 +838,15 @@ def sweep_waiting(
     author = login(issue.get("user"))
     comments = github.comments(number)
     since = asked_since(github, issue, comments)
+    heard = answers_since(issue, comments, since)
     current = label_names(issue)
     waiting = [name for name in (NEEDS_INFO, STALE) if name in current]
     if any(
         login(comment.get("user")) == author
-        and created(comment) > since
+        and created(comment) > heard
         and conversing(issue, comment)
         for comment in comments
-    ) or edited_since(github, issue, since):
+    ) or edited_since(github, issue, heard):
         # The event workflow missed the answer, for example while it was switched off.
         return relabeled(
             github,

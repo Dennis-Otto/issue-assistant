@@ -1228,22 +1228,21 @@ def notice_link(config: Config, language: str = "en") -> str | None:
 
     A file of `[transparency] files` in the language of the comment, such as
     SUPPORT.de.md for one in German, else the first file; at its part on what happens
-    with an issue when it has one. None when neither a file in that language nor the
-    first file is there; `check` reports a missing first file.
+    with an issue when it has one. A file in the language without that part, such as a
+    German troubleshooting guide that only names the AI, comes after a first file that
+    has it: the link is to tell how the assistant works. None when neither a file in
+    that language nor the first file is there; `check` reports a missing first file.
     """
-    translated = (
+    translated = [
         notice_file(name, config)
         for name in config.notices
         if language != "en" and name.strip().lower().endswith(f".{language}.md")
-    )
+    ]
     first = notice_file(config.notices[0], config) if config.notices else None
-    name = next(filter(None, translated), first)
-    if name is None:
-        return None
-    address = f"{config.blob}/HEAD/{quote(name)}"
-    if name.lower().endswith(".md"):
-        titles = headings(config.root / name)
+    names = [name for name in (*translated, first) if name is not None]
+    for name in names:
+        titles = headings(config.root / name) if name.lower().endswith(".md") else {}
         for anchor in (NOTICE_ANCHORS.get(language), NOTICE_ANCHOR):
             if anchor in titles:
-                return f"{address}#{anchor}"
-    return address
+                return f"{config.blob}/HEAD/{quote(name)}#{anchor}"
+    return f"{config.blob}/HEAD/{quote(names[0])}" if names else None

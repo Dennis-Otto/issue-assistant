@@ -2092,6 +2092,7 @@ SETTINGS = {
     "[transparency] credit": ("credit", False),
     "[releases] close_with_release": ("releases", False),
     "[releases] sweep_after_release_workflow": ("sweep_after_release_workflow", False),
+    "[releases] comment_on_own_issues": ("lifecycle.comment_on_own_issues", False),
     "[findings] pull_requests": ("findings_pull_requests", False),
     "[failures] workflow": ("failure_workflow", "bot-health.yml"),
     "[lifecycle] remind_after_days": ("lifecycle.remind_after_days", 20),

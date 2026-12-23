@@ -6,11 +6,11 @@ Thanks for the report, @alex_demo! I'm the issue assistant of this repository an
 
 Every night at 3 a.m., the sensors drop off the network for a few minutes, and the chart shows a gap.
 
+This may belong in `demo-org/plant-hub-firmware` rather than here; if so, a maintainer can transfer the issue there.
+
 ### First analysis
 
 The dashboard only shows what the hub reports, and the gaps start when the hub's firmware scans its radio channels each night. The firmware has its own repository, where a report describes the same nightly drop.
-
-This may belong in `demo-org/plant-hub-firmware` rather than here; if so, a maintainer can transfer the issue there.
 
 ### Related
 

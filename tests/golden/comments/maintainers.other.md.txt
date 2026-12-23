@@ -6,10 +6,6 @@ Thanks for the report, @reporter! I'm the issue assistant of this repository and
 
 Sau một lần ném, thẻ trực tiếp vẫn trống.
 
-### First analysis
-
-Thẻ không nhận được sự kiện `throw`.
-
 ### Information needed
 
 To continue, please add the following, in a comment or by editing the issue:
@@ -17,6 +13,10 @@ To continue, please add the following, in a comment or by editing the issue:
 - Phiên bản của thẻ.
 
 Without an answer, a reminder follows after 15 days and the issue closes after 30 days. If it closes, an answer reopens it.
+
+### First analysis
+
+Thẻ không nhận được sự kiện `throw`.
 
 <details><summary>For the maintainers, in English</summary>
 

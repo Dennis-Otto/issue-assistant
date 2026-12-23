@@ -139,6 +139,13 @@ def no_repository_of_the_run() -> Iterator[None]:
         yield
 
 
+@pytest.fixture(autouse=True)
+def in_a_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every test reads the output of a run of GitHub Actions, also on a computer: a
+    test of what a person reads there sets the variable itself."""
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+
+
 def git(root: Path, *args: str) -> None:
     subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)
 

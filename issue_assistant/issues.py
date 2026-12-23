@@ -6,7 +6,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from .cleaning import shown_references
@@ -58,6 +58,11 @@ SHOWN_LETTERS = re.compile(r"[^\W_]+(?:_+[^\W_]+)*")
 NOT_SHOWN = re.compile(
     r"\]\((?:[^()\s]|\([^()\s]*\))*+\)|\]\[[^\[\]]*\]|\[\^[^\[\]\s]*\]|</?[A-Za-z][^<>]*>"
 )
+
+
+# An account that a text mentions, outside code, where GitHub mentions nobody.
+MENTIONED = re.compile(r"(?<![\w/@.-])@([A-Za-z0-9][A-Za-z0-9-]{0,38})(?![\w/-])")
+IN_CODE = re.compile(r"(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)", re.DOTALL)
 
 
 def is_bot(user: dict[str, Any] | None) -> bool:
@@ -532,6 +537,25 @@ def edited_since(github: GitHub, issue: dict[str, Any], since: datetime) -> bool
     return edit is not None and edit[0] == login(issue.get("user")) and edit[1] > since
 
 
+def read_before_asking(comments: list[dict[str, Any]]) -> datetime | None:
+    """The moment at which the AI read the issue for the last questions of the
+    assistant, which their marker records; None when the assistant asked nothing last,
+    or in a comment from before it recorded the moment.
+
+    What the reporter wrote after it answers the questions, also when it came in
+    before them: minutes pass until the answer of the AI is checked and posted, and
+    more when the jobs wait for their runners."""
+    asks = [found for comment in comments if (found := marker(comment))]
+    kind, said = next(
+        (found for found in reversed(asks) if found[0] in {"analysis", "follow-up"}),
+        ("", {}),
+    )
+    read = said.get("read", "")
+    if said.get("questions") != "1" or not re.fullmatch(r"\d{1,10}", read):
+        return None
+    return datetime.fromtimestamp(int(read), UTC)
+
+
 def runs_of(comment: dict[str, Any]) -> list[int]:
     """The moments, in seconds since 1970, of the AI runs that answered this comment
     of the assistant, which its marker records; nobody else can change it."""
@@ -753,6 +777,25 @@ def is_duplicate_notice(comment: dict[str, Any]) -> bool:
 
 def upvotes(issue: dict[str, Any]) -> int:
     return int((issue.get("reactions") or {}).get("+1") or 0)
+
+
+def among_maintainers(issue: dict[str, Any], comments: list[dict[str, Any]]) -> bool:
+    """Whether only maintainers and bots take part in the issue, so that a comment
+    would tell them what they did themselves: one of them opened it and wrote every
+    comment, nobody gave it a 👍, and no text mentions another account, such as that
+    of the person who reported it elsewhere, whom GitHub notifies from then on."""
+    author = login(issue.get("user")).casefold()
+    texts = [issue, *comments]
+    return (
+        not upvotes(issue)
+        and all(is_bot(text.get("user")) or is_maintainer(text) for text in texts)
+        and not any(
+            name.casefold() != author
+            for text in texts
+            if not marker(text)
+            for name in MENTIONED.findall(IN_CODE.sub(" ", text_of(text)))
+        )
+    )
 
 
 @dataclass(frozen=True)

@@ -449,6 +449,8 @@ jobs:
       engine: ${{ steps.engine.outputs.engine }}
       # One answer per engine step; only the chosen engine runs.
       answer: ${{ steps.claude.outputs.structured_output || steps.codex.outputs.final-message || steps.gemini.outputs.answer || steps.copilot.outputs.answer }}
+      # What the reporter writes after this moment answers the questions.
+      read-at: ${{ steps.context.outputs.read-at }}
     steps:
       # The AI runs only behind a block that holds, on both runners: GitHub's egress
       # firewall enforces the policy only for a job that may read the repository, and
@@ -1029,6 +1031,7 @@ jobs:
           mode: ${{ needs.event.outputs.mode }}
           engine: ${{ needs.analyze.outputs.engine || needs.analyze-in-reserve.outputs.engine }}
           answer: ${{ needs.analyze.outputs.answer || needs.analyze-in-reserve.outputs.answer || steps.smoke.outputs.answer }}
+          read-at: ${{ needs.analyze.outputs.read-at || needs.analyze-in-reserve.outputs.read-at }}
           dry-run: ${{ inputs.dry_run }}
       - name: Wait until Harden-Runner has removed Docker
         # Harden-Runner removes Docker with apt-get in the background; a job that ends

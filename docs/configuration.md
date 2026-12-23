@@ -82,6 +82,7 @@ credit = true                   # false: the footers of the AI's comments don't 
 [releases]
 close_with_release = true       # false: fixed issues don't wait for a release
 sweep_after_release_workflow = true   # false: the release workflow starts the sweep itself
+comment_on_own_issues = true    # false: no comments of the fix and the release where only maintainers take part
 
 [findings]
 pull_requests = true            # false: another workflow dismisses the accepted alerts of pull requests
@@ -105,7 +106,7 @@ issue = false                   # true: the morning sweep keeps its digest in on
 title = "Triage digest"         # the title of that issue
 ```
 
-Each key has the type that it has here. A file that isn't TOML, or a value of another type, such as `max_per_day = "5"`, stops every command with an error that names the file and the key. A key that the assistant doesn't know, such as `close_with_releases` or a section `[release]`, would leave the default in place unnoticed: `check` fails on it and names the key that was probably meant, and every other command warns of it.
+Each key has the type shown here. A file that isn't TOML, or a value of another type, such as `max_per_day = "5"`, stops every command with an error that names it. A key that the assistant doesn't know, such as `close_with_releases`, keeps the default: `check` fails on it and names the key that was probably meant, and every other command warns of it.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/diagrams/what-the-assistant-does-with-a-problem-of-its-settings.dark.svg">

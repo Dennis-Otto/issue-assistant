@@ -19,7 +19,7 @@ Apps and integrations reach their users with a release, not with a merge. So an 
 
 The morning sweep catches a merge whose run failed, up to 14 days later and however many pull requests the repository merged since; if a release ships the fix by then, the issue closes with it at once, without the comment.
 
-A feature request had no problem to fix, so its comments say what was implemented: *Implemented by #43*, at the merge, and *update to this version to use it. If something is missing, write a comment here*, at the release. An issue is a feature request when it has the label `enhancement` or the issue type *Feature*, and not the label `bug`; every other issue, also one without a kind, hears of a fix. The [gallery of the comments](../comments.md) shows both in every language. The AI that reads the reporter's comment after the release reopens a feature request when what it asked for is still missing or doesn't work, and keeps it closed for wishes beyond it, which belong in a new issue.
+A feature request had no problem to fix, so its comments say what was implemented: *Implemented by #43*, at the merge, and *update to this version to use it. If something is missing, write a comment here*, at the release. An issue is a feature request when it has the label `enhancement` or the issue type *Feature*, and not the label `bug`; so is the `feedback` of a tester, which praises as often as it asks for something. Every other issue, also one without a kind, hears of a fix. The [gallery of the comments](../comments.md) shows both in every language. The AI that reads the reporter's comment after the release reopens a feature request when what it asked for is still missing or doesn't work, and keeps it closed for wishes beyond it, which belong in a new issue.
 
 The fixes of an issue are the pull requests of the repository that close it by [their words](#which-words-fix-an-issue), and were merged into the default branch at most 14 days before its label, the longest that the sweep takes to set it, and an hour more for the run of the sweep. A fix that a release closed the issue with before it was reopened didn't help, so neither that release nor the fix counts again; any other reopening, such as of an issue that GitHub closed at the merge, keeps the fixes:
 
@@ -29,6 +29,12 @@ The fixes of an issue are the pull requests of the repository that close it by [
 </picture>
 
 GitHub closes linked issues when a pull request is merged unless the repository turns this off: under *Settings → General → Issues*, clear **Auto-close issues with merged linked pull requests**. A repository without releases sets `close_with_release = false` in `config.toml`.
+
+## Issues of the maintainers alone
+
+Most fixed issues of a small project are the maintainer's own, and each brings three mails about what its author just did: the fix, the release and the closing. `comment_on_own_issues = false` under `[releases]` of `config.toml` leaves the two comments out where nobody else takes part. The label at the merge, the milestone of the release and the closing say the same, in one mail.
+
+**It counts as an issue of the maintainers alone** when a maintainer or a bot opened it, only they wrote comments, nobody gave it a 👍, and no text mentions another account, such as that of the person who reported it in a discussion. As soon as one of these changes, the next comment comes as usual. Without the setting, every issue gets both comments.
 
 ## Which words fix an issue
 

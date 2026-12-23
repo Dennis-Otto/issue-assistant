@@ -458,7 +458,7 @@ def test_a_repository_that_github_doesn_t_show_stops_the_command_in_plain_text(
     code, _, summary = run_main(monkeypatch, tmp_path, root, github, *argv, **env)
     error, _, rest = capsys.readouterr().out.partition("\n")
     assert code == 1 and rest == summary and "Stopped: GitHub failed" in summary
-    assert error.startswith("::error::GitHub failed, so the run stopped: gh api: Not")
+    assert error.startswith("error: GitHub failed, so the run stopped: gh api: Not")
 
 
 def test_the_command_finds_the_repository_and_needs_gh(

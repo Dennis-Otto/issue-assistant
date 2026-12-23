@@ -6,10 +6,6 @@ Danke für deine Meldung, @alex_demo! Ich bin der Issue-Assistent dieses Reposit
 
 Nachdem sich der Sensor wieder verbunden hat, bleibt das Feuchtigkeitsdiagramm leer, während der aktuelle Wert weiter aktualisiert wird.
 
-### Erste Analyse
-
-Das Diagramm abonniert den Verlaufsstream nur einmal. Nach dem Wiederverbinden kehrt `ChartFeed.start()` sofort zurück, weil `subscribed` noch gesetzt ist, und das Diagramm bekommt den neuen Stream nie. Der aktuelle Wert hat ein eigenes Abonnement und erholt sich.
-
 ### Das kannst du ausprobieren
 
 - Lade das Dashboard nach dem Wiederverbinden neu; dann füllt sich das Diagramm wieder.
@@ -23,6 +19,10 @@ Damit es weitergehen kann, ergänze bitte Folgendes, als Kommentar oder indem du
 - Das Log des Hubs vom Wiederverbinden, mit `log_level: debug`.
 
 Ohne Antwort folgt nach 15 Tagen eine Erinnerung, nach 30 Tagen wird das Issue geschlossen. Ist es geschlossen, öffnet eine Antwort es wieder.
+
+### Erste Analyse
+
+Das Diagramm abonniert den Verlaufsstream nur einmal. Nach dem Wiederverbinden kehrt `ChartFeed.start()` sofort zurück, weil `subscribed` noch gesetzt ist, und das Diagramm bekommt den neuen Stream nie. Der aktuelle Wert hat ein eigenes Abonnement und erholt sich.
 
 <details><summary>Zum Nachlesen: 4 Links</summary>
 
