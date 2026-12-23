@@ -44,8 +44,18 @@ jobs:
       (github.event_name != 'workflow_run' ||
         (github.event.workflow_run.head_repository.full_name == github.repository &&
          github.event.workflow_run.head_branch == github.event.repository.default_branch))
+    # The scans of a push end within minutes of each other, and each starts a run. A
+    # later one takes the place of an earlier one whose job here still waits for a
+    # runner or reads, as it finds every alert that the earlier one would: the earlier
+    # run then ends without findings, before it wrote anything. A run that has begun its
+    # findings, which write the record and fail for a new alert, always goes on to its
+    # end. A run by hand and a dry run have a group of their own (decision 0026).
+    concurrency:
+      group: ${{ (inputs.dry_run || github.event_name == 'workflow_dispatch') && format('findings-record-{0}', github.run_id) || 'findings-record' }}
+      cancel-in-progress: true
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    # More than its steps may take together, so that only a later run cancels it.
+    timeout-minutes: 12
     permissions: {}
     outputs:
       record: ${{ steps.check.outputs.record }}
@@ -197,13 +207,15 @@ jobs:
   findings:
     name: Accept or report findings
     needs: record
-    # Also when the job record failed: then every open alert counts as new. After
+    # Also when the job record failed: then every open alert counts as new. Not when a
+    # later run took its place: that one reports the findings of both. After
     # the scan of a pull request of this repository, which the job record skips,
     # the job dismisses the accepted alerts of the pull request alone (decision
     # 0028); never after the scan of a fork's, whose code could match an accepted
     # rule in an accepted file with a real finding.
     if: >-
       !cancelled() &&
+      needs.record.result != 'cancelled' &&
       !github.event.repository.fork &&
       (github.event_name != 'workflow_run' ||
         (github.event.workflow_run.head_repository.full_name == github.repository &&

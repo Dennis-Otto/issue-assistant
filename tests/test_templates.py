@@ -3376,6 +3376,35 @@ def test_the_findings_workflow_may_only_dismiss_alerts_and_runs_no_ai():
     assert "environment" not in job
 
 
+def test_the_findings_of_the_last_scan_take_the_place_of_those_that_wait():
+    """The scans of a push end within minutes of each other, and each took two runners
+    to report the same alerts (decision 0026)."""
+    jobs = load(reusable("findings.yml"))["jobs"]
+    reader, job = jobs[RECORD_JOB], jobs["findings"]
+    assert reader["concurrency"] == {
+        "group": "${{ (inputs.dry_run || github.event_name == 'workflow_dispatch') && "
+        "format('findings-record-{0}', github.run_id) || 'findings-record' }}",
+        "cancel-in-progress": True,
+    }
+    # What may be cancelled writes nothing: no scope, and no cache but to read.
+    assert reader["permissions"] == {}
+    assert not any(
+        str(step.get("uses", "")).startswith(("actions/cache@", "actions/cache/save@"))
+        for step in reader["steps"]
+    )
+    # The findings of a run whose place a later one took are skipped, while a job that
+    # failed still has every open alert reported.
+    assert "!cancelled() && needs.record.result != 'cancelled' && " in " ".join(
+        job["if"].split()
+    )
+    # The findings go on to their end: a run cancelled between keeping its record and
+    # failing would hide the alert from every later run.
+    assert job["concurrency"]["cancel-in-progress"] is False
+    # A limit of the job cancels it as well, so the limits of its steps end it first.
+    limits = [step.get("timeout-minutes", 0) for step in reader["steps"]]
+    assert sum(limits) < reader["timeout-minutes"]
+
+
 def test_the_findings_keep_the_record_of_the_reported_alerts_in_the_cache():
     """An open alert fails one run, not every run after each scan and every morning,
     which GitHub would mail the maintainer about: the record of the alerts that a run
@@ -3415,7 +3444,9 @@ def test_the_findings_keep_the_record_of_the_reported_alerts_in_the_cache():
     assert newest["id"] == "newest"
     assert newest["with"] == {**restore["with"], "lookup-only": True}
     assert newest["if"] == "needs.record.outputs.key != ''"
-    assert "concurrency" in job and "concurrency" not in reader
+    # So the job record never waits in the group of the findings.
+    assert "|| 'findings' }}" in job["concurrency"]["group"]
+    assert "'findings'" not in reader["concurrency"]["group"]
     assert step_named(job, "Dismiss accepted findings and report the others")[
         "env"
     ] == {
@@ -3453,8 +3484,8 @@ def test_the_findings_keep_the_record_of_the_reported_alerts_in_the_cache():
         f"{default_branch}))"
     )
     assert " ".join(job["if"].split()) == (
-        "!cancelled() && !github.event.repository.fork && "
-        "(github.event_name != 'workflow_run' || "
+        "!cancelled() && needs.record.result != 'cancelled' && "
+        "!github.event.repository.fork && (github.event_name != 'workflow_run' || "
         "(github.event.workflow_run.head_repository.full_name == github.repository && "
         f"({default_branch} || github.event.workflow_run.event == 'pull_request')))"
     )
