@@ -130,9 +130,11 @@ PYTHON = "{python}"
 MADE_BY = "Made by the commands of autofix in the checks of"
 # How often the commands run at most, until they change nothing more.
 ROUNDS = 3
-# What one commit of the bot holds at most: so many files, each of so many bytes.
+# What one commit of the bot holds at most: so many files, each of so many bytes. A
+# file of tests can have more than a megabyte, and a new version of its formatter often
+# changes it; the fix of an update of Renovate has the same limit.
 MOST_FILES = 100
-MOST_BYTES = 1_000_000
+MOST_BYTES = 4_000_000
 # How many of the files that the bot leaves to a person it names, each with the reason:
 # GitHub takes at most 65,536 characters as the text of a pull request or of a comment,
 # and a new version of a formatter can change a thousand files at once.

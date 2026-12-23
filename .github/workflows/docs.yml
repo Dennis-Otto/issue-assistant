@@ -116,8 +116,23 @@ jobs:
             done
             # The settings bot sets GitHub Pages up from the [pages] table of
             # .github/repository.toml; until then, and in forks, nothing is published.
-            build_type="$(gh api --header "$API_VERSION_HEADER" "repos/$GITHUB_REPOSITORY/pages" --jq .build_type 2>/dev/null || true)"
-            if [[ "$build_type" == workflow ]]; then
+            # GitHub fails a call now and then: only its 404 says that the repository has
+            # no GitHub Pages. Taken for that, a moment of failure left the website of a
+            # merge unpublished.
+            for wait in 10 20 0; do
+              if build_type="$(gh api --header "$API_VERSION_HEADER" "repos/$GITHUB_REPOSITORY/pages" --jq .build_type 2>"$RUNNER_TEMP/pages")"; then
+                break
+              fi
+              build_type=unknown
+              if grep -q 'HTTP 404' "$RUNNER_TEMP/pages"; then
+                build_type=""
+                break
+              fi
+              echo "GitHub didn't say whether it publishes this website: $(head -n 1 "$RUNNER_TEMP/pages")"
+              sleep "$wait"
+            done
+            # The job that publishes says itself when GitHub Pages isn't there.
+            if [[ "$build_type" == workflow ]] || [[ "$build_type" == unknown && "$PRIVATE" != true ]]; then
               echo "publish=true" >> "$GITHUB_OUTPUT"
               exit 0
             fi
@@ -258,8 +273,8 @@ jobs:
         run: bash scripts/check-site.sh site
       # The accessibility of the website: .github/a11y/check.mjs opens the pages in the
       # Google Chrome of the runner, in the light and the dark scheme, at 1280 and at
-      # 375 px wide, and names each serious or critical violation of WCAG 2.2 A or AA that
-      # axe-core finds, and each page that scrolls sideways at 375 px, that
+      # 320 px wide, and names each serious or critical violation of WCAG 2.2 A or AA that
+      # axe-core finds, and each page that scrolls sideways at 320 px, that
       # .github/a11y-accepted.toml doesn't accept, with its page and how to fix it, in
       # the summary and as annotations, and fails the check.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0

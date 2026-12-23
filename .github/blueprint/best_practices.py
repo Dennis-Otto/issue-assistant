@@ -39,7 +39,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
 
-from blueprint.github import Json
+from blueprint.github import Json, own_issue
 
 SITE = "https://www.bestpractices.dev"
 # A badge of OpenSSF Best Practices in a README: of the metal series, "badge", or of
@@ -76,8 +76,6 @@ TITLE = "The entry on bestpractices.dev differs from the answers of the reposito
 # The issue of the command, which it finds again by this mark in its text.
 MARKER = "<!-- blueprint: best practices entry -->"
 LABELS = ["documentation"]
-# How GitHub names a person who belongs to a repository in what they open there.
-MAINTAINERS = ("OWNER", "MEMBER", "COLLABORATOR")
 # A status that says nothing: .bestpractices.json and the entry leave it unknown.
 UNKNOWN = {"", "?", "unknown"}
 # A field of an OSPS criterion, osps_br_07_01_justification in the file and in the
@@ -564,25 +562,6 @@ def body(
     return text(shown, short)
 
 
-def own_issue(client: Client, repo: str) -> Json:
-    """The open issue of the command, or None, found by its mark and not by its label,
-    so that one that someone takes away opens no second issue. An issue of a stranger
-    with the mark in its text stays as it is: the command writes only into one that a
-    bot opened, or a person who belongs to the repository."""
-    for item in client.get_all(f"repos/{repo}/issues?state=open"):
-        opener = item.get("user") or {}
-        if (
-            "pull_request" not in item
-            and MARKER in str(item.get("body") or "")
-            and (
-                opener.get("type") == "Bot"
-                or item.get("author_association") in MAINTAINERS
-            )
-        ):
-            return item
-    return None
-
-
 @dataclass(frozen=True)
 class Outcome:
     """What the command found and did with the issue."""
@@ -643,7 +622,7 @@ def keep_issue(
     summary = [listed(item) for item in found] or [
         f"The entry of project {number} gives every answer of {named}."
     ]
-    issue = own_issue(client, repo)
+    issue = own_issue(client, repo, MARKER)
     if not found:
         if issue is not None:
             closed = issue["number"]

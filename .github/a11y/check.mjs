@@ -1,10 +1,10 @@
 // The accessibility check of the website, a step of the check docs: it opens every
 // page that MkDocs built into a folder, such as site/, in Chrome, in the light and in
 // the dark scheme, at the width of a desktop and of a phone, and runs axe-core on each
-// with the rules of WCAG 2.2 at the levels A and AA. At the width of a phone it also
-// measures whether the page reflows, the criterion of WCAG 1.4.10, which itself measures
-// at 320 px: a page that scrolls sideways at this width is a violation of the rule
-// reflow, which names the widest element that overflows.
+// with the rules of WCAG 2.2 at the levels A and AA, with every fold of the page open. At
+// the width of a phone, the 320 px of WCAG 1.4.10, it also measures whether the page
+// reflows: one that scrolls sideways there is a violation of the rule reflow, which names
+// the widest element that overflows.
 // A violation whose impact is serious or critical fails it, with the page,
 // the rule, the elements and a link that explains the fix; the lesser ones it counts.
 // Each page loads in a browser of its own for each scheme and width, whose system shows
@@ -78,10 +78,14 @@ const UNSHOWN = {
 // The schemes of the reader's system, and the one of Material that each should show.
 const SCHEMES = { light: "default", dark: "slate" };
 // The screens of the readers: a desktop, and a phone, whose layout CSS switches to on
-// a narrow screen. A plain window of that width, without the emulation of a phone,
-// which would zoom out of a page that is too wide instead of showing it.
+// a narrow screen, as narrow as WCAG 1.4.10 asks for: the smallest phones, and the window
+// of the desktop once its reader enlarges the page to 400 %. A plain window of that width,
+// without the emulation of a phone, which would zoom out of a page that is too wide
+// instead of showing it.
 const DESKTOP = { width: 1280, height: 900 };
-const PHONE = { width: 375, height: 812 };
+const PHONE = { width: 320, height: 812 };
+// The folder of a page in a further language, such as de/ or pt-BR/.
+const LANGUAGE = /^([a-z]{2}(?:-[A-Za-z]{2,})?)\/(.+)$/;
 // The property of a page that keeps where it would lead.
 const LEADS = "blueprintLeadsTo";
 // The browsers that show each page: one for each scheme at each width.
@@ -110,18 +114,20 @@ const BASELINE_REASON = "It was on the website when this check began to fail on 
 // The format of a digest; a digest of another format counts as none.
 const DIGEST_FORMAT = 2;
 // The date of the last change of a page, which says nothing about its accessibility.
-const LAST_CHANGE = /<aside class="md-source-file">[\s\S]*?<\/aside>/g;
+const LAST_CHANGE = /<aside class="md-source-file">[\s\S]*?<\/aside\b[^>]*>/gi;
 // The version of the latest release in the header of every page, which says as little
 // and would open every page in the pull request of each release.
-const RELEASED = /<li class="md-source__fact md-source__fact--version">[^<]*<\/li>/g;
+const RELEASED = /<li class="md-source__fact md-source__fact--version">[^<]*<\/li\b[^>]*>/gi;
 // The stylesheets and scripts of the website, and their names where a page or another
 // one of them names them.
 const CODE = /\.(?:css|m?js)$/;
 const NAMES = /[\w.@~-]+\.(?:css|m?js)\b/g;
 // Where a page loads them: a block of code shows its < as &lt;, so that a page which
 // only writes about a script doesn't count. A page with a frame may load any of them.
-const LOADS = /<script\b[^>]*>[\s\S]*?<\/script>|<link\b[^>]*>/g;
-const FRAME = /<(?:iframe|object|embed)\b/;
+// As a browser reads them: tags in upper case too, and an end tag with a space or
+// anything else before its >.
+const LOADS = /<script\b[^>]*>[\s\S]*?<\/script\b[^>]*>|<link\b[^>]*>/gi;
+const FRAME = /<(?:iframe|object|embed)\b/i;
 // The files of this repository that every page depends on: what builds the pages, and
 // the check with its tools, a new version of which may find more on any page.
 const SHARED = ["mkdocs.yml", ".github/mkdocs-blueprint.yml", ".github/a11y/check.mjs", ".github/a11y/package-lock.json"];
@@ -342,7 +348,7 @@ export function sorted(groups, entries, checked, existing) {
 /** The text of the article of a page, without the date of its last change. */
 async function textOf(site, page) {
   const html = await readFile(path.join(site, page), "utf-8");
-  const article = html.match(/<article\b[^>]*>([\s\S]*?)<\/article>/)?.[1] ?? html;
+  const article = html.match(/<article\b[^>]*>([\s\S]*?)<\/article\b[^>]*>/i)?.[1] ?? html;
   return article
     .replace(LAST_CHANGE, "")
     .replace(/<[^>]+>/g, " ")
@@ -359,9 +365,8 @@ async function chosen(site, pages) {
   const checked = [];
   const same = [];
   for (const page of pages) {
-    const further = page.match(/^[a-z]{2}(?:-[A-Za-z]{2,})?\/(.+)$/);
-    if (further && all.has(further[1]) &&
-      (await textOf(site, page)) === (await textOf(site, further[1]))) {
+    const [, , rest] = page.match(LANGUAGE) ?? [];
+    if (all.has(rest) && (await textOf(site, page)) === (await textOf(site, rest))) {
       same.push(page);
     } else {
       checked.push(page);
@@ -374,7 +379,7 @@ async function chosen(site, pages) {
 async function addressOf(site) {
   try {
     const home = await readFile(path.join(site, "index.html"), "utf-8");
-    const canonical = home.match(/<link rel="canonical" href="([^"]+)"/);
+    const canonical = home.match(/<link rel="canonical" href="([^"]+)"/i);
     if (canonical) {
       return new URL(".", canonical[1]).href;
     }
@@ -388,7 +393,7 @@ async function addressOf(site) {
 export function sourceOf(page, root = ".") {
   const name = page.replace(/\.html$/, "");
   const candidates = [`${name}.md`, `${name}/index.md`, `${name}/README.md`];
-  const language = name.match(/^([a-z]{2})\/(.+)$/);
+  const language = name.match(LANGUAGE);
   if (language) {
     const [, code, rest] = language;
     candidates.push(`${rest}.${code}.md`, `${rest}/index.${code}.md`, `${rest}/README.${code}.md`);
@@ -430,7 +435,13 @@ async function serve(context, site, address, foreign) {
       await route.abort("blockedbyclient");
       return;
     }
-    let file = path.resolve(root, decodeURIComponent(url.pathname.slice(prefix.length)));
+    let name = url.pathname.slice(prefix.length);
+    try {
+      name = decodeURIComponent(name);
+    } catch {
+      // A stray %, as in 50%.png, encodes nothing: the name stays what it is.
+    }
+    let file = path.resolve(root, name);
     if (url.pathname.endsWith("/")) {
       file = path.join(file, "index.html");
     }
@@ -473,13 +484,14 @@ async function showing(tab, scheme, timeout) {
 }
 
 /** Waits for the fonts, and the frames after which the script of Material has measured
- * the page, such as a block of code that scrolls and takes the focus, with the folds of
- * the page of the automation open, because axe doesn't read the contents of a closed
- * one and a fold can hold what is too wide. */
+ * the page, such as a block of code that scrolls and takes the focus, with every fold
+ * open, because axe doesn't read the contents of a closed one and a fold can hold what
+ * is too wide. Folds of one name, of which a page keeps one open, lose it. */
 async function settled(tab) {
   /* node:coverage disable */
   await tab.evaluate(async () => {
-    for (const fold of document.querySelectorAll("details.blueprint-fold")) {
+    for (const fold of document.querySelectorAll("details")) {
+      fold.removeAttribute("name");
       fold.open = true;
     }
     await document.fonts.ready;
@@ -544,9 +556,16 @@ async function reflow(tab, page, scheme) {
   return [{ ...SIDEWAYS, page, scheme, width: PHONE.width, help, elements: [wide.element] }];
 }
 
-/** The violations of a page in one scheme and at one width, as it shows now. */
+/** The violations of a page in one scheme and at one width, as it shows now. axe-core
+ * lists only them, without each element that passes, and runs in the page and its
+ * frames at once, without a second page that puts their results together: the same
+ * violations in about a third of the time. */
 async function violations(tab, page, scheme, width) {
-  const results = await new AxeBuilder({ page: tab }).withTags(TAGS).analyze();
+  const results = await new AxeBuilder({ page: tab })
+    .options({ resultTypes: ["violations"] })
+    .withTags(TAGS)
+    .setLegacyMode(true)
+    .analyze();
   return results.violations.map((violation) => ({
     page,
     scheme,
@@ -697,7 +716,7 @@ function grouped(findings) {
   );
 }
 
-/** Where a rule fails, such as light and dark at 1280 px, dark at 375 px. */
+/** Where a rule fails, such as light and dark at 1280 px, dark at 320 px. */
 function placesOf(group) {
   const widths = [...new Set(group.places.map((place) => place.width))];
   return widths.map((width) => {
@@ -713,7 +732,7 @@ function described(group) {
 }
 
 /** How the check shows each page, such as in the light and the dark scheme, at 1280
- * and 375 px wide. */
+ * and 320 px wide. */
 function shownBy(browsers) {
   const schemes = [...new Set(browsers.map(({ scheme }) => scheme))];
   const widths = [...new Set(browsers.map(({ screen }) => screen.width))];

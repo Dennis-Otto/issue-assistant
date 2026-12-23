@@ -242,8 +242,7 @@ class Entry:
                 "scripts/check.sh: only a step says whether it can pass when it runs "
                 "again"
             )
-        # The texts may wrap over several lines of the file.
-        title, problem, why, fix = (" ".join(texts[name].split()) for name in FIELDS)
+        title, problem, why, fix = (flowing(texts[name]) for name in FIELDS)
         return cls(
             key,
             title,
@@ -440,6 +439,23 @@ class Catalog:
 # ---------------------------------------------------------------- the text of the coach
 
 
+# Where a text of the catalog starts a new block: after an empty line, and at each item
+# of a list.
+BLOCK = re.compile(r"\n[ \t]*\n\s*|\n(?=- )")
+
+
+def flowing(text: str) -> str:
+    """A text of the catalog, which may wrap over several lines of its file, with each
+    paragraph and each item of a list on one line, as GitHub shows a comment. An empty
+    line stays between two paragraphs and before and after a list."""
+    flowed = ""
+    for block in BLOCK.split(text.strip()):
+        line = " ".join(block.split())
+        items = line.startswith("- ") and flowed.rpartition("\n")[2].startswith("- ")
+        flowed += ("\n" if items else "\n\n") * bool(flowed) + line
+    return flowed
+
+
 def heading(entry: Entry, step: bool, within: str = "") -> str:
     """The title of the annotation and of the summary of a check or a step; that of a
     check that the job of another one runs, as lint runs markdown, names that one."""
@@ -509,11 +525,17 @@ def plain(entry: Entry, step: bool, within: str = "") -> str:
             break_on_hyphens=False,
         )
 
+    def blocks(label: str, text: str) -> Iterator[str]:
+        """The text below its label, each paragraph and item of a list by itself."""
+        for line in f"{label} {text}".split("\n"):
+            first, _, rest = line.partition(" ")
+            yield wrap(first, rest) if line else ""
+
     lines = [
         heading(entry, step, within),
-        wrap("What is wrong:", entry.problem),
-        wrap("Why it matters:", entry.why),
-        wrap("How to fix it:", entry.fix),
+        *blocks("What is wrong:", entry.problem),
+        *blocks("Why it matters:", entry.why),
+        *blocks("How to fix it:", entry.fix),
         *(f"      {command}" for command in entry.commands),
     ]
     if entry.docs:
