@@ -7,27 +7,28 @@ import re
 import shutil
 import unicodedata
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from itertools import groupby
 from pathlib import Path
 from typing import Any
 
 from .answer import schema_json
 from .attachments import keep_shown, render_attachments
 from .cleaning import one_line, shown_references
-from .constants import BOT, DISCUSSION_MODES, MAX_TEXT, MODES
-from .decisions import opted_out
+from .constants import BOT, DISCUSSION_MODES, MAX_TEXT, MODES, MOST_OPEN
+from .decisions import box_of, opted_out
 from .engines import ENGINES, IN_PROMPT, STRICT, Engine, engine_named
 from .errors import AssistantError, GitHubError
 from .github import GitHub
 from .issues import (
     Visible,
     as_shown,
+    box_ticked,
     collapse_reason,
     collapsed,
     form_parts,
     is_digest,
     is_maintainer,
-    judged_comment,
     marker,
     text_of,
 )
@@ -45,7 +46,7 @@ from .reading import (
     issue_texts,
     other_texts,
 )
-from .renderings import ISSUE
+from .renderings import CHANGED, ISSUE
 from .renderings import comment_id as rest_id
 from .settings import (
     Config,
@@ -55,11 +56,15 @@ from .settings import (
     opens_images,
     siblings,
 )
+from .threads import (
+    MAX_RENDERED_TEXT,
+    NOT_READ,
+    REPLIES,
+    read_of_thread,
+    task_comments,
+)
+from .turns import NothingLeft, Turn, discussion_left, nothing_left
 from .values import command, fence, login
-
-# The most of one text, the issue's or a comment's, that the engine reads in
-# issue.md; a longer one is cut off with a note.
-MAX_RENDERED_TEXT = 20_000
 
 # The words of that search, joined by OR: GitHub's search takes five operators.
 SEARCH_TERMS = 6
@@ -72,10 +77,6 @@ SEARCH_PHRASES = 2
 SEARCH_WORD = 40
 # The excerpt of each other issue in issues.jsonl; issues/<number>.md has its text.
 EXCERPT = 400
-
-# The tasks that judge one comment, the one that started them, and read nothing of
-# the repository's issues besides their own.
-REPLIES = ("maintainer-reply", "release-reply", "maintainer-question")
 
 # The instruction of a run by hand, after its task: the words of the person with
 # write access who started it, which steer the answer within the rules, while the
@@ -196,15 +197,37 @@ def render_issue(
         "",
         rendered_text(text_of(issue), visible, reader.issue(issue)),
     ]
-    for index, comment in enumerate(comments, start=1):
-        lines += [
-            "",
-            f"## Comment {index} by {describe_author(comment, reporter)}, "
-            f"{comment['created_at'][:10]}",
-            "",
-            comment_text(comment, visible, reader.comment(issue["number"], comment)),
-        ]
+    numbered = enumerate(comments, start=1)
+    for left_out, group in groupby(numbered, key=lambda item: NOT_READ in item[1]):
+        if left_out:
+            numbers = [index for index, _ in group]
+            lines += ["", left_out_line(numbers[0], numbers[-1], len(comments))]
+            continue
+        for index, comment in group:
+            lines += [
+                "",
+                f"## Comment {index} by {describe_author(comment, reporter)}, "
+                f"{comment['created_at'][:10]}",
+                "",
+                comment_text(
+                    comment, visible, reader.comment(issue["number"], comment)
+                ),
+            ]
     return "\n".join(lines) + "\n"
+
+
+def left_out_line(first: int, last: int, count: int) -> str:
+    """The script's note in the place of the comments of a long thread that the AI
+    doesn't read, outside any fence."""
+    what = (
+        f"Comment {first} of {count} isn't"
+        if first == last
+        else f"Comments {first} to {last} of {count} aren't"
+    )
+    return (
+        f"({what} shown, since the thread is too long to read whole: what you look "
+        "for may stand there, so don't say that nobody wrote it.)"
+    )
 
 
 def comment_text(
@@ -312,24 +335,23 @@ def render_labels(config: Config) -> str:
 def render_judged(
     issue: dict[str, Any],
     comments: list[dict[str, Any]],
-    judged: dict[str, Any] | None,
+    judged: list[dict[str, Any]],
     reader: TextReader = CLEANED_READER,
 ) -> str:
-    """comment.md: the comment that a reply task judges, as issue.md shows it."""
-    if judged is None:
+    """comment.md: the comments that a reply task judges, as issue.md shows them:
+    mostly the one that started it, and before it those that count as one with it
+    (judged_with)."""
+    if not judged:
         return (
             "# No comment to judge\n\n"
             "The comment that this task judges was deleted, or there is none.\n"
         )
-    index = next(
-        number for number, item in enumerate(comments, start=1) if item is judged
-    )
-    author = describe_author(judged, login(issue.get("user")))
-    markdown = reader.comment(issue["number"], judged)
-    return (
-        f"# Comment {index} of issue #{issue['number']} by {author}, "
-        f"{judged['created_at'][:10]}\n\n"
-        f"{rendered_text(text_of(judged), Visible(), markdown)}\n"
+    number, reporter = issue["number"], login(issue.get("user"))
+    return "\n".join(
+        f"# Comment {comments.index(item) + 1} of issue #{number} by "
+        f"{describe_author(item, reporter)}, {item['created_at'][:10]}\n\n"
+        f"{rendered_text(text_of(item), Visible(), reader.comment(number, item))}\n"
+        for item in judged
     )
 
 
@@ -390,14 +412,21 @@ def related_issues(
     config: Config,
     reader: TextReader = CLEANED_READER,
 ) -> list[dict[str, Any]]:
-    """The other issues that the engine reads, the newest first: every open one, the
-    max_issues closed ones that changed last and, for a first analysis, those that a
-    search for its words finds among the older ones; none whose reporter keeps the AI
-    out of it, on `rendered` once the renderings of all are read (kept_in)."""
+    """The other issues that the engine reads, the newest first: the MOST_OPEN open
+    ones and the max_issues closed ones that changed last and, for a first analysis,
+    those that a search for its words finds among the older ones; none whose reporter
+    keeps the AI out of it, on `rendered` once the renderings of all are read
+    (kept_in)."""
     found = {
         item["number"]: item
         for item in github.recent_issues(limit(config, "max_issues"))
     }
+    if sum(item["state"] == "open" for item in found.values()) == MOST_OPEN:
+        command(
+            "notice",
+            f"The AI reads the {MOST_OPEN} open issues that changed last, and of the "
+            "others those that the search finds for the words of this one.",
+        )
     searched = mode in {"triage", *DISCUSSION_MODES}
     terms = search_terms(issue, reader) if searched else []
     if terms:
@@ -514,6 +543,7 @@ def write_context(
     instruction: str = "",
     reading: str = READING_CLEANED,
     counted: ContextCounts | None = None,
+    turn: Turn | None = None,
 ) -> dict[str, str]:
     """Write the files that the task of the engine reads and return the prompts and
     the schema: the task, which the rules of rules.md precede as the engine's system
@@ -531,6 +561,9 @@ def write_context(
     `reading` is the switch of #521: `rendered` has the texts of a task of an issue
     read from GitHub's renderings (write_issue_files); a discussion is read on
     `cleaned` in this step. `counted`, if given, gets what the notices count.
+    With the `turn` of a run, it writes nothing and raises NothingLeft when the
+    conversation moved on while the run waited; without one, as for `evaluate` or on
+    one's own computer, it always goes on.
     """
     if mode not in MODES:
         raise AssistantError(f"Unknown mode {mode}.")
@@ -540,8 +573,14 @@ def write_context(
         if found is None:
             raise AssistantError(f"#{number} is no discussion.")
         issue, comments = found, []
+        left = "" if turn is None else discussion_left(github, found, turn, config)
     else:
         issue, comments = github.issue(number), github.comments(number)
+        left = (
+            "" if turn is None else nothing_left(github, issue, comments, turn, config)
+        )
+    if left:
+        raise NothingLeft(left)
     folder.mkdir(parents=True, exist_ok=True)
     for texts in ("issues", "related"):
         shutil.rmtree(folder / texts, ignore_errors=True)
@@ -566,7 +605,14 @@ def write_context(
         counted.reader = TextReader(config.repository, reading)
         write_issue_files(
             github,
-            IssueTask(issue, comments, mode, config, comment_id),
+            IssueTask(
+                issue,
+                comments,
+                mode,
+                config,
+                comment_id,
+                unticked=turn is not None and turn.first,
+            ),
             counted.reader,
             own,
             elsewhere,
@@ -578,6 +624,7 @@ def write_context(
         "repository": config.repository,
         "issue": str(number),
         "context": str(CONTEXT),
+        "max_open": str(MOST_OPEN),
         "max_issues": str(config.max_issues),
         "max_discussions": str(config.max_discussions),
         "max_analyzed": str(config.max_analyzed),
@@ -724,13 +771,15 @@ NEWCOMER_RULE = (
 @dataclass(frozen=True)
 class IssueTask:
     """The task of an issue that a context is written for: the issue, its comments,
-    the mode, the settings and the comment that a reply task judges."""
+    the mode, the settings and the comment that a reply task judges. `unticked` says
+    that the box of the opt-out wasn't ticked before, so that a tick is new."""
 
     issue: dict[str, Any]
     comments: list[dict[str, Any]]
     mode: str
     config: Config
     comment_id: int | None
+    unticked: bool = False
 
 
 def write_issue_files(
@@ -751,23 +800,11 @@ def write_issue_files(
     texts of the task, the issue and the comment that started the task, go first,
     in a request of their own; when one of them is left out, nothing is written
     and LeftOutTask has the AI skip the run."""
-    issue, comments, mode, config = task.issue, task.comments, task.mode, task.config
+    task = read_task(github, task, reader)
+    issue, mode, config = task.issue, task.mode, task.config
     folder = config.root / CONTEXT
-    started = task_comment(task)
-    texts = issue_texts(
-        config.repository, issue, comments, task=comment_key_of(started)
-    )
-    reader.read(github, texts)
-    left = reader.left_out([text for text in texts if text.first])
-    if left is not None:
-        reader.notice()
-        text, reason = left
-        what = (
-            f"the text of issue #{issue['number']}"
-            if text.kind == ISSUE
-            else "the comment that started this task"
-        )
-        raise LeftOutTask(what, reason)
+    started = task_comments(issue, task.comments, mode, task.comment_id)
+    comments = read_of_thread(issue, task.comments, mode, task.comment_id)
     others: list[dict[str, Any]] = []
     discussions: list[dict[str, Any]] = []
     learned, found = "", None
@@ -790,11 +827,21 @@ def write_issue_files(
         if mode == "triage":
             # After the renderings of the issue and its window, whose forms the
             # corrections read without a request of their own.
-            learned = render_learned(github, config, issue, comments, others, reader)
+            learned = render_learned(
+                github, config, issue, task.comments, others, reader
+            )
     reader.notice()
     (folder / "issue.md").write_text(
         render_issue(issue, comments, own, reader), encoding="utf-8"
     )
+    unread = sum(NOT_READ in comment for comment in comments)
+    if unread:
+        read = len(comments) - unread
+        command(
+            "notice",
+            f"The thread is too long to read whole: the AI reads {read} of its "
+            f"{len(comments)} comments, the first and the newest.",
+        )
     images = opens_images(config)
     attached = render_attachments(
         config.root,
@@ -810,9 +857,8 @@ def write_issue_files(
         (folder / "attachments.md").write_text(attached, encoding="utf-8")
     keep_shown(config.root, attached, images)
     if mode in REPLIES:
-        judged = judged_comment(issue, comments, mode, task.comment_id)
         (folder / "comment.md").write_text(
-            render_judged(issue, comments, judged, reader), encoding="utf-8"
+            render_judged(issue, comments, started, reader), encoding="utf-8"
         )
         return
     (folder / "labels.md").write_text(render_labels(config), encoding="utf-8")
@@ -822,22 +868,45 @@ def write_issue_files(
         write_siblings(folder, found, elsewhere, reader)
 
 
-def task_comment(task: IssueTask) -> dict[str, Any] | None:
-    """The comment that started the task: the one that a reply task judges, or, for
-    a follow-up, the one whose event started the run; None for any other task."""
-    if task.mode in REPLIES:
-        return judged_comment(task.issue, task.comments, task.mode, task.comment_id)
-    if task.mode == "follow-up" and task.comment_id is not None:
-        return next(
-            (item for item in task.comments if item.get("id") == task.comment_id),
-            None,
-        )
-    return None
+def read_task(
+    github: GitHub, task: IssueTask, reader: TextReader, again: bool = True
+) -> IssueTask:
+    """The task with the renderings of its issue and comments read, those of the texts
+    that it is about first; LeftOutTask when one of these is left out.
 
-
-def comment_key_of(comment: dict[str, Any] | None) -> str:
-    """The REST id of a comment as the key of its text holds it; empty for none."""
-    return "" if comment is None else rest_id(comment)
+    A reporter who corrects their text in the very seconds between the reading of the
+    sources and that of the renderings has the issue read once more as it is now, as
+    no other event would give it its analysis. Should they have ticked the box of the
+    opt-out meanwhile, the AI skips the run: NothingLeft."""
+    issue, comments, config = task.issue, task.comments, task.config
+    started = task_comments(issue, comments, task.mode, task.comment_id)
+    texts = issue_texts(
+        config.repository,
+        issue,
+        read_of_thread(issue, comments, task.mode, task.comment_id),
+        task=[rest_id(item) for item in started],
+    )
+    reader.read(github, texts)
+    left = reader.left_out([text for text in texts if text.first])
+    if left is None:
+        if task.unticked and box_of(issue, config, reader):
+            raise NothingLeft(f"the reporter of #{issue['number']} keeps the AI out")
+        return task
+    text, reason = left
+    if again and reason == CHANGED:
+        reader.forget(CHANGED)
+        unticked = task.unticked or not box_ticked(text_of(issue), config)
+        number = issue["number"]
+        issue, comments = github.issue(number), github.comments(number)
+        task = replace(task, issue=issue, comments=comments, unticked=unticked)
+        return read_task(github, task, reader, again=False)
+    reader.notice()
+    what = (
+        f"the text of issue #{issue['number']}"
+        if text.kind == ISSUE
+        else "the comment that started this task"
+    )
+    raise LeftOutTask(what, reason)
 
 
 def discussions_of(

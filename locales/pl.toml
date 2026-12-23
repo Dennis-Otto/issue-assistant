@@ -87,6 +87,9 @@ maintainers = "Dla opiekunów, po polsku"
 security = """\
   > [!CAUTION]\n> To może opisywać lukę w zabezpieczeniach. Zgłoś ją prywatnie, jak \
   opisano w [zasadach bezpieczeństwa]({policy}), i usuń stąd szczegóły."""
+thread = """\
+  Ta rozmowa jest długa: przeczytałem {read} z {count} komentarzy, pierwsze i \
+  najnowsze."""
 footer = """\
   <sub>🤖 Automatyczna pierwsza analiza od {engine} na podstawie kodu, dokumentacji i \
   wcześniejszych zgłoszeń. Może być błędna; decydują opiekunowie.{labels} \

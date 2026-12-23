@@ -681,6 +681,9 @@ def test_the_guard_takes_only_a_repository_and_a_full_commit(
 
 # The commands of the action that may write, which a call's dry run must reach.
 WRITERS = {"event", "apply", "sweep", "sync-labels", "findings"}
+# The one that only reads and still needs to know: a real run skips the AI on a closed
+# issue, where a dry run shows what it would post.
+KNOWS_A_DRY_RUN = {"context"}
 
 
 @pytest.mark.parametrize("name", NAMES)
@@ -695,7 +698,7 @@ def test_every_command_that_writes_gets_the_dry_run_of_its_call(name):
                 continue
             command = step["with"]["command"]
             commands.add(command)
-            if command in WRITERS:
+            if command in WRITERS | KNOWS_A_DRY_RUN:
                 assert step["with"]["dry-run"] == "${{ inputs.dry_run }}", command
             else:
                 assert "dry-run" not in step["with"], command

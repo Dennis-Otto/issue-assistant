@@ -39,6 +39,7 @@ from support import (
     make_follow_up,
     make_issue,
     make_pull,
+    rate_limited,
     release_history,
     server_error,
     stray_problems,
@@ -1482,7 +1483,7 @@ def test_one_issue_that_github_fails_stops_no_other(config, capsys):
         assistant.sweep(github, NOW)
     assert caught.value.done == ["#12: reminded the reporter after 16 days."]
     (failure,) = caught.value.failed
-    assert failure.startswith("#13: gh api: API rate limit exceeded")
+    assert failure.startswith("#13: gh api: HTTP 502")
     assert f"::warning::{failure}" in capsys.readouterr().out
     assert "stale" in github.labels_of(12) and "stale" not in github.labels_of(13)
 
@@ -1651,3 +1652,95 @@ def test_one_sweep_marks_a_fix_reminds_and_closes_a_duplicate_at_once(config):
     assert github.labels_of(12) == {"bug", "fixed-in-next-release"}
     assert github.labels_of(13) == {"bug", "needs-info", "stale"}
     assert (github.store[14]["state"], github.store[7]["state"]) == ("closed", "open")
+
+
+# A large repository
+
+
+def waiting_issues(config, count):
+    """`count` issues whose question is old enough for the reminder, the newest of them
+    asked the longest ago, and before them one that is exempt."""
+    exempt = make_issue(
+        1, labels=("needs-info",), days_ago=90, assignees=[{"login": "owner"}]
+    )
+    issues = [
+        make_issue(10 + index, labels=("needs-info",), days_ago=20 + index / 100)
+        for index in range(count)
+    ]
+    github = FakeGitHub(config, exempt, *issues)
+    for issue in github.store.values():
+        asked = analysis(issue["number"] * 10, days_ago=days_since(issue), questions=1)
+        github.comment_store[issue["number"]] = [asked]
+    return github
+
+
+def days_since(issue):
+    return (NOW - assistant.moment(issue["created_at"])).total_seconds() / 86400
+
+
+def spend(github, monkeypatch, requests):
+    """Let the hourly limit end after so many requests over REST."""
+    rest = github.rest
+    left = [requests]
+
+    def limited(path, **options):
+        if not left[0]:
+            raise rate_limited()
+        left[0] -= 1
+        return rest(path, **options)
+
+    monkeypatch.setattr(github, "rest", limited)
+    return left
+
+
+def test_a_sweep_without_requests_left_ends_and_the_next_goes_on(
+    config, monkeypatch, capsys
+):
+    """It decided for every issue before it wrote anything, so in a repository where
+    more waited than an hour has requests, no sweep ever reminded anyone."""
+    lifecycle = dataclasses.replace(config.lifecycle, exempt_assignees=True)
+    github = waiting_issues(config, 250)
+    reminded = []
+    for _ in range(4):
+        before = {number for number in github.store if github.posted(number)}
+        with monkeypatch.context() as patched:
+            left = spend(github, patched, 500)
+            done = assistant.sweep(github, NOW, False, lifecycle)
+        after = {number for number in github.store if github.posted(number)}
+        reminded.append(sorted(after - before))
+        said = capsys.readouterr().out
+        if left[0]:
+            break
+        note = (
+            "The issues labeled needs-info: the hourly limit of requests to GitHub is "
+            "used up; the next sweep goes on where this one stopped."
+        )
+        assert done[-1] == note and f"::notice::{note} gh api: API rate" in said
+        assert "::warning::" not in said
+    # Those that waited longest came first, and each got one reminder.
+    assert reminded[0] == list(range(160, 260))
+    numbers = [number for sweep in reminded for number in sweep]
+    assert sorted(numbers) == list(range(10, 260))
+    assert all(len(github.posted(number)) == 1 for number in numbers)
+    # What an issue needs a person for costs its requests last.
+    assert "stale" not in github.labels_of(1)
+
+
+def test_an_exempt_issue_is_read_after_all_others(config):
+    github = waiting_issues(config, 3)
+    lifecycle = dataclasses.replace(config.lifecycle, exempt_assignees=True)
+    assistant.sweep(github, NOW, False, lifecycle)
+    read = [
+        int(path.split("/")[1])
+        for method, path, _ in github.calls
+        if method == "GET" and re.fullmatch(r"issues/\d+/comments\?per_page=100", path)
+    ]
+    assert list(dict.fromkeys(read)) == [12, 11, 10, 1]
+
+
+def test_what_a_step_wrote_before_the_limit_stands_in_the_summary(config):
+    github = waiting(config, 15)
+    github.fail("^POST issues/12/labels", rate_limited())
+    *written, note = assistant.sweep(github, NOW, False, config.lifecycle)
+    assert written == ["comment on #12", "Failed: add stale to #12"]
+    assert note.startswith("The issues labeled needs-info: the hourly limit of")

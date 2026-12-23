@@ -87,6 +87,9 @@ security = """\
   > [!CAUTION]\n> Bu bir güvenlik açığını anlatıyor olabilir. Lütfen bunu [güvenlik \
   politikasında]({policy}) açıklandığı gibi gizli olarak bildirin ve ayrıntıları \
   buradan kaldırın."""
+thread = """\
+  Bu konuşma uzun: {count} yorumdan {read} tanesini, ilklerini ve en yenilerini \
+  okudum."""
 footer = """\
   <sub>🤖 {engine} tarafından kod, belgeler ve önceki konulara dayanarak yapılan \
   otomatik ilk analiz. Yanlış olabilir; kararı bakımcılar verir.{labels} \

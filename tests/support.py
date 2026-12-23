@@ -688,6 +688,9 @@ class FakeGitHub(assistant.GitHub):
             "owner": ("admin", "admin")
         }
         self.discussion_store: list[dict] | None = []
+        # The issues that a maintainer transferred to another repository, as GitHub
+        # answers with them for their old number.
+        self.moved: dict[int, dict] = {}
         # The pages of discussions and, by their state, of issues read.
         self.discussion_pages = 0
         self.issue_pages: Counter[str] = Counter()
@@ -755,9 +758,18 @@ class FakeGitHub(assistant.GitHub):
             }
         return found
 
+    def transfer(self, number, repository, new):
+        """Transfer an issue to another repository, where it has the number `new`:
+        GitHub answers for its old number with the issue there and has none of its
+        comments, events and labels here."""
+        self.moved[number] = self.store.pop(number) | {
+            "number": new,
+            "repository_url": f"https://api.github.com/repos/{repository}",
+        }
+
     def fail(self, pattern, error=None):
         """Let every call whose method and path or query match the pattern fail."""
-        self.failures.append((pattern, error or rate_limited()))
+        self.failures.append((pattern, error or server_error()))
 
     def _failing(self, call):
         for pattern, error in self.failures:
@@ -853,8 +865,21 @@ class FakeGitHub(assistant.GitHub):
             assert data is None, f"{method} {path} sends no body"
         if method == "GET":
             if match := re.fullmatch(r"issues/(\d+)", route):
-                return deepcopy(self._issue(int(match[1])))
+                number = int(match[1])
+                if number in self.moved:
+                    return deepcopy(self.moved[number])
+                issue = deepcopy(self._issue(number))
+                count = len(self.comment_store.get(number, []))
+                return issue | {
+                    "repository_url": f"https://api.github.com/repos/{self.repository}",
+                    "comments": max(issue["comments"], count),
+                }
             if match := re.fullmatch(r"issues/(\d+)/comments", route):
+                # Those of an issue that is gone are, and those of one that a
+                # maintainer transferred: only the issue itself leads to the other
+                # repository (tried on a public repository, 2026-12-23).
+                if int(match[1]) in self.moved:
+                    raise not_found()
                 # With the address that GitHub gives each comment.
                 return paged(
                     [

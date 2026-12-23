@@ -174,8 +174,8 @@ def test_a_follow_up_waits_for_no_maintainer_who_joined_while_the_engine_wrote(
     answer = json.dumps(make_follow_up())
     done = assistant.apply_answer(github, "follow-up", 12, answer, config, "abc")
     assert done == [
-        "#12 needs no follow-up any more: a maintainer joined the conversation, "
-        "or its questions changed; nothing posted."
+        "#12 needs no follow-up: a maintainer joined the conversation, the assistant "
+        "asked no questions, or it followed up as often as it may; nothing posted."
     ]
     assert not github.writes_made()
     assistant.apply_answer(github, "follow-up", 12, answer, config, "abc", repeat=True)

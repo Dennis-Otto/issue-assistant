@@ -12,8 +12,8 @@ from datetime import datetime
 from typing import Any
 from urllib.parse import quote, urlencode
 
-from .constants import BOT
-from .errors import GitHubError
+from .constants import BOT, MOST_OPEN
+from .errors import GitHubError, own_issue
 from .fixture import Fixture
 from .renderings import (
     ARRIVED_TOO_LARGE,
@@ -309,7 +309,7 @@ class GitHub:
             # A copy, as GitHub sends a new one for every request.
             return deepcopy(fixture.issue or {})
         issue: dict[str, Any] = self.rest(f"issues/{number}")
-        return issue
+        return own_issue(issue, number, self.repository, self.about)
 
     def comments(self, number: int) -> list[dict[str, Any]]:
         if fixture := self.from_fixture("issue", number):
@@ -385,17 +385,17 @@ class GitHub:
         return [item for item in items if "pull_request" not in item]
 
     def recent_issues(self, closed: int) -> list[dict[str, Any]]:
-        """Every open issue and the `closed` closed ones that changed last, in the
-        form of the REST API, with the pull request that closed each, if one did.
+        """The MOST_OPEN open issues and the `closed` closed ones that changed last, in
+        the form of the REST API, with the pull request that closed each, if one did.
 
         GraphQL's issues are issues alone, while REST lists pull requests among them,
         and its pages are as many as the repository has issues and pull requests.
         """
         found: list[dict[str, Any]] = []
-        for state, most in (("OPEN", None), ("CLOSED", closed)):
+        for state, most in (("OPEN", MOST_OPEN), ("CLOSED", closed)):
             cursor = None
             taken = 0
-            while most is None or taken < most:
+            while taken < most:
                 data = self.graphql(
                     """
                     query($owner: String!, $name: String!, $states: [IssueState!],
@@ -433,7 +433,7 @@ class GitHub:
                         "owner": self.owner,
                         "name": self.name,
                         "states": [state],
-                        "first": 100 if most is None else min(100, most - taken),
+                        "first": min(100, most - taken),
                         "cursor": cursor,
                     },
                 )

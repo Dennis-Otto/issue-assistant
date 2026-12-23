@@ -1285,6 +1285,7 @@ def comments(ia: ModuleType, config: Any, language: str) -> dict[str, str]:
             2,
             references([line]),
             config,
+            thread=(118, 312),
         ),
         "reminder": reminder(ia, language),
         "closed-unanswered": ia.render_closed_unanswered(REPORTER, language),

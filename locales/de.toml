@@ -88,6 +88,9 @@ security = """\
   > [!CAUTION]\n> Das könnte eine Sicherheitslücke beschreiben. Bitte melde so etwas \
   vertraulich, wie in der [Sicherheitsrichtlinie]({policy}) beschrieben, und entferne \
   die Details hier."""
+thread = """\
+  Diese Unterhaltung ist lang: Ich habe {read} ihrer {count} Kommentare gelesen, \
+  die ersten und die neuesten."""
 footer = """\
   <sub>🤖 Automatische Erstanalyse von {engine} auf Grundlage des Codes, der \
   Dokumentation und früherer Issues. Sie kann falsch sein; die Maintainer \

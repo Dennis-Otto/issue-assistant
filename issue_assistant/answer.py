@@ -450,6 +450,13 @@ def answer_json(raw: str) -> Any:
     blocks = [found for part in JSON_FENCE.split(text) if (found := json_object(part))]
     if len(blocks) == 1:
         return blocks[0]
+    if start < 0:
+        # Its words may hold anything, such as a part of the issue, so they stay out.
+        raise AssistantError(
+            "The engine's answer is no JSON but words of its own, as when a model "
+            "declines the task; nothing was posted. Run the workflow by hand to try "
+            "again, or answer the issue yourself."
+        ) from problem
     raise AssistantError(f"The engine's answer is no JSON: {problem}") from problem
 
 

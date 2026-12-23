@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
+from typing import Any
 
 
 class AssistantError(Exception):
@@ -120,8 +121,15 @@ class GitHubError(Exception):
         return (
             "secondary rate limit" in text
             or "abuse detection" in text
-            or (self.status == 429 and "api rate limit exceeded" not in text)
+            or (self.status == 429 and not self.exhausted())
         )
+
+    def exhausted(self) -> bool:
+        """Whether the hourly limit of the token is used up, the primary rate limit:
+        1,000 requests of a repository's GITHUB_TOKEN. Every other call of the run
+        fails as well then, reads and writes."""
+        text = str(self).casefold()
+        return "api rate limit" in text and "exceeded" in text
 
     def transient(self) -> bool:
         """Whether GitHub failed for a moment: a server error, a query that it gave
@@ -147,6 +155,28 @@ class GitHubError(Exception):
         if read and self.transient():
             return SERVER_ERROR_WAITS[tries - 1]
         return None
+
+
+def own_issue(
+    issue: dict[str, Any],
+    number: int,
+    repository: str,
+    about: Callable[[], dict[str, Any]],
+) -> dict[str, Any]:
+    """The issue that GitHub gave for the number, when it is the one of the repository;
+    else the error of a thing that doesn't exist.
+
+    Once a maintainer transferred an issue, GitHub answers for it with the issue of the
+    other repository, under its number there, which is another issue's here: an answer
+    of the AI would land on that one. The error doesn't name the other repository,
+    which may be private. `about` tells it from the repository itself under a new name.
+    """
+    where = str(issue["repository_url"]).split("/repos/")[-1].lower()
+    if issue["number"] == number and (
+        where == repository.lower() or where == str(about()["full_name"]).lower()
+    ):
+        return issue
+    raise GitHubError(f"#{number} was transferred to another repository", status=410)
 
 
 class SweepIncomplete(Exception):

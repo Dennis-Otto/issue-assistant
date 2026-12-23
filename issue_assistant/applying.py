@@ -53,6 +53,7 @@ from .languages import say
 from .paths import LABELS_FILE
 from .patterns import CROSS_REFERENCE, ISSUE_REFERENCE, Checked
 from .settings import Config, answers_category, label_names, siblings
+from .threads import judged_with, part_read, taken_over
 from .values import command, created, login
 
 
@@ -503,6 +504,29 @@ def earlier_post(
     return None
 
 
+def answered_since(
+    github: GitHub,
+    issue: dict[str, Any],
+    comments: list[dict[str, Any]],
+    since: datetime,
+) -> bool:
+    """Whether the reporter wrote after the moment, in a comment or by an edit of the
+    text of the issue."""
+    author = login(issue.get("user"))
+    return any(
+        login(comment.get("user")) == author and created(comment) > since
+        for comment in comments
+    ) or edited_since(github, issue, since)
+
+
+def no_follow_up(number: int) -> str:
+    """Why an answer of the reporter gets no follow-up after all (follow_up_due)."""
+    return (
+        f"#{number} needs no follow-up: a maintainer joined the conversation, the "
+        "assistant asked no questions, or it followed up as often as it may"
+    )
+
+
 def complete_labels(
     github: GitHub,
     issue: dict[str, Any],
@@ -534,14 +558,9 @@ def complete_labels(
     )
     added = apply_labels(github, issue, answer, config, keep=changed, assign=assign)
     _, said = marker(posted) or ("", {})
-    author = login(issue.get("user"))
     # The reporter answers in a comment or by an edit of the text.
-    waits = said.get("questions") == "1" and not (
-        any(
-            login(comment.get("user")) == author and created(comment) > since
-            for comment in comments
-        )
-        or edited_since(github, issue, since)
+    waits = said.get("questions") == "1" and not answered_since(
+        github, issue, comments, since
     )
     lifecycle = [
         name
@@ -568,10 +587,12 @@ def apply_answer(
     comment_id: int | None = None,
     backlog: BacklogRow | None = None,
     read: datetime | None = None,
+    opened: datetime | None = None,
 ) -> list[str]:
     """Check the engine's answer and post it; `repeat` allows another analysis: the
     override of a run by hand, /assistant again, or a run by hand of the discussions. A reply task acts on the comment `comment_id`, which its context judged.
-    `read` is when the AI read the issue, which a comment with questions records.
+    `read` is when the AI read the issue, which a comment with questions records, and
+    `opened` when the issue came, for the first analysis of a new one alone.
 
     The first analysis of an issue of the backlog fills in `backlog`, and posts its
     comment only when the run asked for it."""
@@ -603,6 +624,7 @@ def apply_answer(
         backlog,
         repeat=repeat,
         read=read,
+        opened=opened,
     )
     if shut:
         done.insert(
@@ -626,6 +648,7 @@ def apply_open_issue(
     *,
     repeat: bool,
     read: datetime | None,
+    opened: datetime | None,
 ) -> list[str]:
     """What apply_answer does with a checked answer on an open issue, and in a dry
     run on a closed or locked one too: the reply tasks, the one-comment rule, the
@@ -636,10 +659,11 @@ def apply_open_issue(
         return apply_maintainer_reply(github, issue, answer, config, comment_id)
     if mode == "maintainer-question":
         return apply_maintainer_question(
-            github, issue, answer, config, sha, engine, comment_id, repeat=repeat
+            github, issue, answer, config, sha, engine, comment_id, read, repeat=repeat
         )
+    comments = github.comments(number)
+    thread = part_read(issue, comments, mode, comment_id, read)
     if not repeat:
-        comments = github.comments(number)
         posted = earlier_post(github, issue, mode, comments)
         if posted is not None:
             # An earlier run posted the comment: never a second one.
@@ -658,10 +682,7 @@ def apply_open_issue(
         ):
             # The analyze job takes minutes, in which a maintainer can join the
             # conversation, and the assistant stays out of it then.
-            return [
-                f"#{number} needs no follow-up any more: a maintainer joined the "
-                "conversation, or its questions changed; nothing posted."
-            ]
+            return [f"{no_follow_up(number)}; nothing posted."]
     if answer["kind"] == "spam":
         if INVALID in changed_by_people(github, issue):
             return [
@@ -699,6 +720,7 @@ def apply_open_issue(
             engine,
             numbers,
             read,
+            thread,
         )
         added = apply_labels(github, issue, answer, config)
         github.comment(number, body)
@@ -706,7 +728,17 @@ def apply_open_issue(
             github.add_labels(number, [NEEDS_INFO])
         return [f"Follow-up on #{number}; labels added: {', '.join(added) or 'none'}."]
     return apply_analysis(
-        github, issue, answer, asks, config, engine, sha, backlog, read
+        github,
+        issue,
+        answer,
+        asks,
+        config,
+        engine,
+        sha,
+        backlog,
+        read,
+        thread,
+        taken=taken_over(issue, comments, opened),
     )
 
 
@@ -720,6 +752,9 @@ def apply_analysis(
     sha: str,
     backlog: BacklogRow | None,
     read: datetime | None,
+    thread: tuple[int, int] | None,
+    *,
+    taken: bool,
 ) -> list[str]:
     """The first analysis: its labels, and its comment with what it found.
 
@@ -727,7 +762,9 @@ def apply_analysis(
     `possible-duplicate` nor `needs-info`, which belong to the comment that tells the
     reporter: without it, the sweep would close the issue as a duplicate that nobody
     named, or remind its reporter of a question that nobody asked. Nor does it assign
-    anyone: the maintainer asked for labels, and an assignment notifies people.
+    anyone: the maintainer asked for labels, and an assignment notifies people. Nor
+    does an issue that a maintainer took over while the AI read it (`taken`), as a
+    follow-up stays away then: its comment stands in the summary of the run alone.
     """
     number = issue["number"]
     author = login(issue.get("user"))
@@ -737,12 +774,22 @@ def apply_analysis(
         findings = Findings()
     else:
         findings = check_findings(github, issue, answer, sha, config)
-    labels_only = backlog is not None and not backlog.comment
+    labels_only = taken or (backlog is not None and not backlog.comment)
     planned = apply_labels(github, issue, answer, config, assign=not labels_only)
     if backlog is not None:
         backlog.labels = list(planned)
         backlog.duplicate = findings.duplicate["number"] if findings.duplicate else None
         backlog.missing = asks
+    body = render_analysis(
+        answer, author, findings, asks, planned, config, engine, read, thread
+    )
+    if taken:
+        github.previews.append(body)
+        return [
+            f"A maintainer answered on #{number} while the AI read it: no comment, "
+            f"labels added: {', '.join(planned) or 'none'}. What it would have said "
+            "is below."
+        ]
     if labels_only:
         return [
             f"Labels of the first analysis on #{number}, without a comment: "
@@ -751,10 +798,7 @@ def apply_analysis(
     # Without its notice, `possible-duplicate` closes nothing.
     duplicate = [POSSIBLE_DUPLICATE] if findings.duplicate else []
     github.add_labels(number, duplicate)
-    github.comment(
-        number,
-        render_analysis(answer, author, findings, asks, planned, config, engine, read),
-    )
+    github.comment(number, body)
     waiting = [NEEDS_INFO] if asks and NEEDS_INFO not in label_names(issue) else []
     github.add_labels(number, waiting)
     lifecycle = waiting + duplicate
@@ -836,14 +880,20 @@ def apply_maintainer_reply(
     if isinstance(found, str):
         return [found]
     comments, judged = found
-    author = login(issue.get("user"))
     # In a comment or by an edit of the text, whose own event saw no `needs-info` yet.
     asked = created(judged)
-    if any(
-        login(comment.get("user")) == author and created(comment) > asked
-        for comment in comments
-    ) or edited_since(github, issue, asked):
+    if answered_since(github, issue, comments, asked):
         return [f"The reporter of #{number} already answered."]
+    # The comments that the AI judged with this one came before it.
+    first = created(judged_with(issue, comments, judged, "maintainer-reply")[0])
+    if any(
+        event["event"] == "unlabeled"
+        and (event.get("label") or {}).get("name") == NEEDS_INFO
+        and not is_bot(event.get("actor"))
+        and created(event) >= first
+        for event in github.events(number)
+    ):
+        return [f"A maintainer took {NEEDS_INFO} away from #{number}: it stays away."]
     github.add_labels(number, [NEEDS_INFO])
     return [f"#{number} waits for the reporter: {reason}"]
 
@@ -856,6 +906,7 @@ def apply_maintainer_question(
     sha: str,
     engine: str = DEFAULT_ENGINE,
     comment_id: int | None = None,
+    read: datetime | None = None,
     *,
     repeat: bool = False,
 ) -> list[str]:
@@ -888,6 +939,7 @@ def apply_maintainer_question(
             config,
             engine,
             numbers,
+            part_read(issue, comments, "maintainer-question", comment_id, read),
         ),
     )
     return [f"Answer on #{number} to the question of {asker}."]
@@ -931,6 +983,25 @@ def apply_discussion_answer(
     return done
 
 
+def answered_discussion(discussion: dict[str, Any], config: Config) -> str:
+    """Why an open discussion gets no first answer any more; empty when it does. The
+    job `analyze` asks before the AI starts, and apply once more after it."""
+    number = discussion["number"]
+    comments = discussion["comments"]
+    thread = [*comments, *(reply for item in comments for reply in item["replies"])]
+    # An issue converted into a discussion keeps the assistant's analysis.
+    if any(marker(item) is not None for item in comments):
+        return f"Discussion #{number} has an answer of the assistant"
+    if discussion["answered"] or any(map(is_maintainer, thread)):
+        return f"Discussion #{number} has an answer or a maintainer's comment already"
+    if not answers_category(config, discussion["category"]["name"]):
+        return (
+            f"Discussion #{number} is no longer in a category of [discussions] "
+            "answer_categories"
+        )
+    return ""
+
+
 def answer_open_discussion(
     github: GitHub,
     number: int,
@@ -944,24 +1015,8 @@ def answer_open_discussion(
 ) -> list[str]:
     """What apply_discussion_answer does with a checked answer on an open
     discussion, and in a dry run on a closed or locked one too."""
-    if not repeat:
-        comments = discussion["comments"]
-        thread = [*comments, *(reply for item in comments for reply in item["replies"])]
-        # An issue converted into a discussion keeps the assistant's analysis.
-        if any(marker(item) is not None for item in comments):
-            return [
-                f"Discussion #{number} has an answer of the assistant; nothing posted."
-            ]
-        if discussion["answered"] or any(map(is_maintainer, thread)):
-            return [
-                f"Discussion #{number} has an answer or a maintainer's comment "
-                "already; nothing posted."
-            ]
-        if not answers_category(config, discussion["category"]["name"]):
-            return [
-                f"Discussion #{number} is no longer in a category of [discussions] "
-                "answer_categories; nothing posted."
-            ]
+    if not repeat and (reason := answered_discussion(discussion, config)):
+        return [f"{reason}; nothing posted."]
     if answer["kind"] == "spam":
         return [f"Discussion #{number} looks like spam: no answer."]
     asks: list[str] = []

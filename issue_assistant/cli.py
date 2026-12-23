@@ -62,7 +62,7 @@ from .installation import (
     repository_to_name,
     set_up_github,
 )
-from .issues import command_of
+from .issues import command_of, refusal
 from .labels import sync_labels
 from .learning import plural
 from .paired_runs import evaluate_paired
@@ -98,7 +98,8 @@ from .setup_check import (
     updates_missing,
 )
 from .sweeps import sweep
-from .values import command, in_a_run, login, one_row
+from .turns import NothingLeft, Turn
+from .values import command, created, in_a_run, login, one_row, opened_at
 
 
 def event_comment(number: int) -> int | None:
@@ -186,6 +187,59 @@ def asked_again(number: int) -> bool:
     comment = payload.get("comment")
     given = command_of(payload["issue"], comment) if comment else None
     return given is not None and given.name == "again"
+
+
+def opened_of(number: int) -> datetime | None:
+    """When the issue came to the repository, in a run that its opening started; None
+    in any other."""
+    payload = event_payload(number)
+    if payload.get("comment") or payload.get("action") != "opened":
+        return None
+    return opened_at(payload["issue"])
+
+
+def turn_of(number: int, mode: str) -> Turn | None:
+    """The task as the event of this run started it, by which `context` sees whether
+    the conversation moved on meanwhile (nothing_left); None outside of GitHub
+    Actions, where someone tries a prompt, and in a dry run by hand of a workflow that
+    tells the other commands alone."""
+    event = run_event()
+    if not event or ticked((event.get("inputs") or {}).get("dry_run")):
+        return None
+    payload = event_payload(number)
+    if not payload:
+        # By hand, or a discussion, whose event starts its one task.
+        return Turn(mode, asked="discussion" not in event)
+    comment = payload.get("comment")
+    if not comment:
+        opened = opened_of(number)
+        first = opened is not None and mode == "triage"
+        return Turn(mode, since=opened, first=first)
+    given = command_of(payload["issue"], comment)
+    return Turn(
+        mode,
+        comment["id"],
+        created(comment),
+        asked=given is not None and not refusal(comment, given),
+        recorded=mode == "release-reply",
+    )
+
+
+def gone_meanwhile(github: GitHub | None, name: str, error: GitHubError) -> str:
+    """Why the issue whose event started this run isn't in the repository any more: a
+    maintainer transferred or deleted it while the run waited. Empty for any other
+    failure, and for a run by hand, whose number may be a mistake."""
+    number = (run_event().get("issue") or {}).get("number")
+    if github is None or number is None or not error.missing():
+        return ""
+    if name not in {"event", "attachments", "context", "apply"}:
+        return ""
+    try:
+        github.issue(number)
+    except GitHubError as found:
+        if found.missing():
+            return f"#{number} was transferred or deleted while the run waited."
+    return ""
 
 
 def repository_of_run(*, needed: bool) -> str:
@@ -461,6 +515,9 @@ def main(argv: list[str] | None = None) -> int:
         command("error", str(error))
         return 1
     except GitHubError as error:
+        if gone := gone_meanwhile(run.github, arguments.command, error):
+            command("notice", f"{gone} Nothing is left to do.")
+            return 0
         # One error, not a traceback, and what the run wrote before it, which a
         # run again doesn't repeat.
         command("error", f"GitHub failed, so the run stopped: {error}")
@@ -765,11 +822,12 @@ def paired_report_command(files: list[Path], report_file: Path | None) -> int:
 def context_command(
     github: GitHub, config: Config, arguments: argparse.Namespace, reading: str
 ) -> int:
-    """The command context: the folder of the task and its prompts as outputs. On
-    the reading `rendered`, a text of the task without a rendering leaves the
-    outputs empty with a notice, so the AI skips the run and nothing is posted; no
-    failure of a rendering fails the step. The output read-at is the moment before
-    the first text was read, for `apply`."""
+    """The command context: the folder of the task and its prompts as outputs. When
+    the conversation moved on while the run waited, or, on the reading `rendered`,
+    for a text of the task without a rendering, the outputs stay empty with a notice,
+    so the AI skips the run and nothing is posted; no failure of a rendering fails
+    the step. The output read-at is the moment before the first text was read, for
+    `apply`."""
     began = datetime.now(UTC)
     try:
         written = write_context(
@@ -780,8 +838,9 @@ def context_command(
             event_comment(arguments.issue),
             instruction_of(inputs_by_hand(arguments.issue), arguments.mode),
             reading,
+            turn=turn_of(arguments.issue, arguments.mode),
         )
-    except LeftOutTask as left:
+    except (LeftOutTask, NothingLeft) as left:
         command("notice", str(left))
         return 0
     output("prompt", written["prompt"])
@@ -930,6 +989,7 @@ def apply_command(
         comment_id=event_comment(arguments.issue),
         backlog=backlog,
         read=read_moment(os.environ.get("READ_AT", "")),
+        opened=opened_of(arguments.issue) if arguments.mode == "triage" else None,
     )
     if overrider:
         done.insert(0, f"Override of the one-comment rule by @{overrider}.")
