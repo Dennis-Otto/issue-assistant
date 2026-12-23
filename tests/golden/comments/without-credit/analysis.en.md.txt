@@ -6,10 +6,6 @@ Thanks for the report, @alex_demo! I'm the issue assistant of this repository an
 
 After the sensor reconnects, the moisture chart stays empty while the current value keeps updating.
 
-### First analysis
-
-The chart subscribes to the history stream once. After a reconnect, `ChartFeed.start()` returns early because `subscribed` is still true, so the chart never gets the new stream. The current value has a subscription of its own and recovers.
-
 ### Worth trying
 
 - Reload the dashboard after a reconnect; the chart fills again.
@@ -23,6 +19,10 @@ To continue, please add the following, in a comment or by editing the issue:
 - The log of the hub from the reconnect, with `log_level: debug`.
 
 Without an answer, a reminder follows after 15 days and the issue closes after 30 days. If it closes, an answer reopens it.
+
+### First analysis
+
+The chart subscribes to the history stream once. After a reconnect, `ChartFeed.start()` returns early because `subscribed` is still true, so the chart never gets the new stream. The current value has a subscription of its own and recovers.
 
 <details><summary>Where to look: 4 links</summary>
 

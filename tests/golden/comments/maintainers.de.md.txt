@@ -6,10 +6,6 @@ Obrigado pelo relato, @alex_demo! Sou o assistente de issues deste repositório 
 
 Depois que o sensor se reconecta, o gráfico de umidade fica vazio, enquanto o valor atual continua sendo atualizado.
 
-### Primeira análise
-
-O gráfico assina o fluxo do histórico uma única vez. Depois de uma reconexão, `ChartFeed.start()` retorna cedo porque `subscribed` ainda é verdadeiro, e o gráfico nunca recebe o novo fluxo. O valor atual tem uma assinatura própria e se recupera.
-
 ### Informações necessárias
 
 Por favor, adicione o seguinte para continuar, em um comentário ou editando a issue:
@@ -17,6 +13,10 @@ Por favor, adicione o seguinte para continuar, em um comentário ou editando a i
 - A versão do firmware do sensor.
 
 Sem resposta, um lembrete chega após 15 dias e a issue é fechada após 30 dias. Se ela for fechada, uma resposta a reabre.
+
+### Primeira análise
+
+O gráfico assina o fluxo do histórico uma única vez. Depois de uma reconexão, `ChartFeed.start()` retorna cedo porque `subscribed` ainda é verdadeiro, e o gráfico nunca recebe o novo fluxo. O valor atual tem uma assinatura própria e se recupera.
 
 <details><summary>Für die Maintainer, auf Deutsch</summary>
 

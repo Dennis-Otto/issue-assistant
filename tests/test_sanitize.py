@@ -375,7 +375,8 @@ def test_the_summary_and_the_analysis_keep_allowed_links_and_checked_numbers(con
     assistant.apply_answer(github, "triage", 12, json.dumps(answer), config, "abc")
     (body,) = github.posted(12)
     cleaned = "Like #7 and `#8`, see [the guide](https://docs.autodarts.io/x)."
-    assert f"### Summary\n\n{cleaned}\n\n### First analysis\n\n{cleaned}\n" in body
+    for heading in ("Summary", "First analysis"):
+        assert f"### {heading}\n\n{cleaned}\n" in body
 
 
 def test_the_issues_that_the_texts_name_stay_links_when_they_exist(config):

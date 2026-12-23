@@ -6,11 +6,11 @@ Danke für deine Meldung, @alex_demo! Ich bin der Issue-Assistent dieses Reposit
 
 Jede Nacht um 3 Uhr verlieren die Sensoren für ein paar Minuten das Netz, und das Diagramm zeigt eine Lücke.
 
+Das gehört möglicherweise eher zu `demo-org/plant-hub-firmware`; dann kann ein Maintainer das Issue dorthin übertragen.
+
 ### Erste Analyse
 
 Das Dashboard zeigt nur, was der Hub meldet, und die Lücken beginnen, wenn die Firmware des Hubs jede Nacht ihre Funkkanäle durchsucht. Die Firmware hat ein eigenes Repository, in dem ein Bericht denselben nächtlichen Abbruch beschreibt.
-
-Das gehört möglicherweise eher zu `demo-org/plant-hub-firmware`; dann kann ein Maintainer das Issue dorthin übertragen.
 
 ### Verwandte Themen
 

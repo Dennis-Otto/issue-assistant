@@ -211,23 +211,33 @@ def render_analysis(
                 + "\n\n"
                 + say(language, "duplicate.close", number=number, **periods)
             )
-        # No heading without a text below it, should the AI leave one empty.
-        for key in ("summary", "analysis"):
-            if body := clean(answer[key]):
-                parts.append(f"### {say(language, key)}\n\n{body}")
+        # What the reporter can do and what is asked of them come before the reasons,
+        # which a reader on a phone would scroll through first otherwise.
+        sections = []
+        if summary := clean(answer["summary"]):
+            sections.append(("summary", summary))
         if findings.belongs_in:
-            parts.append(
-                say(language, "belongs_in", repository=code_span(findings.belongs_in))
-            )
-        steps = [clean(step) for step in answer["next_steps"] if step.strip()]
-        if steps:
-            parts.append(f"### {say(language, 'next_steps')}\n\n{bullets(steps)}")
+            repository = code_span(findings.belongs_in)
+            sections.append(("", say(language, "belongs_in", repository=repository)))
+        if steps := [clean(step) for step in answer["next_steps"] if step.strip()]:
+            sections.append(("next_steps", bullets(steps)))
         if asks:
-            parts.append(
-                f"### {say(language, 'missing')}\n\n{say(language, 'missing.intro')}\n\n"
-                f"{bullets(clean(ask) for ask in asks)}\n\n"
-                f"{say(language, 'missing.outro', **periods)}"
+            sections.append(
+                (
+                    "missing",
+                    f"{say(language, 'missing.intro')}\n\n"
+                    f"{bullets(clean(ask) for ask in asks)}\n\n"
+                    f"{say(language, 'missing.outro', **periods)}",
+                )
             )
+        # No heading without a text below it, should the AI leave one empty, and none
+        # for a text that stands alone, such as the reply to a word of thanks.
+        if analysis := clean(answer["analysis"]):
+            sections.append(("analysis" if sections else "", analysis))
+        parts += [
+            f"### {say(language, key)}\n\n{body}" if key else body
+            for key, body in sections
+        ]
         links = link_sections(language, findings.related, findings.references)
         if links:
             parts.append(links)
