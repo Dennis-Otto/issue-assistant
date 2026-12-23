@@ -52,6 +52,45 @@ def test_the_first_analysis_is_posted_with_labels_and_a_rationale(config):
     assert done[0] == "Analysis on #12; labels added: area: cards, area: games."
 
 
+def test_what_the_reporter_can_do_comes_before_the_reasons(config):
+    """On a phone, the analysis fills two screens: the steps and the questions, which
+    are for the reporter, stand above it."""
+    github = FakeGitHub(config, make_issue())
+    answer = make_answer(
+        missing_information=["The log."],
+        references=[{"path": "docs/troubleshooting.md", "reason": "Diagnostics."}],
+    )
+    assistant.apply_answer(github, "triage", 12, json.dumps(answer), config, "abc")
+    (body,) = github.posted(12)
+    headings = [
+        line.removeprefix("### ")
+        for line in body.splitlines()
+        if line.startswith("### ")
+    ]
+    assert headings == [
+        "Summary",
+        "Worth trying",
+        "Information needed",
+        "First analysis",
+        "Where to look",
+    ]
+
+
+def test_a_reply_to_a_word_of_thanks_stands_without_a_heading(config):
+    """An issue that only says thanks has nothing to sum up and nothing to try."""
+    github = FakeGitHub(config, make_issue(labels=("needs-triage",)))
+    answer = make_answer(
+        kind="feedback",
+        summary=" ",
+        analysis="Good to hear that the cards work for you.",
+        next_steps=[],
+    )
+    assistant.apply_answer(github, "triage", 12, json.dumps(answer), config, "abc")
+    (body,) = github.posted(12)
+    assert "###" not in body
+    assert "every issue as well.\n\nGood to hear that the cards work for you." in body
+
+
 NOTICE = "https://github.com/owner/project/blob/HEAD/SUPPORT.md"
 
 
@@ -205,9 +244,17 @@ GERMAN_NOTICE = "## Was mit deinem Issue geschieht\n\nClaude von Anthropic liest
             f"{NOTICE.removesuffix('SUPPORT.md')}docs/SUPPORT.DE.md"
             "#what-happens-with-your-issue",
         ),
-        # One without that part: the whole file.
+        # One without that part, such as a German troubleshooting guide that only names
+        # the AI: the first file, whose part says how the assistant works.
         (
             ("SUPPORT.md", "docs/SUPPORT.de.md"),
+            "# Hilfe\n",
+            "de",
+            f"{NOTICE}#what-happens-with-your-issue",
+        ),
+        # Without that part anywhere, the whole file in the language.
+        (
+            ("docs/missing.md", "docs/SUPPORT.de.md"),
             "# Hilfe\n",
             "de",
             f"{NOTICE.removesuffix('SUPPORT.md')}docs/SUPPORT.de.md",
