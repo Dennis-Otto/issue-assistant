@@ -60,6 +60,11 @@ NOT_SHOWN = re.compile(
 )
 
 
+# An account that a text mentions, outside code, where GitHub mentions nobody.
+MENTIONED = re.compile(r"(?<![\w/@.-])@([A-Za-z0-9][A-Za-z0-9-]{0,38})(?![\w/-])")
+IN_CODE = re.compile(r"(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)", re.DOTALL)
+
+
 def is_bot(user: dict[str, Any] | None) -> bool:
     return (user or {}).get("type") == "Bot" or login(user).endswith("[bot]")
 
@@ -753,6 +758,25 @@ def is_duplicate_notice(comment: dict[str, Any]) -> bool:
 
 def upvotes(issue: dict[str, Any]) -> int:
     return int((issue.get("reactions") or {}).get("+1") or 0)
+
+
+def among_maintainers(issue: dict[str, Any], comments: list[dict[str, Any]]) -> bool:
+    """Whether only maintainers and bots take part in the issue, so that a comment
+    would tell them what they did themselves: one of them opened it and wrote every
+    comment, nobody gave it a 👍, and no text mentions another account, such as that
+    of the person who reported it elsewhere, whom GitHub notifies from then on."""
+    author = login(issue.get("user")).casefold()
+    texts = [issue, *comments]
+    return (
+        not upvotes(issue)
+        and all(is_bot(text.get("user")) or is_maintainer(text) for text in texts)
+        and not any(
+            name.casefold() != author
+            for text in texts
+            if not marker(text)
+            for name in MENTIONED.findall(IN_CODE.sub(" ", text_of(text)))
+        )
+    )
 
 
 @dataclass(frozen=True)

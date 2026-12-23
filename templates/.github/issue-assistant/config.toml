@@ -105,6 +105,10 @@ close_with_release = true
 # release that it published with the job's GITHUB_TOKEN. Set to false when the
 # release workflow starts the sweep itself, and run install again.
 sweep_after_release_workflow = true
+# Whether the comments of the fix and of the release also come on issues that only
+# maintainers and bots take part in. Set to false for fewer mails about what you did
+# yourself: the label, the milestone and the closing say it there.
+comment_on_own_issues = true
 
 [findings]
 # The Findings workflow also runs after the scans of pull requests and dismisses

@@ -492,8 +492,11 @@ def test_every_key_of_the_settings_is_known():
     for keys in assistant.CONFIG_KEYS.values():
         for key in keys.values():
             assert key.attribute in attributes
-    # Each attribute of Config.lifecycle has its key in [lifecycle].
-    assert [key.attribute for key in assistant.CONFIG_KEYS["lifecycle"].values()] == [
+    # Each attribute of Config.lifecycle has its key in [lifecycle], but the last,
+    # which goes with the release.
+    keys = [*assistant.CONFIG_KEYS["lifecycle"].values()]
+    keys.append(assistant.CONFIG_KEYS["releases"]["comment_on_own_issues"])
+    assert [key.attribute for key in keys] == [
         f"lifecycle.{field.name}" for field in dataclasses.fields(assistant.Lifecycle)
     ]
 

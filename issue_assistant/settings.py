@@ -15,6 +15,7 @@ from .constants import (
     EFFORTS,
     ENHANCEMENT,
     FEATURE_TYPE,
+    FEEDBACK,
     LOGIN,
     MAX_ASSIGNEES,
     MAX_RELATED,
@@ -226,6 +227,9 @@ class Lifecycle:
     # The sweep locks issues closed for more than this many days, and after the
     # reopen window of a release; 0 locks none.
     lock_closed_after_days: int = 0
+    # Whether the fix and the release are also announced on an issue that only
+    # maintainers and bots take part in, from [releases]; see among_maintainers.
+    comment_on_own_issues: bool = True
 
     @property
     def warning_days(self) -> int:
@@ -472,6 +476,7 @@ CONFIG_KEYS: dict[str, dict[str, Key]] = {
     "releases": {
         "close_with_release": Key("releases", bool),
         "sweep_after_release_workflow": Key("sweep_after_release_workflow", bool),
+        "comment_on_own_issues": Key("lifecycle.comment_on_own_issues", bool),
     },
     "findings": {"pull_requests": Key("findings_pull_requests", bool)},
     "failures": {
@@ -772,13 +777,15 @@ def load_config(root: Path, repository: str, *, lenient: bool = False) -> Config
     else:
         for problem in problems.unknown:
             command("warning", problem)
-    # The keys of [lifecycle] set the attributes of Config.lifecycle.
-    periods = {
-        name: values.pop(f"lifecycle.{name}")
-        for name in CONFIG_KEYS["lifecycle"]
-        if f"lifecycle.{name}" in values
-    }
-    lifecycle = Lifecycle(**periods)
+    # The keys of [lifecycle], and one of [releases], set those of Config.lifecycle.
+    inner = "lifecycle."
+    lifecycle = Lifecycle(
+        **{
+            name.removeprefix(inner): values.pop(name)
+            for name in list(values)
+            if name.startswith(inner)
+        }
+    )
     # Comments, notices and the sweep all name these periods, so a period that the
     # sweep can't keep stops every command, not only the sweep.
     if not lenient and (wrong := lifecycle_problems(lifecycle)):
@@ -909,9 +916,11 @@ def label_names(issue: dict[str, Any]) -> set[str]:
 
 def requests_a_feature(issue: dict[str, Any]) -> bool:
     """Whether the issue asks for something new instead of reporting a problem: it
-    has the kind `enhancement` or GitHub's issue type Feature, and not the kind
-    `bug`. Any other issue, also one without a kind, keeps the words of a fix, which
-    fit a bug, a gap in the documentation or a compatibility problem alike."""
+    has the kind `enhancement` or GitHub's issue type Feature, or the kind `feedback`,
+    whose reporter tells what works and what they miss, and not the kind `bug`. Any
+    other issue, also one without a kind, keeps the words of a fix, which fit a bug, a
+    gap in the documentation or a compatibility problem alike."""
     names = label_names(issue)
     issue_type = (issue.get("type") or {}).get("name")
-    return BUG not in names and (ENHANCEMENT in names or issue_type == FEATURE_TYPE)
+    wishes = names & {ENHANCEMENT, FEEDBACK}
+    return BUG not in names and (bool(wishes) or issue_type == FEATURE_TYPE)
