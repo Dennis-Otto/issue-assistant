@@ -5,7 +5,13 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from .applying import acted_on, assign_owners, earlier_post, has_its_answer
+from .applying import (
+    acted_on,
+    assign_owners,
+    earlier_post,
+    has_its_answer,
+    no_follow_up,
+)
 from .commands import (
     Plan,
     add_form_labels,
@@ -52,7 +58,7 @@ from .issues import (
 from .reading import CLEANED_READER, LeftOut, TextReader
 from .renderings import CHANGED, REQUEST_TEXTS
 from .settings import Config, answers_category, backlog_size, label_names
-from .values import command, created, login, moment
+from .values import command, created, login, moment, opened_at
 
 # What an event on the issue of the digest does: comments and commands there start
 # nothing, and the AI never reads it.
@@ -129,7 +135,8 @@ def handle_event(
             return keep_out_the_ai(github, number, config)
         if is_maintainer(issue):
             return Plan(number, notes=["Opened by a maintainer: no analysis."])
-        return limited(github, Plan(number, "triage"), issue, created(issue), config)
+        plan = Plan(number, "triage")
+        return limited(github, plan, issue, opened_at(issue), config, first=True)
     if name == "issues" and action == "edited":
         changes = payload.get("changes") or {}
         if "body" not in changes:
@@ -168,7 +175,7 @@ def handle_event(
                 github, issue, at, config, edited=True, reader=reader
             )
             reopened.notes[:0] = plan.notes
-            return limited(github, reopened, issue, at, config)
+            return limited(github, reopened, issue, at, config, was_closed=True)
         if issue["state"] == "open" and by_reporter:
             # A follow-up of an edit that also ticked the box stops at the mute here.
             at = moment(issue["updated_at"])
@@ -516,10 +523,7 @@ def nothing_to_post(
         mode == "follow-up"
         and follow_up_due(comments, author, config.lifecycle.max_follow_ups) is None
     ):
-        return (
-            f"#{number} needs no follow-up: a maintainer joined the conversation, "
-            "the assistant asked no questions, or it followed up as often as it may"
-        )
+        return no_follow_up(number)
     return ""
 
 
@@ -637,7 +641,8 @@ def handle_comment(
         plan = reopen_if_answered(
             github, issue, created(comment), config, reader=reader
         )
-        return limited(github, plan, comment, created(comment), config)
+        at = created(comment)
+        return limited(github, plan, comment, at, config, was_closed=True)
     plan = Plan(number)
     if POSSIBLE_DUPLICATE in current:
         # Every human comment after the notice stops the automatic closing.
@@ -651,7 +656,13 @@ def handle_comment(
     if is_maintainer(comment):
         if STALE in current:
             github.remove_label(number, STALE)
-        if NEEDS_INFO not in current and not is_maintainer(issue):
+        # Nobody answers a question on an issue that a bot opened, such as Renovate's
+        # dashboard, so it never waits for its reporter.
+        if (
+            NEEDS_INFO not in current
+            and not is_maintainer(issue)
+            and not is_bot(issue.get("user"))
+        ):
             plan.mode = "maintainer-reply"
             return limited(github, plan, comment, created(comment), config)
     return plan

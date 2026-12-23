@@ -92,6 +92,9 @@ security = """\
   > [!CAUTION]\n> Ceci pourrait décrire une faille de sécurité. Merci de la signaler \
   en privé, comme le décrit la [politique de sécurité]({policy}), et de retirer les \
   détails ici."""
+thread = """\
+  Cette conversation est longue : j'ai lu {read} de ses {count} commentaires, les \
+  premiers et les plus récents."""
 footer = """\
   <sub>🤖 Première analyse automatique par {engine}, fondée sur le code, la \
   documentation et les tickets précédents. Elle peut contenir des erreurs\u00A0; les \

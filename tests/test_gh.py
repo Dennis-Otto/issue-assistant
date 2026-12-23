@@ -297,7 +297,9 @@ RESET = Completed(
 )
 
 
-DONE = Completed(json.dumps({"number": 1}))
+# An issue as GitHub gives it, with the repository that it is in.
+ISSUE = {"number": 1, "repository_url": f"https://api.github.com/repos/{REPOSITORY}"}
+DONE = Completed(json.dumps(ISSUE))
 
 
 @pytest.mark.parametrize(
@@ -368,7 +370,7 @@ def test_a_read_that_github_failed_runs_again_after_2_4_and_8_seconds(
     monkeypatch, tmp_path, capsys
 ):
     commands, waits = gh_answers(monkeypatch, tmp_path, BAD_GATEWAY, RESET, DONE)
-    assert assistant.GitHub(REPOSITORY).issue(1) == {"number": 1}
+    assert assistant.GitHub(REPOSITORY).issue(1) == ISSUE
     assert len(commands) == 3 and waits == [2, 4]
     assert (
         "::notice::gh repos/owner/project/issues/1: gh: HTTP 502; trying again in 2 s"
@@ -441,7 +443,7 @@ def test_a_read_runs_again_after_each_kind_of_broken_connection(
     broken = Completed("", f"gh: {message}\n", 1)
     commands, waits = gh_answers(monkeypatch, tmp_path, broken, DONE)
     if again:
-        assert assistant.GitHub(REPOSITORY).issue(1) == {"number": 1}
+        assert assistant.GitHub(REPOSITORY).issue(1) == ISSUE
         assert len(commands) == 2 and waits == [2]
     else:
         with pytest.raises(assistant.GitHubError, match=re.escape(message)):
@@ -466,8 +468,8 @@ def test_a_call_that_stalls_ends_and_a_read_runs_once_more(monkeypatch, capsys):
     monkeypatch.setattr(assistant.time, "sleep", waits.append)
     github = assistant.GitHub(REPOSITORY)
     one, pages = assistant.REQUEST_SECONDS, assistant.PAGES_SECONDS
-    answers[:] = [None, {"number": 1}]
-    assert github.issue(1) == {"number": 1}
+    answers[:] = [None, ISSUE]
+    assert github.issue(1) == ISSUE
     assert limits == [one, one] and waits == [2]
     assert capsys.readouterr().out == (
         f"::notice::gh repos/{REPOSITORY}/issues/1: no answer within {one} s; trying "

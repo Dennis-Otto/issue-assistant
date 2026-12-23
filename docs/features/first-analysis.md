@@ -18,6 +18,7 @@ Every new issue gets it, by an AI that only reads: a summary, what the reporter 
 Every comment keeps the questions for the reporter in view and says what it is:
 
 - **What the reporter can do comes first.** The steps and the questions stand right below the summary, and the reasons, with the names of the code for the maintainers, after them: on a phone, an analysis alone fills two screens.
+- **It never talks over a maintainer.** An issue that a maintainer answered while its run waited gets [no analysis](cost.md#runs-that-it-leaves-out), and one that they answered while the AI read it gets its labels alone.
 - **It is as long as the issue needs.** The AI speaks to the reporter, says each thing once and explains a cause in at most about 150 words. Someone who only says thanks gets a friendly sentence or two, without headings, steps or questions. It asks for at most three things, and for none once it found the cause.
 - **Many links fold.** More than three links to related issues and files fold into one line below the questions, such as *Where to look: 5 links*, that opens them.
 - **Issue numbers stay links when they exist.** The AI names issues and discussions as `#123`; the apply job looks up the first ten that its checks didn't find already, and only those that exist stay links. Any other number shows as code, so that a made-up one refers to nothing.

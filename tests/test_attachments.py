@@ -2332,7 +2332,7 @@ def test_the_command_reads_images_and_no_comment_of_a_task_by_default(
     )
     assert attachments.attachments_command(None, 12, root, "token") == 0
     (arguments,) = given
-    assert arguments[4:] == (True, assistant.READING_CLEANED, "")
+    assert arguments[4:] == (True, assistant.READING_CLEANED, ())
 
 
 @pytest.mark.parametrize(

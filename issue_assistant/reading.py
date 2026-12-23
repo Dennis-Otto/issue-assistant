@@ -23,6 +23,7 @@ from __future__ import annotations
 import re
 import time
 from collections import Counter
+from collections.abc import Collection
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -37,7 +38,6 @@ from .converter import (
 )
 from .errors import AssistantError
 from .github import GitHub
-from .issues import collapsed
 from .page import ShownPage, converted_page
 from .renderings import (
     ANSWER,
@@ -55,6 +55,7 @@ from .renderings import (
     comment_id,
 )
 from .structures import DRAWN
+from .threads import withheld
 from .values import command, login
 
 # The values of the switch, the first the default (#585), and the variable of the
@@ -179,15 +180,15 @@ def issue_texts(
     issue: dict[str, Any],
     comments: list[dict[str, Any]],
     reporter_only: bool = False,
-    task: str = "",
+    task: Collection[str] = (),
     first: bool = True,
 ) -> list[Text]:
     """The issue and its comments, in their order, as texts of renderings: a
-    comment that GitHub shows collapsed is never asked for, nor, with
+    comment whose text the AI doesn't read is never asked for, nor, with
     `reporter_only`, one that its reporter didn't write. The issue is a text of the
     task unless `first` is False, as for what the assistant decides by itself, and
-    so is the comment whose REST id is `task`, the one that started a follow-up or a
-    reply."""
+    so is each comment whose REST id is in `task`, the one that started a follow-up
+    and those that a reply task judges."""
     number = issue["number"]
     reporter = login(issue.get("user"))
     return [Text(repository, ISSUE, number, body_of(issue), first=first)] + [
@@ -197,9 +198,9 @@ def issue_texts(
             number,
             body_of(comment),
             comment_id(comment),
-            collapsed(comment)
+            withheld(comment)
             or (reporter_only and login(comment.get("user")) != reporter),
-            bool(task) and comment_id(comment) == task,
+            comment_id(comment) in task,
         )
         for comment in comments
     ]
@@ -433,6 +434,14 @@ class TextReader:
         failed. That reason is forgotten, so that the request goes once more, as that
         of a text of the task does (#598)."""
         return self.forgot(item, FAILED)
+
+    def forget(self, reason: str) -> None:
+        """Forget the texts that were left out for `reason`, so that the next read
+        asks for them again."""
+        renderings = self.renderings or Renderings()
+        for key in [key for key, why in renderings.reasons.items() if why == reason]:
+            del renderings.reasons[key]
+            renderings.fallbacks[reason] -= 1
 
     def forgot(self, item: dict[str, Any], reason: str) -> bool:
         """Whether the rendering of the issue `item` was left out for `reason`, which

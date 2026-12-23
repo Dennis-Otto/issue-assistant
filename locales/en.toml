@@ -84,6 +84,9 @@ security = """\
   > [!CAUTION]\n> This may describe a security vulnerability. Please report it \
   privately, as described in the [security policy]({policy}), and remove the details \
   here."""
+thread = """\
+  This conversation is long: I read {read} of its {count} comments, the first and \
+  the newest."""
 footer = """\
   <sub>🤖 Automated first analysis by {engine}, based on the code, the documentation \
   and earlier issues. It can be wrong; the maintainers decide.{labels} \

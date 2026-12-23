@@ -17,6 +17,7 @@ import re
 import shutil
 from bisect import bisect_right
 from collections import Counter
+from collections.abc import Collection
 from dataclasses import dataclass
 from functools import cached_property
 from html import unescape
@@ -40,7 +41,7 @@ from .downloads import (
 )
 from .errors import AssistantError, GitHubError
 from .github import GitHub
-from .issues import Visible, collapsed, text_of
+from .issues import Visible, text_of
 from .markup import (
     FILTERED_TAG,
     INLINE_TAG,
@@ -70,6 +71,7 @@ from .reading import (
 from .renderings import ATTACHMENTS_RENDERING_LIMITS
 from .structures import BLANK_ROW, Places, Reader, structures_of
 from .tags import html_parts
+from .threads import withheld
 from .values import command, fence, login
 
 # Where the job attachments puts the files, and where the job of the AI finds them.
@@ -969,7 +971,7 @@ def attachments_of(
     texts = [(0, links_of(reader.shown(issue), issue))] + [
         (index, links_of(reader.shown(comment, number), comment))
         for index, comment in enumerate(comments, start=1)
-        if login(comment.get("user")) == reporter and not collapsed(comment)
+        if login(comment.get("user")) == reporter and not withheld(comment)
     ]
     found: dict[str, Attachment] = {}
     for index, shown in texts:
@@ -1006,7 +1008,7 @@ def fetch(
     token: str,
     images: bool = True,
     reading: str = READING_CLEANED,
-    task: str = "",
+    task: Collection[str] = (),
 ) -> list[dict[str, Any]]:
     """Download the text files and, for an AI that opens `images`, the images
     attached to issue `number` into ATTACHMENTS, with the index of what became of
@@ -1023,8 +1025,8 @@ def fetch(
     didn't (unread_reasons). The token reaches github.com only for a private repository,
     which needs it. On the reading `rendered`, the links are those of the renderings
     of the issue and of its reporter's comments, as the context reads them, with
-    those of the texts of the task first: the issue, and the comment whose REST id
-    is `task`.
+    those of the texts of the task first: the issue, and the comments whose REST ids
+    are in `task`.
     """
     issue, comments = github.issue(number), github.comments(number)
     reader = TextReader(github.repository, reading, ATTACHMENTS_RENDERING_LIMITS)
@@ -1179,7 +1181,7 @@ def left_out_lines(
             reader.comment(issue["number"], comment),
         )
         for index, comment in enumerate(comments, start=1)
-        if login(comment.get("user")) == reporter and not collapsed(comment)
+        if login(comment.get("user")) == reporter and not withheld(comment)
     ]
     return [
         f"- {where}: {read.note} Its links name no attachment."
@@ -1385,7 +1387,7 @@ def attachments_command(
     `comment_id` the comment whose event started the run."""
     if not number:
         raise AssistantError("attachments needs an issue.")
-    task = "" if comment_id is None else str(comment_id)
+    task = () if comment_id is None else (str(comment_id),)
     try:
         return len(fetch(github, number, root, token, images, reading, task))
     except GitHubError as error:

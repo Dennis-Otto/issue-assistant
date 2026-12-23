@@ -71,6 +71,7 @@ maintainers = "致维护者（中文）"
 security = """\
   > [!CAUTION]\n> 这可能描述了一个安全漏洞。请按照[安全策略]({policy})中的说明私下报\
   告，并删除这里的细节。"""
+thread = "这个讨论较长：在 {count} 条评论中，我阅读了最早的和最新的，共 {read} 条。"
 footer = """\
   <sub>🤖 由 {engine} 根据代码、文档和以往的议题自动生成的初步分析。它可能有误，由维护\
   者做决定。{labels}{feedback}</sub>"""

@@ -50,7 +50,7 @@ release_replies = 2             # comments of the reporter after each release th
 backlog_per_run = 20            # open issues that a maintainer's run on the backlog analyzes at most, the oldest first; 0 to 256
 
 [context]
-max_issues = 1000               # closed issues that an analysis reads besides every open one: those that changed last
+max_issues = 1000               # closed issues that an analysis reads besides 1,000 open ones: those that changed last
 max_discussions = 1000          # discussions that an analysis reads: those that changed last
 max_analyzed = 30               # issues analyzed last whose corrections by the maintainers a first analysis learns from; 0: none
 # reading = "cleaned"           # cleaned or rendered, where the input reading of a run names none; the default if left out

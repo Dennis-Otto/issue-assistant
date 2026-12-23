@@ -273,6 +273,7 @@ def test_a_maintainer_s_comment_is_checked_for_a_question(config):
     issue = make_issue(labels=("bug", "stale"))
     github = FakeGitHub(config, issue)
     comment = make_comment(5, "maintainer", "Can you send the log?", 0, "OWNER")
+    github.comment_store[12] = [comment]
     plan = assistant.handle_event(
         github, "issue_comment", event("created", issue, "maintainer", comment), config
     )

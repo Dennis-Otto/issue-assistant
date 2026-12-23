@@ -91,6 +91,14 @@ def link_sections(language: str, related: list[str], references: list[str]) -> s
     )
 
 
+def thread_note(language: str, thread: tuple[int, int] | None) -> list[str]:
+    """What a comment says before its footer when the AI read only a part of a long
+    thread: how many of its comments, of how many; nothing for one read whole."""
+    if thread is None:
+        return []
+    return [say(language, "thread", read=thread[0], count=thread[1])]
+
+
 def invitation(language: str, config: Config, *, duplicate: bool = False) -> str:
     """The end of a footer: a link to how the assistant works, the request for a 👍
     or 👎, which on a duplicate notice also objects to the closing, and the link to
@@ -164,8 +172,10 @@ def render_analysis(
     config: Config,
     engine: str = DEFAULT_ENGINE,
     read: datetime | None = None,
+    thread: tuple[int, int] | None = None,
 ) -> str:
-    """The first analysis; `read` is when the AI read the issue."""
+    """The first analysis; `read` is when the AI read the issue, and `thread` how much
+    of a long one (thread_note)."""
     language = answer["language"]
     numbers = findings.numbers
     periods = config.lifecycle.text(language)
@@ -244,6 +254,7 @@ def render_analysis(
         if folded:
             parts.append(folded)
     shown = ", ".join(f"`{name}`" for name in labels)
+    parts += thread_note(language, thread)
     parts.append(
         say(
             language,
@@ -265,10 +276,11 @@ def render_follow_up(
     engine: str = DEFAULT_ENGINE,
     numbers: Collection[int] = (),
     read: datetime | None = None,
+    thread: tuple[int, int] | None = None,
 ) -> str:
     """The follow-up on an answer of the reporter; `numbers` are the issues and
-    discussions that exist, which its text may link, and `read` is when the AI read
-    the issue."""
+    discussions that exist, which its text may link, `read` is when the AI read the
+    issue, and `thread` how much of a long one (thread_note)."""
     language = answer["language"]
     folded = for_maintainers(answer, config, numbers)
     parts = [
@@ -297,6 +309,7 @@ def render_follow_up(
         parts.append(links)
     if folded:
         parts.append(folded)
+    parts += thread_note(language, thread)
     parts.append(
         say(
             language,
@@ -317,11 +330,12 @@ def render_answer(
     config: Config,
     engine: str = DEFAULT_ENGINE,
     numbers: Collection[int] = (),
+    thread: tuple[int, int] | None = None,
 ) -> str:
     """The answer to the question of a maintainer's /assistant ask, the comment
     `question` of issue #number; its marker names the comment, so that a run again
     answers it once. `numbers` are the issues and discussions that exist, which its
-    text may link."""
+    text may link, and `thread` how much of a long one the AI read (thread_note)."""
     language = answer["language"]
     address = (
         f"https://github.com/{config.repository}/issues/{number}"
@@ -335,6 +349,7 @@ def render_answer(
     links = link_sections(language, [], references)
     if links:
         parts.append(links)
+    parts += thread_note(language, thread)
     parts.append(
         say(
             language,

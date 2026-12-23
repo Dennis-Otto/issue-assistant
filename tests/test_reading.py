@@ -511,9 +511,9 @@ def test_a_rendering_reaches_the_ai_without_invisible_characters():
 def test_comment_md_takes_the_rendering_of_the_judged_comment():
     issue = make_issue()
     judged = make_comment(2, "maintainer", "*Why?*", 1, "OWNER")
-    assert "*Why?*" in assistant.render_judged(issue, [judged], judged)
+    assert "*Why?*" in assistant.render_judged(issue, [judged], [judged])
     reader = reader_of({comment_key(12, 2): "<p><em>Why?</em></p>"})
-    assert "_Why?_" in assistant.render_judged(issue, [judged], judged, reader)
+    assert "_Why?_" in assistant.render_judged(issue, [judged], [judged], reader)
 
 
 def test_the_other_issues_take_their_renderings():
@@ -606,7 +606,7 @@ def test_no_reader_of_a_rendering_takes_the_language_of_a_fence(tmp_path):
     found = json.loads(line)
     texts = [
         assistant.render_issue(issue, [comment], reader=reader),
-        assistant.render_judged(issue, [comment], comment, reader),
+        assistant.render_judged(issue, [comment], [comment], reader),
         assistant.render_other_issue(other, visible, markdown=markdown),
         assistant.issue_line(other, visible, markdown)["excerpt"],
         found["excerpt"],
@@ -656,7 +656,7 @@ def test_every_reader_of_a_rendering_takes_the_destination_of_a_link(
         visible = assistant.Visible()
         texts = [
             assistant.render_issue(issue, [comment], reader=given),
-            assistant.render_judged(issue, [comment], comment, given),
+            assistant.render_judged(issue, [comment], [comment], given),
             assistant.render_other_issue(other, visible, markdown=markdown),
             assistant.issue_line(other, visible, markdown)["excerpt"],
         ]
@@ -736,7 +736,7 @@ def test_no_reader_of_a_rendering_takes_the_alt_of_a_picture_in_code(tmp_path, t
     found = json.loads(line)
     texts = [
         assistant.render_issue(issue, [comment], reader=reader),
-        assistant.render_judged(issue, [comment], comment, reader),
+        assistant.render_judged(issue, [comment], [comment], reader),
         assistant.render_other_issue(other, visible, markdown=markdown),
         assistant.issue_line(other, visible, markdown)["excerpt"],
         found["excerpt"],
@@ -1036,7 +1036,7 @@ def test_a_text_left_out_is_a_note_in_each_file(tmp_path, reason):
     issue_md = assistant.render_issue(issue, [comment], reader=reader)
     assert f"## Text of the issue\n\n{note}\n" in issue_md
     assert issue_md.endswith(f"(reporter), {comment['created_at'][:10]}\n\n{note}\n")
-    judged = assistant.render_judged(issue, [comment], comment, reader)
+    judged = assistant.render_judged(issue, [comment], [comment], reader)
     assert judged.endswith(f"\n\n{note}\n")
     visible = assistant.Visible()
     assistant.write_related(tmp_path, [older], [discussion], visible, reader)

@@ -73,6 +73,13 @@ def created(item: dict[str, Any]) -> datetime:
     return moment(item["created_at"])
 
 
+def opened_at(issue: dict[str, Any]) -> datetime:
+    """When the issue of an event opened came to the repository: one that a maintainer
+    transferred keeps the day on which it was opened in the other, which can be years
+    ago, and only changed on the day that it came."""
+    return max(created(issue), moment(issue["updated_at"]))
+
+
 def stamp(when: datetime) -> str:
     """The moment as GitHub writes it, in UTC to the second."""
     return when.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")

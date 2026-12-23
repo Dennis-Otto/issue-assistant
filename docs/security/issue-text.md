@@ -63,7 +63,7 @@ On `cleaned`, the way back, the box of the opt-out is the one choice that reads 
 
 </details>
 
-Every analysis reads the excerpts of every open issue and of the closed ones that changed last, so a text planted in one issue reaches the AI again with each new issue. Its worst use would be to call new issues its duplicates, which close on their own. So only an original that a maintainer vouches for can close another issue:
+Every analysis reads the excerpts of the open and the closed issues that changed last, so a text planted in one issue reaches the AI again with each new issue. Its worst use would be to call new issues its duplicates, which close on their own. So only an original that a maintainer vouches for can close another issue:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/diagrams/when-a-duplicate-that-the-ai-found-closes-on-its-own.dark.svg">

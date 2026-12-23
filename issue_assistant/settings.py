@@ -79,7 +79,7 @@ MIN_TASK_TURNS = 4
 LIGHT = ("maintainer-reply", "release-reply")
 
 # What the engine reads of the rest of the repository, unless [context] in
-# config.toml sets other numbers: every open issue, the closed issues and the
+# config.toml sets other numbers: the MOST_OPEN open issues, the closed issues and the
 # discussions that changed last, up to these numbers. So the context and the calls
 # to GitHub stay bounded in a repository with tens of thousands of issues.
 MAX_ISSUES = 1_000

@@ -3,7 +3,7 @@
 Someone started discussion #{issue} in the GitHub Discussions of the repository, in a category whose questions the maintainers want answered. Your answer is posted there as a comment; the maintainers and the community read it, and the person who asked may mark it as the answer. The context files:
 
 - `{context}/discussion.md`: the discussion with its comments and their replies. Read it completely first.
-- `{context}/issues.jsonl`: the issues of the repository, one JSON object per line with number, title, state, state_reason, labels, dates, the number of comments, `closed_by` (the pull request that fixed it, if one did) and an excerpt: every open issue, the {max_issues} closed ones that changed last, and older ones that a search for the words of this discussion found. Search it with Grep. `{context}/issues/<number>.md` holds the whole text of each of them.
+- `{context}/issues.jsonl`: the issues of the repository, one JSON object per line with number, title, state, state_reason, labels, dates, the number of comments, `closed_by` (the pull request that fixed it, if one did) and an excerpt: the {max_open} open ones and the {max_issues} closed ones that changed last, and older ones that a search for the words of this discussion found. Search it with Grep. `{context}/issues/<number>.md` holds the whole text of each of them.
 - `{context}/discussions.jsonl`: the {max_discussions} other discussions that changed last, each with its category, whether it has an answer, an excerpt and the excerpt of its answer.
 
 The latest release is {release}.

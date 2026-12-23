@@ -30,9 +30,9 @@ release_replies = 2
 backlog_per_run = 20
 
 [context]
-# What the AI reads besides the issue, for an analysis and a follow-up: every open
-# issue, the max_issues closed issues that changed last, and the max_discussions
-# discussions that changed last. An analysis also reads the older issues that a
+# What the AI reads besides the issue, for an analysis and a follow-up: the 1,000
+# open issues, the max_issues closed issues and the max_discussions discussions
+# that changed last. An analysis also reads the older issues that a
 # search for the words of the new issue finds, and what the maintainers corrected
 # of the analyses of the max_analyzed issues analyzed last. A reply to a comment
 # reads only the issue and that comment.
