@@ -4,6 +4,14 @@ All notable changes of the issue assistant. The complete notes of every version,
 
 ## Unreleased
 
+## [1.20.1](https://github.com/Dennis-Otto/issue-assistant/compare/v1.20.0...v1.20.1) (2026-12-23)
+
+### Bug fixes
+
+- **`/assistant not-duplicate` always counts:** where the event job missed the command, as in an outage of GitHub, the next sweep closed the issue as a duplicate all the same. Now it stays open. And a reporter who writes the command after the closing reaches the maintainers with it, as with any other comment there: the issue gets `needs-triage` and stands in the digest, where the command was refused before.
+- **No heading comes out of the AI's text:** a line of `=` or `-` below a `>` that was indented by four spaces made a heading of the lines above it, in a comment whose headings are the assistant's own.
+- **The digest counts one issue as one:** *Analyses posted* said "1, on 1 issues".
+
 ## [1.20.0](https://github.com/Dennis-Otto/issue-assistant/compare/v1.19.8...v1.20.0) (2026-12-22)
 
 ### Features
