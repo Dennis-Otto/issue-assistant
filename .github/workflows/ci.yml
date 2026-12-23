@@ -32,8 +32,24 @@ env:
   GH_TELEMETRY: "false"
 
 jobs:
+  # After a merge, whether its pull request passed the check for the very same files: then
+  # nothing repeats it on main (decision 1472). In any doubt the check runs.
+  same-files:
+    name: same files
+    if: github.event_name == 'push'
+    permissions:
+      actions: read
+      contents: read
+      issues: read
+      pull-requests: read
+    uses: ./.github/workflows/same-files.yml
+    with:
+      check: "check (github-action)"
+      artifacts: coverage
   check:
     name: check (github-action)
+    needs: same-files
+    if: ${{ !cancelled() && needs.same-files.outputs.passed != 'true' }}
     runs-on: ubuntu-24.04
     # Measured against the slowest attempts of Dennis-Otto/issue-assistant, which
     # needed 481 to 485 seconds for every step on 2026-11-22 and 23 (decision 1132),

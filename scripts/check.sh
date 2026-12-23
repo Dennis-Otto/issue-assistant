@@ -48,6 +48,43 @@ annotate() {
   fi
 }
 
+step "Tools"
+# What the checks of this kind can't do without, before the first of them: otherwise
+# they would stop at the first step that needs a missing tool, with the explanation of a
+# problem of the code. Every other tool that is missing, such as ShellCheck, only leaves
+# its step to the CI.
+# The virtual environment in .venv, which CONTRIBUTING.md sets up, counts without its
+# activation too, which the hook before a push doesn't have when an IDE starts it.
+if [[ -z "${VIRTUAL_ENV:-}" ]]; then
+  for folder in "$PWD/.venv/bin" "$PWD/.venv/Scripts"; do
+    if [[ -d "$folder" ]]; then
+      PATH="$folder:$PATH"
+    fi
+  done
+fi
+missing=()
+for program in ruff mypy coverage; do
+  command -v "$program" >/dev/null 2>&1 || missing+=("$program")
+done
+if ((${#missing[@]} > 0)); then
+  printf -v names '%s, ' "${missing[@]}"
+  echo "Not installed here: ${names%, }."
+  case "$(uname -s)" in
+    MINGW* | MSYS* | CYGWIN*)
+      echo "Set the tools up once, in .venv, where these checks find them by themselves:"
+      echo "  py -3 -m venv .venv"
+      echo "  .venv/Scripts/pip install --require-hashes -r requirements-dev.txt"
+      ;;
+    *)
+      echo "Set the tools up once, in .venv, where these checks find them by themselves:"
+      echo "  python3 -m venv .venv"
+      echo "  .venv/bin/pip install --require-hashes -r requirements-dev.txt"
+      ;;
+  esac
+  exit 1
+fi
+echo "Ruff, mypy and coverage are here."
+
 step "Text files"
 # --deduplicate is new in Git 2.31; an older git would list no files, and every step
 # would pass without checking anything. The coach has nothing to add to that.
