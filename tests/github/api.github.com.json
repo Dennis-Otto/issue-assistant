@@ -377,7 +377,11 @@
   },
   "/app": {
    "get": {
-    "query": {}
+    "query": {
+     "client_id": {
+      "type": "string"
+     }
+    }
    }
   },
   "/app-manifests/{code}/conversions": {
@@ -474,7 +478,11 @@
     "installation_id": "integer"
    },
    "post": {
-    "query": {}
+    "query": {
+     "client_id": {
+      "type": "string"
+     }
+    }
    }
   },
   "/app/installations/{installation_id}/suspended": {
@@ -3230,7 +3238,11 @@
   },
   "/orgs/{org}/installation": {
    "get": {
-    "query": {}
+    "query": {
+     "client_id": {
+      "type": "string"
+     }
+    }
    }
   },
   "/orgs/{org}/installations": {
@@ -7346,7 +7358,11 @@
   },
   "/repos/{owner}/{repo}/installation": {
    "get": {
-    "query": {}
+    "query": {
+     "client_id": {
+      "type": "string"
+     }
+    }
    }
   },
   "/repos/{owner}/{repo}/interaction-limits": {
@@ -10919,7 +10935,11 @@
   },
   "/users/{username}/installation": {
    "get": {
-    "query": {}
+    "query": {
+     "client_id": {
+      "type": "string"
+     }
+    }
    }
   },
   "/users/{username}/keys": {
