@@ -547,4 +547,4 @@ class IssueReads(Client):
             if "no analysis found" in text or "not enabled" in text:
                 return None
             raise
-        return alerts
+        return list(alerts)
