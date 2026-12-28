@@ -384,6 +384,11 @@ def test_a_browser_reads_the_searched_tags_as_github_showed_them():
         ("zqa <!-- zqb --!> zqc --> zqd", ["zqa", "zqc", "zqd"], ["zqb"]),
         # Without a later `-->`, CommonMark starts no comment at the `<!--`.
         ("zqa <!-- zqb ---> zqc", ["zqa", "zqb", "zqc"], []),
+        # A form feed and a vertical tab separate the parts of a tag, a no-break space
+        # doesn't (2026-12-28).
+        ('zqa <a\x0ctitle="zqb">zqc</a>', ["zqa", "zqc"], ["zqb"]),
+        ('<ins\x0btitle="zqb">\nzqc', ["zqc"], ["zqb"]),
+        ('zqa <a\xa0title="zqb">zqc</a>', ["zqa", "zqb", "zqc"], []),
     ],
 )
 def test_a_browser_reads_markup_as_github_showed_it(markdown, shown, hidden):

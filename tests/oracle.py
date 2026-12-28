@@ -29,6 +29,10 @@ examples:
 - **HTML blocks.** GitHub's parser takes the block tags of CommonMark 0.29, where a
   `<source>` starts a block and a `<search>` stands in a paragraph; markdown-it takes
   those of 0.31, where it is the other way round (2026-12-22).
+- **Tags and comments of HTML.** For GitHub's parser, a `--->` ends no comment, and any
+  space of ASCII separates the parts of a tag, also a vertical tab or a form feed, but
+  no other one (`gh api markdown -f mode=gfm`, 2026-12-28); markdown-it-py 4.3 and 4.4
+  each read some of it otherwise.
 - **Depth.** GitHub builds the HTML only so deep: text inside more than 255
   elements shows as nothing, and neither does anything after it (2026-11-21). The
   parser nests as deep as the text, and the browser reads the elements by the rules
@@ -60,6 +64,7 @@ from urllib.parse import unquote
 
 import markdown_it.helpers
 from markdown_it import MarkdownIt, rules_block
+from markdown_it.common import html_re
 from markdown_it.common.html_blocks import block_names
 from markdown_it.rules_block import StateBlock
 from markdown_it.token import Token
@@ -87,6 +92,7 @@ class Parser(MarkdownIt):
         self.block.ruler.at(
             "html_block", html_block, {"alt": ["paragraph", "reference", "blockquote"]}
         )
+        self.inline.ruler.at("html_inline", html_inline)
 
     def parse(self, src: str, env: Any = None) -> list[Token]:
         # markdown-it-py 4.3.0 raises an IndexError in StateBlock.getLines for a
@@ -149,6 +155,32 @@ def reference(state: StateBlock, start: int, end: int, silent: bool) -> bool:
         state.lineMax = limit
 
 
+# A space in a pattern of markdown-it for a tag of HTML: in 4.3 one of Unicode, in 4.4
+# one of ASCII without the vertical tab and the form feed.
+SPACE_IN_A_TAG = re.compile(r"\[ \\t\\n\\r\]|\\s(?!\\S)")
+
+
+def as_github_reads(pattern: re.Pattern[str]) -> re.Pattern[str]:
+    """A pattern of markdown-it for tags of HTML, with the end of a comment and the
+    spaces in a tag as GitHub's parser takes them."""
+    text = pattern.pattern.replace(
+        html_re.comment, r"<!---?>|<!--(?:[^-]|-[^-]|--[^>])*-->"
+    )
+    text = SPACE_IN_A_TAG.sub(lambda _: r"[ \t\n\v\f\r]", text)
+    return re.compile(text, pattern.flags)
+
+
+# markdown-it's rule for HTML in a paragraph with that pattern, on a copy of its
+# variables, as that for an HTML block below.
+html_inline_module = importlib.import_module("markdown_it.rules_inline.html_inline")
+html_inline: Any = FunctionType(
+    html_inline_module.html_inline.__code__,
+    {
+        **vars(html_inline_module),
+        "HTML_TAG_RE": as_github_reads(html_inline_module.HTML_TAG_RE),
+    },
+)
+
 # The names of the tags that start an HTML block for GitHub.
 BLOCK_TAGS = "|".join(sorted({*block_names, "source"} - {"search"}))
 # The module of the rule, whose name in its package is that of the function.
@@ -161,9 +193,11 @@ html_block: Any = FunctionType(
         **vars(html_block_module),
         "HTML_SEQUENCES": [
             (
-                re.compile(
-                    opening.pattern.replace("|".join(block_names), BLOCK_TAGS),
-                    opening.flags,
+                as_github_reads(
+                    re.compile(
+                        opening.pattern.replace("|".join(block_names), BLOCK_TAGS),
+                        opening.flags,
+                    )
                 ),
                 *rest,
             )
