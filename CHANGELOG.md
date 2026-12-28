@@ -4,6 +4,13 @@ All notable changes of the issue assistant. The complete notes of every version,
 
 ## Unreleased
 
+## [1.23.1](https://github.com/Dennis-Otto/issue-assistant/compare/v1.23.0...v1.23.1) (2026-12-28)
+
+### Bug fixes
+
+* **deps:** update the Copilot CLI to 1.0.129 (was 1.0.126) ([#764](https://github.com/Dennis-Otto/issue-assistant/issues/764)) ([107d9a7](https://github.com/Dennis-Otto/issue-assistant/commit/107d9a708f25544fcec0fdb073cf6db67f9d3f71))
+* **deps:** update the Gemini CLI to 0.74.1 (was 0.73.0) ([#770](https://github.com/Dennis-Otto/issue-assistant/issues/770)) ([551ab15](https://github.com/Dennis-Otto/issue-assistant/commit/551ab15b13bce846e4bf8a2ad51f502edeb61b93))
+
 ## [1.23.0](https://github.com/Dennis-Otto/issue-assistant/compare/v1.22.0...v1.23.0) (2026-12-23)
 
 ### Features
