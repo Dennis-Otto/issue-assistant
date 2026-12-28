@@ -624,7 +624,7 @@ jobs:
         name: Analyze with Codex
         id: codex
         if: steps.engine.outputs.ready == 'true' && steps.engine.outputs.engine == 'codex' && steps.context.outputs.task != ''
-        uses: openai/codex-action@306c6a196a99dcc6582530c396a19d2672d5e9ec # v1.14
+        uses: openai/codex-action@72a8252ca7bc8723ad872daa57b92783c378dc11 # v1.16
         # The action prints what Codex prints into the log, where the runner reads
         # each line that starts with :: as a workflow command. With --json from the
         # context step, Codex prints only JSON events, one per line, and RUST_LOG
